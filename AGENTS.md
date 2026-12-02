@@ -57,8 +57,11 @@ These apply everywhere. Pages above add detail; none of them relax these.
    data or private game details. See [security.md](standards/security.md).
 5. One task, one branch, one pull request, in one repo. After the PR merges,
    delete its branch. See [git.md](standards/git.md).
-6. Agents never merge. Who may merge is in
-   [code-review.md](standards/code-review.md).
+6. Merge a PR only when Pranav (or an approver named in About's team.md) asks.
+   Always **Squash and merge**, never a merge commit or rebase. First review
+   the branch's changes against the current `main` and fix any conflicts or
+   problems; then squash-merge; then delete the branch. Details:
+   [code-review.md](standards/code-review.md#merging).
 7. Big decisions go in
    [About/decisions.md](https://github.com/ROMAGroup/About/blob/main/decisions.md),
    not in code comments or here.

@@ -12,6 +12,9 @@ Git until that replaces it.
 - Commit messages: a short summary line in the imperative ("Add jump
   buffering"), a blank line, then why, if not obvious.
 - Commit small, working steps. Each commit should build.
+- PRs are always squash-merged, so `main` gets one commit per PR. Never a
+  merge commit or rebase merge. Procedure:
+  [code-review.md](code-review.md#merging).
 - After a PR merges, delete its branch, on GitHub and locally. `main` is the
   only long-lived branch. Every ROMA repo should have GitHub's "Automatically
   delete head branches" setting on, which does the GitHub side; until it is
@@ -24,7 +27,6 @@ Git until that replaces it.
 ## Decided by Pranav
 - TODO(Pranav): branch naming. Default: `<name>/<short-task>`; agent tools may
   use their own prefix.
-- TODO(Pranav): merge method. Default: squash merge.
 - TODO(Pranav): protect `main` on GitHub (require PR and passing checks).
   Default: yes.
 - TODO(Pranav): where large binary assets live (Git LFS, SourceControl, or

@@ -1,0 +1,84 @@
+"""Checks the handbook. Run from anywhere: python3 tools/check.py
+
+- Every relative link in a Markdown file points to a file or folder that
+  exists, and every #anchor to a local Markdown file matches a heading.
+- Every page in standards/ and areas/ is linked from AGENTS.md.
+- CLAUDE.md and GEMINI.md only import AGENTS.md.
+
+External links are not fetched. Standard library only.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
+FENCE = re.compile(r"^```.*?^```", re.S | re.M)
+CLAUDE = "@AGENTS.md\n"
+GEMINI = "<!-- Do not edit. All agent instructions live in AGENTS.md. -->\n@./AGENTS.md\n"
+
+
+def slug(heading: str) -> str:
+    """GitHub's heading anchor: lowercase, drop punctuation, spaces to hyphens."""
+    s = heading.strip().lower()
+    s = re.sub(r"[^\w\- ]", "", s)
+    return s.replace(" ", "-")
+
+
+def anchors(path: Path) -> set[str]:
+    text = FENCE.sub("", path.read_text(encoding="utf-8"))
+    return {slug(m) for m in re.findall(r"^#+\s+(.+)$", text, re.M)}
+
+
+def markdown_files() -> list[Path]:
+    return sorted(
+        p for p in ROOT.rglob("*.md") if ".git" not in p.relative_to(ROOT).parts
+    )
+
+
+def check_links(errors: list[str]) -> None:
+    for md in markdown_files():
+        text = FENCE.sub("", md.read_text(encoding="utf-8"))
+        for target in LINK.findall(text):
+            if re.match(r"^[a-z]+:", target):
+                continue  # external (https:, mailto:)
+            path_part, _, anchor = target.partition("#")
+            dest = (md.parent / path_part).resolve() if path_part else md
+            where = f"{md.relative_to(ROOT)}: link {target}"
+            if not dest.exists():
+                errors.append(f"{where} -> missing file")
+            elif anchor and dest.suffix == ".md" and anchor not in anchors(dest):
+                errors.append(f"{where} -> no heading #{anchor}")
+
+
+def check_reachable(errors: list[str]) -> None:
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    for folder in ("standards", "areas"):
+        for page in sorted((ROOT / folder).glob("*.md")):
+            rel = page.relative_to(ROOT).as_posix()
+            if f"]({rel}" not in agents:
+                errors.append(f"AGENTS.md: does not link {rel}")
+
+
+def check_agent_files(errors: list[str]) -> None:
+    for name, expected in (("CLAUDE.md", CLAUDE), ("GEMINI.md", GEMINI)):
+        path = ROOT / name
+        if not path.exists() or path.read_text(encoding="utf-8") != expected:
+            errors.append(f"{name}: must contain exactly {expected!r}")
+
+
+def main() -> int:
+    errors: list[str] = []
+    check_links(errors)
+    check_reachable(errors)
+    check_agent_files(errors)
+    for e in errors:
+        print(f"FAIL {e}")
+    count = len(markdown_files())
+    print(f"{'FAILED' if errors else 'OK'}: {count} pages, {len(errors)} problems")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

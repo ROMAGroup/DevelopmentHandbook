@@ -1,19 +1,21 @@
 # DevelopmentHandbook
 
-How to work on [ROMA](https://github.com/ROMAGroup/About): coding standards,
-code review, testing and Git workflow for every ROMA repo. Written for both
-human developers and AI agents.
+How to work on [ROMA](https://github.com/ROMAGroup/About), an indie game studio
+building its own engine. Covers coding standards, testing, review, Git,
+security, CI, releases, and the engine, game, tools and AI-agent work. Written
+for human developers and AI agents alike.
 
 What ROMA is and why it does things lives in
 [ROMAGroup/About](https://github.com/ROMAGroup/About). This repo only covers how.
 
-**Start with [AGENTS.md](AGENTS.md).** It explains the layout and how to keep
-the handbook current.
+**Start with [AGENTS.md](AGENTS.md).** Its "Which pages to read" table sends you
+to the pages for your task.
 
-- [standards/rust.md](standards/rust.md): Rust conventions
-- [standards/testing.md](standards/testing.md): testing
-- [standards/code-review.md](standards/code-review.md): pull requests and review
-- [standards/git.md](standards/git.md): branches, commits, merging
-- [standards/repos.md](standards/repos.md): setting up a repo to follow the handbook
+| Folder | Contents |
+|--------|----------|
+| [standards/](standards/) | Rules for every repo |
+| [areas/](areas/) | Engine, game, tools, agents |
+| [templates/](templates/) | Files to copy into a ROMA repo |
 
-`TODO(Pranav)` marks decisions not made yet.
+`TODO(Pranav)` marks decisions not made yet. Check the handbook with
+`python3 tools/check.py` (Python 3.11+, no dependencies).

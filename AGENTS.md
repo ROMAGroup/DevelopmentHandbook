@@ -3,6 +3,11 @@
 How to work on ROMA. Every developer, human or AI, reads this before changing
 any ROMA repo: engine, game, tools, website or infrastructure.
 
+> **This handbook applies in every ROMA repo, not only this one.** Whatever
+> repo you are working in, follow these rules. A repo's own `AGENTS.md` can add
+> rules or override one for that repo, with the reason; if it says nothing on a
+> topic, the handbook rule applies.
+
 This file is the single source of truth for agent instructions in this repo.
 `CLAUDE.md` and `GEMINI.md` only import it. Edit this file, never those two.
 
@@ -50,7 +55,8 @@ These apply everywhere. Pages above add detail; none of them relax these.
    green.
 4. All ROMA repos are public. Never commit secrets, credentials, real studio
    data or private game details. See [security.md](standards/security.md).
-5. One task, one branch, one pull request, in one repo.
+5. One task, one branch, one pull request, in one repo. After the PR merges,
+   delete its branch. See [git.md](standards/git.md).
 6. Agents never merge. Who may merge is in
    [code-review.md](standards/code-review.md).
 7. Big decisions go in

@@ -12,6 +12,10 @@ Git until that replaces it.
 - Commit messages: a short summary line in the imperative ("Add jump
   buffering"), a blank line, then why, if not obvious.
 - Commit small, working steps. Each commit should build.
+- After a PR merges, delete its branch, on GitHub and locally. `main` is the
+  only long-lived branch. Every ROMA repo should have GitHub's "Automatically
+  delete head branches" setting on, which does the GitHub side; until it is
+  on, whoever merges deletes the branch by hand.
 - Never rewrite history on a branch someone else is working on, and never
   force-push `main`.
 - Never commit secrets, build output (`target/`, `node_modules/`), editor

@@ -3,7 +3,8 @@
 <One paragraph: what this repo does and who uses it.>
 
 Org context: read https://github.com/ROMAGroup/About/blob/main/AGENTS.md first.
-How to work: https://github.com/ROMAGroup/DevelopmentHandbook/blob/main/AGENTS.md
+How to work: follow https://github.com/ROMAGroup/DevelopmentHandbook/blob/main/AGENTS.md
+in this repo. Rules below only add to or override it.
 Cross-repo rules: https://github.com/ROMAGroup/About/blob/main/working-across-repos.md
 
 This file is the single source of truth for agent instructions in this repo.

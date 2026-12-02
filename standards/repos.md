@@ -1,0 +1,33 @@
+# Repos
+
+The list of ROMA repos and their purposes lives in About's
+[repos.md](https://github.com/ROMAGroup/About/blob/main/repos.md). Rules for
+work across repos live in
+[working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md).
+Do not copy either here.
+
+## Every ROMA repo has
+| File | Purpose | Template |
+|------|---------|----------|
+| `README.md` | What it is, for people. | |
+| `AGENTS.md` | What it does, build and test commands, repo-specific rules. | [templates/AGENTS.md](../templates/AGENTS.md) |
+| `CLAUDE.md` | Exactly `@AGENTS.md`. | |
+| `GEMINI.md` | Exactly the line `<!-- Do not edit. All agent instructions live in AGENTS.md. -->` then `@./AGENTS.md`. | |
+| `LICENSE` | See [security.md](security.md#dependencies-and-licences). | |
+| `.gitignore` | Build output, editor files, `.env`. | |
+| `.github/pull_request_template.md` | PR checklist. | [templates/pull_request_template.md](../templates/pull_request_template.md) |
+| `.github/workflows/ci.yml` | Once the repo has code. | [ci.md](ci.md) |
+| `INTERFACES.md` | Only if another repo reads its output. | [templates/INTERFACES.md](../templates/INTERFACES.md) |
+
+`AGENTS.md` is the single source of truth for agent instructions. Other agent
+files only import it, so every agent sees the same rules.
+
+## Creating a new repo
+1. Ask Pranav first. New repos are a big decision (About's
+   [decisions.md](https://github.com/ROMAGroup/About/blob/main/decisions.md)).
+2. Create it under ROMAGroup with the files above.
+3. Add it to About's `repos.md` in a PR to About.
+
+## Reference
+[AgentEvals](https://github.com/ROMAGroup/AgentEvals) is the most complete
+example of a repo set up this way.

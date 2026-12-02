@@ -1,0 +1,27 @@
+# <Repo name>
+
+<One paragraph: what this repo does and who uses it.>
+
+Org context: read https://github.com/ROMAGroup/About/blob/main/AGENTS.md first.
+How to work: https://github.com/ROMAGroup/DevelopmentHandbook/blob/main/AGENTS.md
+Cross-repo rules: https://github.com/ROMAGroup/About/blob/main/working-across-repos.md
+
+This file is the single source of truth for agent instructions in this repo.
+`CLAUDE.md` and `GEMINI.md` only import it. Edit this file, never those two.
+
+## Status
+<What works today, what doesn't.>
+
+## Build and test
+```sh
+<exact commands, e.g. cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test>
+```
+
+## Layout
+| Path | What goes there |
+|------|-----------------|
+| `<path>` | <purpose> |
+
+## Repo-specific rules
+<Only rules that differ from or add to the handbook, each with the reason.
+Delete this section if there are none.>

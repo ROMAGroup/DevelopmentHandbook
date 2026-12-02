@@ -33,6 +33,7 @@ This file is the single source of truth for agent instructions in this repo.
 | If you are... | Read |
 |---------------|------|
 | Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md) |
+| Storing people, teams, roles, permissions, projects or other records | [standards/data-models.md](standards/data-models.md) |
 | Writing Rust | [standards/rust.md](standards/rust.md), [standards/testing.md](standards/testing.md) |
 | Writing another language | [standards/other-languages.md](standards/other-languages.md), [standards/testing.md](standards/testing.md) |
 | Working on the engine | [areas/engine.md](areas/engine.md) |
@@ -71,7 +72,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 ## Layout
 | Path | What goes there |
 |------|-----------------|
-| `standards/` | Rules that apply to every repo: language, testing, review, Git, security, CI, docs, releases, repo setup. |
+| `standards/` | Rules that apply to every repo: language, testing, review, Git, security, CI, docs, releases, repo setup, data models. |
 | `areas/` | Extra rules for one kind of work: engine, game, tools, agents. |
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`. |
 | `tools/check.py` | Checks this handbook: links resolve, every page is reachable, agent files are correct. |

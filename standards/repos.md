@@ -25,7 +25,8 @@ files only import it, so every agent sees the same rules.
 ## Creating a new repo
 1. Ask Pranav first. New repos are a big decision (About's
    [decisions.md](https://github.com/ROMAGroup/About/blob/main/decisions.md)).
-2. Create it under ROMAGroup with the files above.
+2. Create it under ROMAGroup with the files above, and turn on
+   "Automatically delete head branches" in its settings.
 3. Add it to About's `repos.md` in a PR to About.
 
 ## Reference

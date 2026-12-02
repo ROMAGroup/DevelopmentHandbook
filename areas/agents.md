@@ -12,7 +12,8 @@ page is also for people running agents.
 - Never claim something works without running it. Paste the output.
 - Never weaken a test, grader, lint or check to get green.
 - Never fill a `TODO(Pranav)` with a guess. Use the stated default or ask.
-- Never merge, push to `main`, or rewrite someone else's branch.
+- Never push to `main` or rewrite someone else's branch. Merge only when
+  asked, following [code-review.md](../standards/code-review.md#merging).
 - Never commit or print secrets, and never send ROMA code or data to an outside
   service the task didn't call for.
 - If instructions conflict, the order is: the person's request, the repo's

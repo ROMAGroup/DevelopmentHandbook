@@ -24,10 +24,19 @@ Check in this order:
   actually exercise the change and were not weakened.
 
 ## Merging
-- AI agents never merge.
-- Resolve every conversation and get green checks before merging.
+Agents merge only when Pranav, or an approver named in About's
+[team.md](https://github.com/ROMAGroup/About/blob/main/team.md), asks. Then:
+1. Fetch the latest `main`. Review the branch's changes and what changed on
+   `main` since the branch started.
+2. Resolve conflicts by merging `main` into the branch (never rebase or
+   force-push a shared branch). Fix anything that breaks when the two are
+   combined. Re-run the checks.
+3. Merge only when checks are green, conversations are resolved and there is
+   no conflict.
+4. Always use **Squash and merge**. Never a merge commit, never rebase and
+   merge.
+5. Delete the branch, on GitHub and locally.
 
 ## Decided by Pranav
-- TODO(Pranav): who may approve and merge. Default: Pranav.
+- TODO(Pranav): who besides Pranav may approve and ask for a merge.
 - TODO(Pranav): approvals needed. Default: one, not the author.
-- TODO(Pranav): merge method. See [git.md](git.md).

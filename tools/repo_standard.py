@@ -1,0 +1,82 @@
+"""Checks a ROMA repo against standards/repos.md.
+
+    python3 tools/repo_standard.py [REPO_DIR]
+
+REPO_DIR defaults to the current directory. Checks that:
+- every file in the "Every ROMA repo has" table exists,
+- `.github/workflows/ci.yml` (or another workflow) exists once the repo has code,
+- CLAUDE.md and GEMINI.md only import AGENTS.md,
+- every relative link in a Markdown file points to a file that exists.
+
+Vendored and generated folders are skipped. Standard library only, so every
+repo's CI can run it without installing anything (see
+.github/workflows/repo-standard.yml).
+"""
+
+import re
+import sys
+from pathlib import Path
+
+REQUIRED = [
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    "LICENSE",
+    ".gitignore",
+    ".github/pull_request_template.md",
+]
+CLAUDE = "@AGENTS.md\n"
+GEMINI = "<!-- Do not edit. All agent instructions live in AGENTS.md. -->\n@./AGENTS.md\n"
+SKIP = {".git", ".claude", "node_modules", "target", "dist", "__pycache__", ".venv"}
+CODE = {".rs", ".py", ".ts", ".tsx", ".js", ".mjs", ".go", ".c", ".cpp", ".h", ".cs"}
+LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
+FENCE = re.compile(r"^```.*?^```", re.S | re.M)
+
+
+def files(root: Path, suffixes: set[str] | None = None) -> list[Path]:
+    out = []
+    for p in root.rglob("*"):
+        rel = p.relative_to(root).parts
+        if any(part in SKIP for part in rel) or not p.is_file():
+            continue
+        if suffixes is None or p.suffix in suffixes:
+            out.append(p)
+    return sorted(out)
+
+
+def main() -> int:
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+    errors: list[str] = []
+
+    for name in REQUIRED:
+        if not (root / name).is_file():
+            errors.append(f"missing {name}")
+
+    for name, expected in (("CLAUDE.md", CLAUDE), ("GEMINI.md", GEMINI)):
+        path = root / name
+        if path.is_file() and path.read_text(encoding="utf-8").replace("\r\n", "\n") != expected:
+            errors.append(f"{name} must contain exactly {expected!r}")
+
+    has_code = bool(files(root, CODE))
+    workflows = root / ".github" / "workflows"
+    if has_code and not any(workflows.glob("*.yml")):
+        errors.append("repo has code but no CI workflow in .github/workflows/")
+
+    for md in files(root, {".md"}):
+        text = FENCE.sub("", md.read_text(encoding="utf-8"))
+        for target in LINK.findall(text):
+            if re.match(r"^[a-zA-Z][a-zA-Z+.-]*:", target) or target.startswith(("#", "/")):
+                continue
+            path_part = target.split("#", 1)[0]
+            if path_part and not (md.parent / path_part).exists():
+                errors.append(f"{md.relative_to(root).as_posix()}: broken link {target}")
+
+    for e in errors:
+        print(f"FAIL {e}")
+    print(f"{'FAILED' if errors else 'OK'}: {root.name}, {len(errors)} problems")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

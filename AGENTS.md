@@ -74,8 +74,9 @@ These apply everywhere. Pages above add detail; none of them relax these.
 |------|-----------------|
 | `standards/` | Rules that apply to every repo: language, testing, review, Git, security, CI, docs, releases, repo setup, data models. |
 | `areas/` | Extra rules for one kind of work: engine, game, tools, agents. |
-| `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`. |
+| `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`. |
 | `tools/check.py` | Checks this handbook: links resolve, every page is reachable, agent files are correct. |
+| `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
 
 ## Keeping this handbook updated
 - A rule belongs here if it applies to more than one repo. One-repo rules go in

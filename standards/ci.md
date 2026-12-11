@@ -12,8 +12,23 @@ pushes to `main`.
 - Red CI on `main` is fixed before anything else merges.
 - A failing job gets one re-run at most. "Flaky" is not a root cause; fix it or
   open an issue.
-- Pin actions to a major version (`actions/checkout@v4`). Never print secrets
-  in logs.
+- Pin actions to a major version (`actions/checkout@v7`). Never print secrets
+  in logs. Dependabot keeps those versions current (below).
+- Every repo, code or not, runs the shared repo-standard check, which verifies
+  the files [repos.md](repos.md) requires, that `CLAUDE.md` and `GEMINI.md`
+  only import `AGENTS.md`, and that Markdown links resolve. Add this job to the
+  repo's workflow (run it locally with `python3 tools/repo_standard.py <repo>`
+  from this handbook):
+
+  ```yaml
+    repo-standard:
+      uses: ROMAGroup/DevelopmentHandbook/.github/workflows/repo-standard.yml@main
+  ```
+- Every repo with a workflow or dependencies has `.github/dependabot.yml`
+  ([template](../templates/dependabot.yml)): `github-actions` monthly, plus one
+  entry per package manager it uses (`cargo`, `npm`, `pip`), grouped so each
+  repo gets at most one update PR per ecosystem. Update PRs go through CI and
+  review like any other PR.
 
 Example Rust workflow, `.github/workflows/ci.yml`:
 
@@ -23,11 +38,15 @@ on:
   pull_request:
   push:
     branches: [main]
+permissions:
+  contents: read
 jobs:
+  repo-standard:
+    uses: ROMAGroup/DevelopmentHandbook/.github/workflows/repo-standard.yml@main
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

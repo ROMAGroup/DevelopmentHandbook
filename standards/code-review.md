@@ -50,7 +50,7 @@ its own diff. Then:
    review by a separate session for security work.
 4. Merge only when required checks are green on the final head,
    conversations are resolved and there is no conflict.
-5. Always **Squash and merge**. Never a merge commit, never rebase and
+5. Merge with `tools/merge_pr.py` (it checks 4). Always **Squash and merge**. Never a merge commit, never rebase and
    merge, so `main` stays one commit per PR and easy to revert.
 6. Delete the branch, on GitHub and locally.
 

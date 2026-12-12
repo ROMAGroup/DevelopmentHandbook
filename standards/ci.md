@@ -1,39 +1,36 @@
 # CI
 
 Every repo with code runs CI on GitHub Actions on each pull request and on
-pushes to `main`.
+pushes to `main`. CI is the gate every change passes before it merges.
 
+## Rules
 - CI runs the same commands a developer runs locally, listed in the repo's
-  `AGENTS.md`. No CI-only checks that can't be run on a laptop.
+  `AGENTS.md`. No CI-only check that can't be run on a laptop.
 - Minimum for Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D
-  warnings`, `cargo test`. See [rust.md](rust.md).
-- CI is fast, and stays fast: every workflow that runs its own jobs on pull
-  requests ends with the shared `ci-budget` job (the `budget` job in the
-  example below), which fails a run that breaks the budgets in
-  [speed.md](speed.md). Its `needs` lists every other job in the workflow.
-  The repo-standard check fails a workflow that lacks it.
-- Red CI on `main` is fixed before anything else merges.
-- A failing job gets one re-run at most. "Flaky" is not a root cause; fix it or
-  open an issue.
-- Pin actions to a major version (`actions/checkout@v7`). Never print secrets
-  in logs. Dependabot keeps those versions current (below).
-- Every repo, code or not, runs the shared repo-standard check, which verifies
-  the files [repos.md](repos.md) requires, that `CLAUDE.md` and `GEMINI.md`
-  only import `AGENTS.md`, and that Markdown links resolve. Add this job to the
-  repo's workflow (run it locally with `python3 tools/repo_standard.py <repo>`
-  from this handbook):
-
-  ```yaml
-    repo-standard:
-      uses: ROMAGroup/DevelopmentHandbook/.github/workflows/repo-standard.yml@main
-  ```
+  warnings`, `cargo test` ([rust.md](rust.md)).
+- CI stays fast: every workflow that runs its own jobs on pull requests ends
+  with the shared `ci-budget` job (`budget` below), which fails a run that
+  breaks the budgets in [speed.md](speed.md). Its `needs` lists every other
+  job. The repo-standard check fails a workflow that lacks it.
+- Red CI on `main` is fixed (or the cause reverted) before anything else
+  merges. Whoever's change broke it owns the fix.
+- A failing job gets one re-run at most. "Flaky" is not a root cause: fix
+  it, or open an issue and say so in the PR. Never skip or quarantine a
+  test to get green.
+- Pin actions to a major version (`actions/checkout@v7`). Give workflows the
+  least `permissions` they need. Never print secrets in logs.
+- Every repo, code or not, runs the shared repo-standard check: the files
+  [repos.md](repos.md) requires, `CLAUDE.md` and `GEMINI.md` only importing
+  `AGENTS.md`, and Markdown links resolving. Run it locally with
+  `python3 tools/repo_standard.py <repo>` from this handbook.
 - Every repo with a workflow or dependencies has `.github/dependabot.yml`
   ([template](../templates/dependabot.yml)): `github-actions` monthly, plus one
   entry per package manager it uses (`cargo`, `npm`, `pip`), grouped so each
   repo gets at most one update PR per ecosystem. Update PRs go through CI and
   review like any other PR.
 
-Example Rust workflow, `.github/workflows/ci.yml`:
+## Example Rust workflow
+`.github/workflows/ci.yml`:
 
 ```yaml
 name: ci
@@ -66,8 +63,8 @@ jobs:
     uses: ROMAGroup/DevelopmentHandbook/.github/workflows/ci-budget.yml@main
 ```
 
-## Decided by Pranav
-- TODO(Pranav): which platforms CI builds on (Linux only, or also Windows and
-  macOS). Depends on the game's platforms in About's
+## Open decisions
+- Which platforms CI builds on. Depends on the game's platforms in About's
   [game.md](https://github.com/ROMAGroup/About/blob/main/game.md).
-  Default: Linux only until a platform is chosen.
+  Default: Linux only; test other platforms locally
+  ([where-work-runs.md](where-work-runs.md)).

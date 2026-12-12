@@ -1,23 +1,28 @@
 # Continuous autonomous improvement directive
 
-Standing objective set by Pranav on 2026-12-12 for every ROMAGroup repo.
-Agents working under it re-read this page and [log.md](log.md) at the start
-of every session and after any context compaction, before continuing.
+The studio's standing objective for every ROMAGroup repo (set 2026-12-12).
+Anyone on the team, human or agent, may work under it. Agents working under
+it re-read this page and [log.md](log.md) at the start of every session and
+after any context compaction, before continuing.
 
 How it fits the rest of the handbook:
 - It is the task. "Stay inside the task" in [areas/agents.md](../areas/agents.md)
-  means: each cycle is one task, one branch, one PR in one repo.
+  means: each cycle is one task, one branch, one PR in one repo, which the
+  agent self-reviews, squash-merges and deletes the branch of.
 - About's priorities order the work: SourceControl, then Dashboard, then
   AgentEvals. Each repo's own `BUILD.md` or `AGENTS.md` names its next steps.
 - Every other rule still holds: the security workflow, squash-merge, no
-  `TODO(Pranav)` filled with a guess, nothing deployed or published, no money
-  spent and no one outside contacted without Pranav.
+  `TODO(<owner>)` filled with a guess, nothing deployed or published, no
+  money spent and no one outside contacted without the studio lead.
+- Cloud by default; local and interaction testing runs locally, as
+  [where-work-runs.md](../standards/where-work-runs.md) says.
 - Record each cycle in [log.md](log.md); decisions and baselines also go in
-  the repo's own design docs.
-- Cloud by default; local and interaction testing runs on Pranav's PC, as
-  [where-work-runs.md](where-work-runs.md) says.
+  the repo's own design docs. Report as
+  [reporting.md](../standards/reporting.md) says.
 
-The directive, word for word (only typos fixed):
+The directive below is the studio's original text, written to whoever does
+the work. Only typos are fixed, and "me" became "the team" or "anyone", so
+it reads the same for every team member.
 
 ---
 
@@ -50,7 +55,7 @@ Do not restrict yourself to these categories. Discover other opportunities indep
 
 ## 2. Operate Independently
 
-Do not wait for me to identify problems or tell you what to improve.
+Do not wait for anyone to identify problems or tell you what to improve.
 
 You must independently:
 
@@ -247,7 +252,7 @@ Do not claim an improvement was successful without evidence.
 
 Treat this as an ongoing engineering responsibility, not a conventional conversation.
 
-Do not wait for me to provide another instruction after completing a task.
+Do not wait for the team to provide another instruction after completing a task.
 
 Do not stop merely because the initial request has been satisfied.
 

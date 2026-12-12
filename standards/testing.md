@@ -1,9 +1,10 @@
 # Testing
 
+How every change proves it works. Applies to every language.
+
 - A change in behavior comes with a test that fails without it. If that is not
   practical, the PR says why.
-- Run the tests yourself before asking for review, and paste the result in the
-  PR.
+- Run the tests yourself before merging, and paste the result in the PR.
 - Never skip, ignore or loosen a test to make CI pass. Fix the cause, or open
   an issue and say so in the PR.
 - Tests are deterministic. Seed any randomness and never depend on the clock,
@@ -18,12 +19,23 @@
 - Benchmarks go in `benches/` and are not part of `cargo test`.
 
 ## What code cannot check
-Game feel, visuals and audio need people. When a PR changes them, describe
-what to look at and attach a short clip or screenshot. See
-[areas/game.md](../areas/game.md).
+Game feel, visuals, audio and UI need people. When a PR changes them,
+describe what to look at and attach a short clip or screenshot. See
+[areas/game.md](../areas/game.md) and [areas/ui.md](../areas/ui.md). If it
+needs a real device or clicking through, test it locally
+([where-work-runs.md](where-work-runs.md)) and say what you saw.
 
-## Decided by Pranav
-- TODO(Pranav): coverage target, if any. Default: none; review judges it.
-- TODO(Pranav): how rendering is tested (golden images or manual review).
-- TODO(Pranav): performance budgets for engine code. See
+## Test quality
+- A test that cannot fail is not a test. Check it fails without the change.
+- Prefer randomized inputs with a fixed seed over a few hand-picked ones,
+  so a hard-coded answer cannot pass.
+- Attacks and past bugs get a named test each, so they never come back.
+- Keep the fast tests fast: slow suites (long fuzzing, full evals) run after
+  merge, per the tiers in [speed.md](speed.md#tiers).
+
+## Open decisions
+- Coverage target. Default: none; review judges it.
+- How rendering is tested (golden images or manual review). No default; ask when
+  the renderer exists.
+- Performance budgets for engine code. See
   [areas/engine.md](../areas/engine.md).

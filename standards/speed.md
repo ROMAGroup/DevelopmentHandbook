@@ -61,6 +61,6 @@ Every check runs in the earliest tier it fits, and in one tier only.
   step. Dashboard's software health keeps the trend for repos that report
   to it.
 
-## Decided by Pranav
-- TODO(Pranav): who may raise a budget. Default: only Pranav, by asking for
-  the change like any other handbook rule.
+## Open decisions
+- Who may raise a budget. Default: only the studio lead, by asking for the
+  change like any other handbook rule ([decisions.md](decisions.md)).

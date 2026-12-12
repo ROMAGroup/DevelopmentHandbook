@@ -6,6 +6,8 @@
 - CLAUDE.md and GEMINI.md only import AGENTS.md.
 - Every page in standards/ and areas/ stays under PAGE_MAX_BYTES, so reading
   the pages for a task stays cheap (standards/speed.md).
+- No page names a team member: the handbook is written for the whole team
+  and names roles instead (standards/decisions.md).
 
 External links are not fetched. Standard library only.
 """
@@ -20,6 +22,9 @@ FENCE = re.compile(r"^```.*?^```", re.S | re.M)
 PAGE_MAX_BYTES = 4_000
 CLAUDE = "@AGENTS.md\n"
 GEMINI = "<!-- Do not edit. All agent instructions live in AGENTS.md. -->\n@./AGENTS.md\n"
+# First names of team members, from About's team.md. Add a name when someone
+# joins. Pages say "the studio lead", "the owner" or "locally" instead.
+PEOPLE = ("Pranav",)
 
 
 def slug(heading: str) -> str:
@@ -82,12 +87,27 @@ def check_page_sizes(errors: list[str]) -> None:
                 )
 
 
+def people_named(text: str) -> list[str]:
+    """Team members a text names, as whole words, ignoring case."""
+    return [p for p in PEOPLE if re.search(rf"\b{re.escape(p)}\b", text, re.I)]
+
+
+def check_no_people(errors: list[str]) -> None:
+    for md in markdown_files():
+        for person in people_named(md.read_text(encoding="utf-8")):
+            errors.append(
+                f"{md.relative_to(ROOT).as_posix()}: names {person}. Name a role "
+                "(the studio lead, the owner, the author) or say 'locally'."
+            )
+
+
 def main() -> int:
     errors: list[str] = []
     check_links(errors)
     check_reachable(errors)
     check_agent_files(errors)
     check_page_sizes(errors)
+    check_no_people(errors)
     for e in errors:
         print(f"FAIL {e}")
     count = len(markdown_files())

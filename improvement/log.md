@@ -22,8 +22,8 @@ PRs; link them. Keep entries short.
   `redteam_agents::ra_8_*` are ignored until then.
 - SourceControl: anyone who can open the remote's `.sc/lock` can stall
   every writer (T94); waits for the server.
-- This cloud session cannot reach Pranav's PC (the ROMATechnicalities
-  folder is not offered to cloud sessions); all work runs in the cloud.
+- Cloud sessions so far could not reach a local machine for local testing;
+  all work ran in the cloud ([where-work-runs.md](../standards/where-work-runs.md)).
 
 ## 2026-12-12 · SourceControl · cycle 1: many agents at once
 - Merged: SourceControl PR #10 (squash 671428f). BUILD.md section 1.

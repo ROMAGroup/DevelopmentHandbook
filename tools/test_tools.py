@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check  # noqa: E402
 import ci_budget  # noqa: E402
 import repo_standard  # noqa: E402
 
@@ -222,3 +223,22 @@ class BudgetJobRequired(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoPeople(unittest.TestCase):
+    def test_a_role_passes(self):
+        self.assertEqual(check.people_named("Ask the studio lead; test locally."), [])
+
+    def test_a_team_member_fails_in_any_case(self):
+        name = check.PEOPLE[0]
+        self.assertEqual(check.people_named(f"Run it on {name}'s PC."), [name])
+        self.assertEqual(check.people_named(f"TODO({name.lower()})"), [name])
+
+    def test_only_whole_words_count(self):
+        name = check.PEOPLE[0]
+        self.assertEqual(check.people_named(f"x{name}y"), [])
+
+    def test_the_handbook_names_no_one(self):
+        errors = []
+        check.check_no_people(errors)
+        self.assertEqual(errors, [])

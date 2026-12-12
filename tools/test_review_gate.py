@@ -131,5 +131,18 @@ class Sessions(unittest.TestCase):
         self.assertEqual(g.sessions_of(pr, commits), {"session_01ABC", "session_02DEF"})
 
 
+class Workflows(unittest.TestCase):
+    def test_the_gate_never_runs_the_prs_own_copy(self):
+        # actions/checkout of the repo that triggered the run defaults to the
+        # PR's merge ref, so without `ref: main` a handbook PR is judged by its
+        # own tools/review_gate.py; `uses: ./...` likewise runs the PR's copy.
+        wf = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        for name in ("review-gate.yml", "review-gate-app.yml"):
+            text = (wf / name).read_text(encoding="utf-8")
+            self.assertRegex(text, r"repository: ROMAGroup/DevelopmentHandbook\n\s+ref: main\n", name)
+        self.assertIn("uses: ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate.yml@main",
+                      (wf / "gate.yml").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

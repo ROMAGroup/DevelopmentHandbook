@@ -41,6 +41,14 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
   within 15 minutes, or at once if the author re-runs `review-gate`.
 - Defects you find in merged PRs: the ledger format in
   [code-review.md](code-review.md#independent-review-after-merge).
+- Re-reviewing a head after changes were requested: first run the failing
+  tests from every earlier changes-requested record on this PR, whoever
+  wrote them. They must pass before you pass. A head that only merges
+  `main` keeps the last verdict; it does not reset it. (SourceControl #36
+  merged a known defect this way.)
+- Hand failing tests to the author on a separate branch. A commit of yours
+  on the PR branch makes you one of its authors, and your pass stops
+  counting.
 
 ## Limits
 - All agents commit as the same GitHub account, so GitHub can't tell the

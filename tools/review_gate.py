@@ -92,8 +92,17 @@ def pages(path):
 # ---------- pure decisions (tested) ----------
 
 def counted_lines(files):
-    return sum(f.get("additions", 0) + f.get("deletions", 0)
-               for f in files if not LARGE_SKIP.search(f["filename"]))
+    n = 0
+    for f in files:
+        if LARGE_SKIP.search(f["filename"]):
+            continue
+        n += f.get("additions", 0) + f.get("deletions", 0)
+        if LARGE_SKIP.search(f.get("previous_filename") or "") and f.get("status") != "added":
+            # Moved out of an uncounted path: it was never counted, and GitHub
+            # lists only the lines that changed in the move. Its size isn't in
+            # the listing, so count it as large.
+            n += LARGE_LINES
+    return n
 
 
 def prefix(repo, pr):

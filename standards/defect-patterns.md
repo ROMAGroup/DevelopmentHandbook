@@ -34,6 +34,8 @@ a test.
   job; `Revert "Add a thing to the menu"` is not a revert of "Add a thing";
   another repo's `/pull/16` is not this repo's #16.
 - Prefer parsing (YAML, `git -z`, structured APIs) to regexes on raw text.
+- A deny list matches exact names: `github.com` didn't cover
+  `www.github.com`. List every alias, or allow-list instead.
 
 ## Tests that test something
 - **Break the code and watch the test fail.** Before merging, comment out
@@ -59,6 +61,7 @@ a test.
   settings for them (`SC_VAULT_*`), or it writes into their real data.
 - Threads: a barrier or join without a timeout hangs the run when one
   worker fails first.
+- Order: timestamps tie; break ties with an id that only grows.
 
 ## Open decisions
 - Whether a second session reviews security PRs before merge in every

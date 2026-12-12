@@ -1,0 +1,54 @@
+name: ci-budget
+
+# Reusable job that fails a CI run whose jobs got too slow (standards/speed.md).
+# Add it as the last job of a repo's workflow, needing every other job:
+#
+#   jobs:
+#     budget:
+#       needs: [repo-standard, check]   # every other job in the workflow
+#       if: ${{ !cancelled() }}
+#       permissions:
+#         actions: read
+#         contents: read
+#       uses: ROMAGroup/DevelopmentHandbook/.github/workflows/ci-budget.yml@main
+#
+# It prints each job's time next to its usual time on main in the run summary.
+
+on:
+  workflow_call:
+    inputs:
+      max-job-seconds:
+        description: Longest any one job may run.
+        type: number
+        default: 300
+      max-run-seconds:
+        description: Longest the run may take, first job start to last job end.
+        type: number
+        default: 600
+      handbook-ref:
+        description: Handbook version to take the tool from. Only the handbook sets this.
+        type: string
+        default: main
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  ci-budget:
+    name: ci-budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ROMAGroup/DevelopmentHandbook
+          ref: ${{ inputs.handbook-ref }}
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: Check job times against the budget
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MAX_JOB: ${{ inputs.max-job-seconds }}
+          MAX_RUN: ${{ inputs.max-run-seconds }}
+        run: python3 tools/ci_budget.py --max-job-seconds "$MAX_JOB" --max-run-seconds "$MAX_RUN"

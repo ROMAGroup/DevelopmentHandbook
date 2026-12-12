@@ -6,6 +6,10 @@ REPO_DIR defaults to the current directory. Checks that:
 - every file in the "Every ROMA repo has" table exists,
 - `.github/workflows/ci.yml` (or another workflow) exists once the repo has code,
 - CLAUDE.md and GEMINI.md only import AGENTS.md,
+- AGENTS.md stays under AGENTS_MAX_BYTES, because every agent loads all of it
+  on every task (standards/speed.md),
+- every workflow that runs its own jobs on pull requests ends with the shared
+  ci-budget job, so slow CI fails instead of going unnoticed,
 - every relative link in a Markdown file points to a file that exists.
 
 Vendored and generated folders are skipped. Standard library only, so every
@@ -28,6 +32,7 @@ REQUIRED = [
 ]
 CLAUDE = "@AGENTS.md\n"
 GEMINI = "<!-- Do not edit. All agent instructions live in AGENTS.md. -->\n@./AGENTS.md\n"
+AGENTS_MAX_BYTES = 10_000
 SKIP = {".git", ".claude", "node_modules", "target", "dist", "__pycache__", ".venv"}
 CODE = {".rs", ".py", ".ts", ".tsx", ".js", ".mjs", ".go", ".c", ".cpp", ".h", ".cs"}
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
@@ -45,6 +50,31 @@ def files(root: Path, suffixes: set[str] | None = None) -> list[Path]:
     return sorted(out)
 
 
+def context_errors(root: Path) -> list[str]:
+    path = root / "AGENTS.md"
+    size = len(path.read_bytes()) if path.is_file() else 0
+    if size <= AGENTS_MAX_BYTES:
+        return []
+    return [
+        f"AGENTS.md is {size} bytes, over the {AGENTS_MAX_BYTES} budget. Every agent "
+        f"loads all of it on every task: move detail into a linked page."
+    ]
+
+
+def budget_errors(root: Path) -> list[str]:
+    errors = []
+    for wf in sorted((root / ".github" / "workflows").glob("*.y*ml")):
+        text = wf.read_text(encoding="utf-8")
+        on_prs = re.search(r"^\s*pull_request\s*:", text, re.M)
+        own_jobs = re.search(r"^\s*runs-on\s*:", text, re.M)
+        if on_prs and own_jobs and "/ci-budget.yml" not in text:
+            errors.append(
+                f".github/workflows/{wf.name} runs jobs on pull requests without the "
+                f"ci-budget job (DevelopmentHandbook standards/ci.md)"
+            )
+    return errors
+
+
 def main() -> int:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     errors: list[str] = []
@@ -57,6 +87,9 @@ def main() -> int:
         path = root / name
         if path.is_file() and path.read_text(encoding="utf-8").replace("\r\n", "\n") != expected:
             errors.append(f"{name} must contain exactly {expected!r}")
+
+    errors += context_errors(root)
+    errors += budget_errors(root)
 
     has_code = bool(files(root, CODE))
     workflows = root / ".github" / "workflows"

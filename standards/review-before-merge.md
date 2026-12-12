@@ -56,6 +56,14 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
 - Hand failing tests to the author on a separate branch. A commit of yours
   on the PR branch makes you one of its authors, and your pass stops
   counting.
+- Sabotage runs, every review (studio lead, 2026-12-12): remove each fix
+  and each key new line or behavior in turn, run the tests, confirm one
+  fails, restore it. A break that no test catches is a test gap and counts
+  as a finding. Do the same for tests you write as reviewer: each must
+  fail on the PR head and pass once a minimal correct fix is applied
+  locally. List every run in your verdict's notes as `change -> failing
+  test`. (SourceControl #43: a reviewer's tests missed a deliberate break
+  until the author rewrote them.)
 
 ## Limits
 - All agents commit as the same GitHub account, so GitHub can't tell the

@@ -87,10 +87,12 @@ def main() -> int:
         print(f"{a.repo}#{a.pr} may merge (dry run)")
         return 0
     gh("-X", "PUT", f"repos/{a.repo}/pulls/{a.pr}/merge", "-f", "merge_method=squash", "-f", f"sha={head}")
-    try:
-        gh("-X", "DELETE", f"repos/{a.repo}/git/refs/heads/{pr['head']['ref']}")
-    except subprocess.CalledProcessError:
-        pass  # already deleted by the repository setting, or not allowed here
+    head_repo = ((pr["head"].get("repo") or {}).get("full_name") or "").lower()
+    if head_repo == a.repo.lower():  # a fork's branch is not ours to delete
+        try:
+            gh("-X", "DELETE", f"repos/{a.repo}/git/refs/heads/{pr['head']['ref']}")
+        except subprocess.CalledProcessError:
+            pass  # already deleted by the repository setting, or not allowed here
     print(f"merged {a.repo}#{a.pr} (squash) at {head[:12]}")
     return 0
 

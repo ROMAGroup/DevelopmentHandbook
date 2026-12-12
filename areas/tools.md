@@ -3,7 +3,6 @@
 Covers ROMA's non-game repos:
 [Dashboard](https://github.com/ROMAGroup/Dashboard),
 [SourceControl](https://github.com/ROMAGroup/SourceControl),
-[DevelopmentPlatform](https://github.com/ROMAGroup/DevelopmentPlatform),
 [Website](https://github.com/ROMAGroup/Website) and
 [AgentEvals](https://github.com/ROMAGroup/AgentEvals). What each is for lives in
 About's [repos.md](https://github.com/ROMAGroup/About/blob/main/repos.md).
@@ -31,6 +30,4 @@ About's [repos.md](https://github.com/ROMAGroup/About/blob/main/repos.md).
 
 ## Decided by Pranav
 - TODO(Pranav): web stack and hosting for Dashboard and Website.
-- TODO(Pranav): what DevelopmentPlatform is (About's repos.md has the same
-  TODO).
 - TODO(Pranav): who can deploy, and where.

@@ -6,6 +6,26 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · SourceControl · cycle 5: landing vs branch count; review of #28
+- Merged: SourceControl #33 (fixes issue #30), #32 (review of #28);
+  AgentEvals #41 (ledger: 1 finding).
+- #30: landing slowed as branches piled up: 2.2 / 6.6 / 26 ms at 10 /
+  300 / 1,200 branches (release, median of 9). Now 2.1-2.7 / 2.8 / 5-6
+  ms. Cause: every new-branch push read every branch's rules and walked
+  every branch's history (the walk was mine, from #11).
+- Failed first attempt: skipping the walk alone reached 21 ms; timing each
+  stage showed the per-branch rules read was the cost. The fix keeps a
+  per-commit rules index at the remote; the red team then showed the first
+  version grew without bound (RR-9 to RR-12, fixed). RR-8 (a hand-written
+  lie in the remote's .sc/local) not fixed: named reason, like T55.
+- Review of #28 (asked for by the studio lead): 1 low defect, an import
+  into an empty repository exempted every branch from the rules. My first
+  fix was worse than the bug (RI-1, high: one import could create a
+  protected branch from unreviewed commits); the red team caught it
+  before merge. Lesson: never judge incoming data against other incoming
+  data; judge against what was here.
+- Next: the commit-graph index (history-length scaling, RA-8, T92).
+
 ## 2026-12-12 · AgentEvals + Driftlight · research v2/v3, review fixes, baselines
 - Merged: AgentEvals #31, #33, #35 (harder research evals), #34 and #38
   (answer-key leak check, fetch hardening, a false-positive fix), #37

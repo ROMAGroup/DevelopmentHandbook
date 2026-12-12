@@ -7,14 +7,16 @@ improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
 ## Next up
-- SourceControl cycle 2: the vault's lock (same OS-lock fix: a crashed
-  writer leaves it held; a second writer fails at once).
-- Then: `sc push` honouring freezes on unprotected branches; a
-  commit-graph index with generation numbers (red-team RA-8, threat T92);
-  BUILD.md sections 12 (rollback detection) and 9 (fork detection).
+- SourceControl: a Windows CI job (lock and vault code differ by OS and
+  CI is Linux only; the vault rotation fix RV-17 has never run on
+  Windows). Then a commit-graph index with generation numbers (RA-8,
+  T92); BUILD.md sections 12 (rollback detection) and 9 (fork detection).
+- Another agent works in SourceControl too (Git bridge, #13): check open
+  PRs before each cycle and keep to different files.
 - Second lane (thread "Overhaul SourceControl and Dashboard"), kept off
-  the items above so the two don't collide: SourceControl BUILD.md
-  section 8 (binary assets and file locking) next, then Dashboard.
+  the items above: SourceControl BUILD.md section 8 (binary assets and
+  file locking), Dashboard governance (positions, board, voting,
+  regulations; design waiting on the studio lead).
 - AgentEvals after that, per About's priorities.
 
 ## Open problems
@@ -25,6 +27,9 @@ PRs; link them. Keep entries short.
   `redteam_agents::ra_8_*` are ignored until then.
 - SourceControl: anyone who can open the remote's `.sc/lock` can stall
   every writer (T94); waits for the server.
+- SourceControl: a lock file deleted while held gives two holders (T101,
+  RV-9); waiters are protected, holders cannot notice on every OS.
+- SourceControl: nothing has been run on Windows or macOS in CI.
 - SourceControl Git bridge: untested on Windows (CI is Linux only); Git
   LFS, symlinks and submodules are listed, not imported.
 - Dashboard: one database connection serves every request in turn, so any
@@ -33,7 +38,30 @@ PRs; link them. Keep entries short.
 - Cloud sessions so far could not reach a local machine for local testing;
   all work ran in the cloud ([where-work-runs.md](../standards/where-work-runs.md)).
 
-## 2026-12-12 · Dashboard · cycle 1: overview speed on old data
+## 2026-12-12 · SourceControl · cycle 3: the vault's lock
+- Merged: SourceControl PR #14. Vault format 3.
+- Before: a crashed writer left `index.lock` and every private-file
+  commit failed until a person deleted it; a second writer failed at once.
+- Change: shared `lockfile.rs` (OS lock, plain files only); the vault's
+  lock moved beside the vault (`<vault>.lock`) so rotation renames a
+  directory with nothing open in it (Windows).
+- Red team: 7 confirmed, fixed except RV-9 (partly, named reason). RV-1
+  (a writer racing a rotation left junk objects) was older than this
+  change.
+- Did not improve: test step 25 s -> 42 s from timing-based vault tests.
+  Not run on Windows.
+
+## 2026-12-12 · SourceControl · cycle 2: freezes at the remote
+- Merged: SourceControl PR #11. A plain `sc push` could move a frozen
+  branch that was not protected (found in cycle 1's audit).
+- Failed first attempt: a separate freeze rule. The red team found 4 high
+  issues (self-approval, merge content not bound to the approval,
+  reusable approvals). Lesson: reuse `judge` / `approval_problem`, never
+  copy part of a governance check.
+- Also fixed: an approval given after a commit was pushed never reached
+  the remote.
+
+## 2026-12-12 · Dashboard · second lane: overview speed on old data
 - Merged: Dashboard PR #29. Found by measuring, not guessing: three years
   of made-up studio data (10,000 entries, 175,000 monitor readings,
   150,000 history rows), release build, every page timed in a browser.
@@ -49,7 +77,7 @@ PRs; link them. Keep entries short.
 - Did not improve: the People table on a phone needs a sideways scroll to
   reach its buttons (left for a UI cycle).
 
-## 2026-12-12 · SourceControl · cycle 2: Git bridge
+## 2026-12-12 · SourceControl · second lane: Git bridge
 - Merged: SourceControl PR #13. BUILD.md section 11.
 - Change: `sc git import` (whole history, every branch, again for new
   commits) and `sc git export`. Uses Git's own plumbing; no new crate.

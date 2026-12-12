@@ -85,6 +85,16 @@ class Decide(unittest.TestCase):
         self.assertEqual(state, "pending")
         self.assertIn("new commits", desc)
 
+    def test_changes_requested_still_holds_after_merging_main(self):
+        # Passed at OLD, then changes requested (at OLD, or at a later head
+        # that only merged main). Merging main again must not revive the pass.
+        apps = [appr(sha=OLD, at="2026-12-12T09:00:00Z"),
+                appr(sha=OLD, result="changes-requested", at="2026-12-12T10:00:00Z")]
+        self.assertNotEqual(g.decide(900, HEAD, apps, set(), always)[0], "success")
+        apps = [appr(sha=OLD, at="2026-12-12T09:00:00Z"),
+                appr(sha="c" * 40, result="changes-requested", at="2026-12-12T10:00:00Z")]
+        self.assertNotEqual(g.decide(900, HEAD, apps, set(), always)[0], "success")
+
 
 BOT = "roma-reviewer[bot]"
 

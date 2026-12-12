@@ -183,9 +183,11 @@ def decide(lines, head, approvals, authors, merges_only_since, guards=()):
         if a["result"] == "pass":
             return "success", f"{what}: passed by {a['reviewer'][:24]}"
         return "failure", f"changes requested by {a['reviewer'][:24]}: fix, then ask again"
-    for a in reversed(latest):
-        if a["result"] == "pass" and merges_only_since(a["head_sha"]):
-            return "success", f"{what}: passed at {a['head_sha'][:7]}; only merges since"
+    for a in reversed(latest):  # the latest review that still applies wins
+        if merges_only_since(a["head_sha"]):
+            if a["result"] == "pass":
+                return "success", f"{what}: passed at {a['head_sha'][:7]}; only merges since"
+            return "failure", f"changes requested by {a['reviewer'][:24]}: fix, then ask again"
     if usable:
         return "pending", f"{what}: new commits since the review; needs another pass"
     return "pending", f"{what}: waiting for independent review"

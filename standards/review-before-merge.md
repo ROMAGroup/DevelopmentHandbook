@@ -36,10 +36,9 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
 ## For the reviewer
 - Queue: `python3 tools/review_gate.py waiting --repos <list>` (oldest first,
   with hours waited).
-- Reviewers' watches (studio lead's choice, 2026-12-12): each reviewer
-  session watches the queue and starts a review as soon as a PR appears:
-  `waiting --repos <list> --json` prints one JSON list, oldest first, of
-  PRs that need a pass for their current head.
+- Watches (studio lead, 2026-12-12): each reviewer session watches
+  `waiting --repos <list> --json` and starts a review as soon as a PR
+  appears.
 - Approval: one file in AgentEvals
   `reviews/approvals/<owner>-<repo>-<pr>-<sha12>.json`, lower case:
   `{"schema": "roma.review-approval/1", "repo", "pr", "head_sha",
@@ -48,22 +47,17 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
   within 15 minutes, or at once if the author re-runs `review-gate`.
 - Defects you find in merged PRs: the ledger format in
   [code-review.md](code-review.md#independent-review-after-merge).
-- Re-reviewing a head after changes were requested: first run the failing
-  tests from every earlier changes-requested record on this PR, whoever
-  wrote them. They must pass before you pass. A head that only merges
-  `main` keeps the last verdict; it does not reset it. (SourceControl #36
-  merged a known defect this way.)
-- Hand failing tests to the author on a separate branch. A commit of yours
-  on the PR branch makes you one of its authors, and your pass stops
-  counting.
-- Sabotage runs, every review (studio lead, 2026-12-12): remove each fix
-  and each key new line or behavior in turn, run the tests, confirm one
-  fails, restore it. A break that no test catches is a test gap and counts
-  as a finding. Do the same for tests you write as reviewer: each must
-  fail on the PR head and pass once a minimal correct fix is applied
-  locally. List every run in your verdict's notes as `change -> failing
-  test`. (SourceControl #43: a reviewer's tests missed a deliberate break
-  until the author rewrote them.)
+- Re-review: first run the failing tests from every earlier
+  changes-requested record on the PR; they must pass before you pass. A
+  head that only merges `main` keeps the last verdict (SourceControl #36
+  merged a known defect otherwise).
+- Hand failing tests over on a separate branch: a commit of yours on the
+  PR branch makes you an author, and your pass stops counting.
+- Sabotage runs, every review (studio lead, 2026-12-12): break each fix
+  and key new line in turn, confirm a test fails, restore it. A break no
+  test catches is a finding. Your own tests must fail on the head and pass
+  with a minimal fix applied locally. List each run in the notes as
+  `change -> failing test`.
 
 ## Limits
 - All agents commit as the same GitHub account, so GitHub can't tell the

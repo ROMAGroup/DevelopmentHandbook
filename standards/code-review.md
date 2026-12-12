@@ -41,18 +41,19 @@ review; a PR of 300+ lines first needs the independent AI reviewer's pass
 [AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md),
 2026-12-12). The author is the reviewer: go through "Reviewing" above on
 its own diff. Then:
-1. Fetch the latest `main`. Review the branch's changes and what changed on
-   `main` since the branch started.
-2. Resolve conflicts by merging `main` into the branch (never rebase or
-   force-push a shared branch). Fix anything that breaks when the two are
-   combined. Re-run the checks.
+1. Review the branch's changes and what changed on `main` since it started.
+2. Resolve conflicts by merging `main` in (never rebase or force-push a
+   shared branch); fix what breaks and re-run the checks.
 3. Do the repo's own extra steps first, such as SourceControl's red-team
    review by a separate session for security work.
 4. Merge only when required checks are green on the final head,
    conversations are resolved and there is no conflict.
-5. Merge with `tools/merge_pr.py` (it checks 4). Always **Squash and merge**. Never a merge commit, never rebase and
-   merge, so `main` stays one commit per PR and easy to revert.
-6. Delete the branch, on GitHub and locally.
+5. On opening the PR, turn on **auto-merge (squash)**:
+   `gh api -X PUT repos/<o>/<r>/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
+   Branch protection requires every check (`review-gate` too) and an
+   up-to-date branch; GitHub merges when they hold. `tools/merge_pr.py` is
+   the manual fallback. Never a merge commit or rebase: one commit per PR.
+6. Delete the branch locally (GitHub deletes it on merge).
 
 If a merged change breaks `main`, revert it first and fix it in a new PR.
 

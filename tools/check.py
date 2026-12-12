@@ -25,9 +25,9 @@ FENCE = re.compile(r"^```.*?^```", re.S | re.M)
 PAGE_MAX_BYTES = 4_000
 CLAUDE = "@AGENTS.md\n"
 GEMINI = "<!-- Do not edit. All agent instructions live in AGENTS.md. -->\n@./AGENTS.md\n"
-# First names of team members, from About's team.md. Add a name when someone
-# joins. Pages say "the studio lead", "the owner" or "locally" instead.
-PEOPLE = ("Pranav",)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from repo_standard import PEOPLE  # noqa: E402  one list for both checks
+
 HUMANS = "humans"
 AGENT_PAGES = ("AGENTS.md", "standards", "areas", "improvement", "templates")
 

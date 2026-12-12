@@ -91,9 +91,14 @@ def budget_errors(root: Path) -> list[str]:
     errors = []
     for wf in sorted((root / ".github" / "workflows").glob("*.y*ml")):
         text = wf.read_text(encoding="utf-8")
-        on_prs = re.search(r"^\s*pull_request\s*:", text, re.M)
+        # `pull_request:` key, `- pull_request` item, or inline `on: [push, pull_request]`.
+        on_prs = re.search(
+            r"^\s*(?:-\s*)?[\"']?pull_request[\"']?\s*(?::|$)|^[\"']?on[\"']?\s*:.*\bpull_request\b",
+            text, re.M)
         own_jobs = re.search(r"^\s*runs-on\s*:", text, re.M)
-        if on_prs and own_jobs and "/ci-budget.yml" not in text:
+        # The job itself, not a comment that mentions it.
+        has_budget = re.search(r"^\s*uses:\s*[\"']?\S*/ci-budget\.yml", text, re.M)
+        if on_prs and own_jobs and not has_budget:
             errors.append(
                 f".github/workflows/{wf.name} runs jobs on pull requests without the "
                 f"ci-budget job (DevelopmentHandbook standards/ci.md)"

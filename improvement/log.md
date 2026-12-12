@@ -7,7 +7,7 @@ improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
 ## 2026-12-12 · all repos · "review em all, fix all issues" sweep
-- Request (Pranav, via another session): review everything and fix every
+- Request (the studio lead, via another session): review everything and fix every
   open issue across ROMA. The open items came from the review records in
   AgentEvals, the open issues and the red-team reports.
 - Merged:
@@ -20,7 +20,7 @@ PRs; link them. Keep entries short.
     accepted limit.
   - Dashboard #45: a team's history, 10 ms -> 0.12 ms.
   - Dashboard #46: a test reproducing issue #44, ignored until decided.
-  - .github #8: light motes behind the org logo (Pranav's request).
+  - .github #8: light motes behind the org logo (the studio lead's request).
 - Open PRs (merge when the independent pass and the gate allow):
   - SourceControl #40: issue #35, a protected branch made from unreviewed
     commits by two pushes, is now T127. The red team found RP-5 (medium),
@@ -36,7 +36,7 @@ PRs; link them. Keep entries short.
   - SourceControl #36: needs another pass. The gate counts a merge of
     `main` as new work, because it compares patch context lines.
 - Decisions:
-  - Pranav, 2026-12-12: SourceControl #42, yes. A branch whose commit
+  - The studio lead, 2026-12-12: SourceControl #42, yes. A branch whose commit
     carries no rules file follows `main`'s rules.
   - Waiting:
     - Dashboard #39: may seat-only powers be handed on?

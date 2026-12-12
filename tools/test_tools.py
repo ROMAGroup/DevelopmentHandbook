@@ -261,3 +261,27 @@ class HumansApart(unittest.TestCase):
         errors = []
         check.check_humans_apart(errors)
         self.assertEqual(errors, [])
+
+
+class RepoNoPeople(unittest.TestCase):
+    def write(self, root, rel, text):
+        path = Path(root) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_a_name_in_a_doc_fails_and_the_roster_is_allowed(self):
+        name = repo_standard.PEOPLE[0]
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "team.md", f"| {name} | Founder |")
+            self.write(d, "docs/x.md", f"Ask {name}.")
+            self.write(d, "docs/y.md", "Ask the studio lead.")
+            self.write(d, "node_modules/z.md", f"{name}")
+            errors = repo_standard.people_errors(Path(d))
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith("docs/x.md: names"))
+
+    def test_a_roster_below_the_root_is_not_allowed(self):
+        name = repo_standard.PEOPLE[0]
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "docs/team.md", name)
+            self.assertEqual(len(repo_standard.people_errors(Path(d))), 1)

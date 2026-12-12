@@ -10,7 +10,9 @@ REPO_DIR defaults to the current directory. Checks that:
   on every task (standards/speed.md),
 - every workflow that runs its own jobs on pull requests ends with the shared
   ci-budget job, so slow CI fails instead of going unnoticed,
-- every relative link in a Markdown file points to a file that exists.
+- every relative link in a Markdown file points to a file that exists,
+- no Markdown file names a team member (PEOPLE): docs name roles such as
+  "the studio lead". Only a root `team.md` (About's roster) may name people.
 
 Vendored and generated folders are skipped. Standard library only, so every
 repo's CI can run it without installing anything (see
@@ -37,6 +39,11 @@ SKIP = {".git", ".claude", "node_modules", "target", "dist", "__pycache__", ".ve
 CODE = {".rs", ".py", ".ts", ".tsx", ".js", ".mjs", ".go", ".c", ".cpp", ".h", ".cs"}
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
 FENCE = re.compile(r"^```.*?^```", re.S | re.M)
+# First names of team members. Who is on the team lives in Dashboard's people
+# directory, which CI must never read (it is live data), so the list is kept
+# here by hand: add a name when someone joins.
+PEOPLE = ("Pranav",)
+ROSTER = "team.md"
 
 
 def files(root: Path, suffixes: set[str] | None = None) -> list[Path]:
@@ -59,6 +66,25 @@ def context_errors(root: Path) -> list[str]:
         f"AGENTS.md is {size} bytes, over the {AGENTS_MAX_BYTES} budget. Every agent "
         f"loads all of it on every task: move detail into a linked page."
     ]
+
+
+def people_named(text: str) -> list[str]:
+    """Team members a text names, as whole words, ignoring case."""
+    return [p for p in PEOPLE if re.search(rf"\b{re.escape(p)}\b", text, re.I)]
+
+
+def people_errors(root: Path) -> list[str]:
+    errors = []
+    for md in files(root, {".md"}):
+        rel = md.relative_to(root).as_posix()
+        if rel == ROSTER:
+            continue
+        for person in people_named(md.read_text(encoding="utf-8")):
+            errors.append(
+                f"{rel}: names {person}. Name the role (the studio lead, the owner), "
+                f"not the person (DevelopmentHandbook standards/decisions.md)"
+            )
+    return errors
 
 
 def budget_errors(root: Path) -> list[str]:
@@ -90,6 +116,7 @@ def main() -> int:
 
     errors += context_errors(root)
     errors += budget_errors(root)
+    errors += people_errors(root)
 
     has_code = bool(files(root, CODE))
     workflows = root / ".github" / "workflows"

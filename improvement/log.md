@@ -13,7 +13,11 @@ PRs; link them. Keep entries short.
   T92); BUILD.md sections 12 (rollback detection) and 9 (fork detection).
 - Another agent works in SourceControl too (Git bridge, #13): check open
   PRs before each cycle and keep to different files.
-- Dashboard and AgentEvals after that, per About's priorities.
+- Second lane (thread "Overhaul SourceControl and Dashboard"), kept off
+  the items above: SourceControl BUILD.md section 8 (binary assets and
+  file locking), Dashboard governance (positions, board, voting,
+  regulations; design waiting on the studio lead).
+- AgentEvals after that, per About's priorities.
 
 ## Open problems
 - SourceControl: lock waiters poll with no queue (threat T82, Partly).
@@ -26,6 +30,11 @@ PRs; link them. Keep entries short.
 - SourceControl: a lock file deleted while held gives two holders (T101,
   RV-9); waiters are protected, holders cannot notice on every OS.
 - SourceControl: nothing has been run on Windows or macOS in CI.
+- SourceControl Git bridge: untested on Windows (CI is Linux only); Git
+  LFS, symlinks and submodules are listed, not imported.
+- Dashboard: one database connection serves every request in turn, so any
+  slow query delays all of them. A team's history scans `activity`
+  without an index (about 15 ms at 150,000 rows).
 - Cloud sessions so far could not reach a local machine for local testing;
   all work ran in the cloud ([where-work-runs.md](../standards/where-work-runs.md)).
 
@@ -51,6 +60,38 @@ PRs; link them. Keep entries short.
   copy part of a governance check.
 - Also fixed: an approval given after a commit was pushed never reached
   the remote.
+
+## 2026-12-12 · Dashboard · second lane: overview speed on old data
+- Merged: Dashboard PR #29. Found by measuring, not guessing: three years
+  of made-up studio data (10,000 entries, 175,000 monitor readings,
+  150,000 history rows), release build, every page timed in a browser.
+- Baseline: monitor readings came from a window over every reading ever
+  logged: 107 ms per request, growing with age. Because one connection
+  serves requests in turn, the overview's other calls waited behind it:
+  124 to 132 ms each.
+- Change: one indexed lookup per monitor. Result: 0.9 ms for the query,
+  13 to 28 ms for the overview's calls. Same rows, same order.
+- Tests: new API test for limits, order and tie-breaks; 77 server tests
+  pass. A crawl of every page (desktop and phone, light and dark) found no
+  console, CSP or HTTP errors.
+- Did not improve: the People table on a phone needs a sideways scroll to
+  reach its buttons (left for a UI cycle).
+
+## 2026-12-12 · SourceControl · second lane: Git bridge
+- Merged: SourceControl PR #13. BUILD.md section 11.
+- Change: `sc git import` (whole history, every branch, again for new
+  commits) and `sc git export`. Uses Git's own plumbing; no new crate.
+- Result: a Git -> SourceControl -> Git round trip gives the same Git
+  commit ids for every all-public commit: 126 of 126 in the benchmark.
+  2,000 files and 126 commits: export 297 ms, import 913 ms, import again
+  145 ms.
+- Security: red team by a fresh session found 9 (2 critical: a hostile
+  partial-clone repository could run its own `core.sshCommand` or
+  `uploadpack` through a lazy fetch during import). All 9 fixed in the
+  same PR with tests; threats T100 to T105.
+- Tests: 11 bridge tests, 16 red-team tests; `cargo xtask check` passes.
+- Did not improve: re-import with nothing new went from 14 ms to 145 ms,
+  the price of checking the commits it builds on against Git.
 
 ## 2026-12-12 · SourceControl · cycle 1: many agents at once
 - Merged: SourceControl PR #10 (squash 671428f). BUILD.md section 1.

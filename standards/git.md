@@ -14,6 +14,9 @@ Git until that replaces it.
   someone's work. If one already covers your task, build on it or close it
   with a note saying what replaced it.
 - Never rewrite history on a branch someone else is working on.
+- Keep a PR under 300 changed lines where the work allows; larger ones wait
+  for the independent reviewer
+  ([review-before-merge.md](review-before-merge.md)).
 
 ## Commits
 - Summary line in the imperative ("Add jump buffering"), under about 70

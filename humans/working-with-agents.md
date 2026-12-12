@@ -28,6 +28,10 @@ make a decision marked `TODO(<owner>)`, or create a new repo.
   those.
 - If an agent keeps making the same mistake, ask for the rule to be fixed
   in the handbook, not just the code.
+- Big agent PRs (300+ changed lines) wait until an independent AI
+  reviewer passes them; small ones merge straight away. No person has to
+  review anything. Reviews of 28 PRs found a defect in over half, mostly in
+  the big ones.
 - An independent reviewer session also checks merged agent PRs. What it
   finds is logged in AgentEvals (a defect rate per agent), and the mistakes
   that repeat become handbook rules agents follow.

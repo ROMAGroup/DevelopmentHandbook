@@ -1,0 +1,53 @@
+name: review-gate
+
+# Reusable job: a PR of 300+ changed lines merges only after the independent
+# AI reviewer passes it (standards/review-before-merge.md). It
+# sets the commit status `review-gate`, which branch protection requires.
+# Every ROMA repo calls it from .github/workflows/review-gate.yml:
+#
+#   on:
+#     pull_request:
+#       types: [opened, synchronize, reopened, ready_for_review]
+#     schedule:
+#       - cron: "7,22,37,52 * * * *"   # picks up reviews that land in AgentEvals
+#     workflow_dispatch:
+#   permissions:
+#     contents: read
+#     pull-requests: read
+#     statuses: write
+#   jobs:
+#     gate:
+#       uses: ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate.yml@main
+#
+# Run it locally (read-only) with:
+#   python3 <path to DevelopmentHandbook>/tools/review_gate.py check --repo <owner/repo> --pr <n>
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  review-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ROMAGroup/DevelopmentHandbook
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: Decide and set the review-gate status
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PR" ]; then
+            python3 tools/review_gate.py check --repo "$REPO" --pr "$PR" --post
+          else
+            python3 tools/review_gate.py sweep --repo "$REPO" --post
+          fi

@@ -31,4 +31,7 @@ make a decision marked `TODO(<owner>)`, or create a new repo.
 
 ## Choosing agents and models
 AgentEvals measures how well each agent and model does ROMA's kind of work.
-Check its results before standardising on one.
+Check its results before standardising on one. Its scoreboard (the
+Dashboard's **Agents** page) also shows how agents' real pull requests held
+up. Each agent PR ends with how long the task took and how many tokens it
+used, so slow tasks show up there.

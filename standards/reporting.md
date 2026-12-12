@@ -27,6 +27,12 @@ results. Same rules for people and agents.
 - Name what you did not do and why (blocked, out of scope, no access).
 - If you hit a conflict between rules, say which and what you followed.
 
+## Agent time and cost
+- An agent's PR body ends with `Agent-Time: <n> min`, from the task's start
+  to the PR opening, waits included, and `Agent-Tokens: <n>` when its tool
+  shows the count. Write `unknown` rather than guess.
+- AgentEvals' scoreboard reads these lines to find what makes tasks slow.
+
 ## Where reports go
 | What | Where |
 |------|-------|

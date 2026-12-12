@@ -19,3 +19,7 @@
 - [ ] Docs updated
 - [ ] No secrets, real data, private game details or local paths
 - [ ] Written by: <person, or agent and exact model>
+
+<!-- Agents only (standards/reporting.md): -->
+Agent-Time: <n> min
+Agent-Tokens: <n or unknown>

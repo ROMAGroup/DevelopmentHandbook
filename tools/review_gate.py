@@ -19,7 +19,9 @@ defect, against 3 of 11 under it.
 An approval is a file in AgentEvals `reviews/approvals/`, named
 `<owner>-<repo>-<pr>-<sha12>.json` (lower case), schema
 `roma.review-approval/1`. It holds for the head it names, and for a later
-head that changes exactly what that head changed (main merged in since).
+head that is exactly that head with main merged in: replayed with git when
+the workflow provides a clone (GATE_GIT), otherwise judged by comparing
+patches.
 It never counts when its reviewer is the PR's own session.
 
 Identity mode (standards/agent-identities.md): when REVIEWER_LOGIN is set, the
@@ -36,6 +38,7 @@ import http.client
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -238,6 +241,55 @@ def same_changes(repo, base, sha, files):
     return changes(cmp["files"]) == changes(files)
 
 
+def git(gitdir, *args):
+    return subprocess.run(["git", "-C", gitdir, *args], capture_output=True, text=True,
+                          timeout=120)
+
+
+def replayed_is_head(gitdir, n, base, reviewed, head):
+    """Whether `head` is exactly `reviewed` with main merged in, and nothing
+    else. Merges `reviewed` with the newest main commit `head` contains (git
+    merge-tree) and compares the result's tree with `head`'s. An extra
+    edit, a conflict that needed resolving, or a commit after the review
+    makes them differ, so the pass does not hold. Patches are not compared,
+    so a merge of main that only moved the PR's hunks keeps the pass, which
+    the patch comparison could not tell apart. None: git cannot tell (no
+    clone, an old git, the PR moved meanwhile); the caller then falls back
+    to comparing patches."""
+    if not gitdir:
+        return None
+    try:
+        f = git(gitdir, "fetch", "-q", "--no-tags", "origin",
+                f"+refs/heads/{base}:refs/gate/base", f"+refs/pull/{n}/head:refs/gate/head")
+        if f.returncode != 0:
+            return None
+        if git(gitdir, "rev-parse", "refs/gate/head").stdout.strip() != head:
+            return None
+        if git(gitdir, "merge-base", "--is-ancestor", reviewed, head).returncode != 0:
+            return False  # history rewritten since the review, or unknown commit
+        mx = git(gitdir, "merge-base", head, "refs/gate/base").stdout.strip()
+        if not mx:
+            return None
+
+        def tree(c):
+            return git(gitdir, "rev-parse", f"{c}^{{tree}}").stdout.strip()
+        if git(gitdir, "merge-base", "--is-ancestor", mx, reviewed).returncode == 0:
+            return tree(head) == tree(reviewed)  # no main brought in since
+        m = git(gitdir, "merge-tree", "--write-tree", reviewed, mx)
+        if m.returncode == 1:
+            return False  # a conflict: its resolution is new work to review
+        if m.returncode != 0:
+            return None
+        return m.stdout.splitlines()[0].strip() == tree(head)
+    except (OSError, subprocess.SubprocessError, IndexError):
+        return None
+
+
+def merges_only_since(repo, n, base, reviewed, head, files):
+    r = replayed_is_head(os.environ.get("GATE_GIT", ""), n, base, reviewed, head)
+    return same_changes(repo, base, reviewed, files) if r is None else r
+
+
 def check(repo, n, post=False):
     pr = api(f"/repos/{repo}/pulls/{n}")
     head = pr["head"]["sha"]
@@ -254,7 +306,8 @@ def check(repo, n, post=False):
         authors = sessions_of(pr, commits)
         apps = approvals_for(repo, n) if needs else []
     state, desc = decide(lines, head, apps, authors,
-                         lambda s: same_changes(repo, pr["base"]["ref"], s, files), guards)
+                         lambda s: merges_only_since(repo, n, pr["base"]["ref"], s, head, files),
+                         guards)
     print(f"{repo}#{n} {head[:7]}: {state}: {desc}")
     if post:
         api(f"/repos/{repo}/statuses/{head}", "POST",

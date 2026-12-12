@@ -13,8 +13,10 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
   `results/`, `reviews/` and pictures (`tools/review_gate.py`).
 - A large PR merges only when the `review-gate` status is green: a reviewer
   session that is not the PR's author has written a `pass` record for its
-  head commit. Merging `main` in afterwards keeps the pass; any other new
-  commit needs another pass. `changes-requested` turns it red.
+  head commit. Merging `main` in afterwards keeps the pass: the gate replays
+  the reviewed head merged with that `main` and needs the same tree. Any
+  other new commit, an edit inside a merge, or a conflict resolution needs
+  another pass. `changes-requested` turns it red.
 - Never write an approval for your own PR, and never merge around the gate.
 - The gate's job turning green is not a pass: wait for the `review-gate`
   status. `python3 tools/merge_pr.py --repo <r> --pr <n>` refuses until it

@@ -26,7 +26,7 @@ permissions:
 jobs:
   review-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     environment: review-gate
     steps:
       - name: Token for the gate App, this repo only
@@ -47,8 +47,17 @@ jobs:
           ref: main
           sparse-checkout: tools
           persist-credentials: false
+      # The repository being judged, full history, for replaying a reviewed
+      # head with main merged in (tools/review_gate.py, replayed_is_head).
+      # Read only: no credentials kept, and nothing in it is run.
+      - uses: actions/checkout@v7
+        with:
+          path: target
+          fetch-depth: 0
+          persist-credentials: false
       - name: Decide and set the review-gate status
         env:
+          GATE_GIT: target
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           REVIEWER_LOGIN: ${{ inputs.reviewer-login }}
           REPO: ${{ github.repository }}

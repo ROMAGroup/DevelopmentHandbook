@@ -17,6 +17,12 @@ pushes to `main`. CI is the gate every change passes before it merges.
 - A failing job gets one re-run at most. "Flaky" is not a root cause: fix
   it, or open an issue and say so in the PR. Never skip or quarantine a
   test to get green.
+- A repo that publishes a GitHub Action or reusable workflow for other
+  repos runs it in its own CI (a dry run if it would send anything). Why:
+  Dashboard's `report-action` failed to load from day one and nobody knew
+  until the first repo used it. GitHub loads every action in a job before
+  it starts, even one whose step is skipped, so a broken action fails
+  every user's job.
 - Pin actions to a major version (`actions/checkout@v7`). Give workflows the
   least `permissions` they need. Never print secrets in logs.
 - Every repo, code or not, runs the shared repo-standard check: the files

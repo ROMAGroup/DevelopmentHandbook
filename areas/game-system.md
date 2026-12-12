@@ -9,7 +9,10 @@ tracking, history and measurement.
   `public` before then.
 - Its CI reports each run with Dashboard's `report-action` (tests,
   coverage, benchmarks, security counts), authenticated by GitHub OIDC, so
-  no secret is stored. Give the job `permissions: id-token: write`.
+  no secret is stored. Give the job `permissions: id-token: write`. The
+  server address is a repository variable (`DASHBOARD_URL`), never in the
+  repo; run the step only when it is set. Driftlight's `ci.yml` is the
+  working example.
 - Give the game a team in Dashboard; milestones, goals, playtests and
   meetings for it are entries there, not files in the repo.
 - Frame time, build size and load time are good **monitors** to log.

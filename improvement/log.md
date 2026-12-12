@@ -6,6 +6,57 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · all repos · "review em all, fix all issues" sweep
+- Request (Pranav, via another session): review everything and fix every
+  open issue across ROMA. The open items came from the review records in
+  AgentEvals, the open issues and the red-team reports.
+- Merged:
+  - SourceControl #38: `cargo xtask` fails a test step that ran no tests,
+    after a merge of mine made the red-team suite run 0 of 293 tests and
+    print PASS.
+  - SourceControl #39: #37's review notes, and four gaps its red team found
+    in the counter-file path check. RN-8, a hard link the client makes
+    itself, is refused at the next open; the window before that open is an
+    accepted limit.
+  - Dashboard #45: a team's history, 10 ms -> 0.12 ms.
+  - Dashboard #46: a test reproducing issue #44, ignored until decided.
+  - .github #8: light motes behind the org logo (Pranav's request).
+- Open PRs (merge when the independent pass and the gate allow):
+  - SourceControl #40: issue #35, a protected branch made from unreviewed
+    commits by two pushes, is now T127. The red team found RP-5 (medium),
+    RP-7 and RP-10; all fixed.
+  - SourceControl #43: RV-10 (names on the receiving side) and RV-3 (T124,
+    a pull in the hub judged like a push).
+    - The red team for names found two medium regressions in my first
+      version; both fixed.
+    - The red team for hub pull found three high issues; all fixed.
+    - RH-10 and RH-16 are shared with push: issues #41 and #42.
+  - SourceControl: issue #42 implemented (see the decision below), red
+    team running.
+  - SourceControl #36: needs another pass. The gate counts a merge of
+    `main` as new work, because it compares patch context lines.
+- Decisions:
+  - Pranav, 2026-12-12: SourceControl #42, yes. A branch whose commit
+    carries no rules file follows `main`'s rules.
+  - Waiting:
+    - Dashboard #39: may seat-only powers be handed on?
+    - Dashboard #44: does reparenting a voting body need a motion?
+    - Git imports: refuse Windows-invalid names (T116), or keep exact Git
+      round-trips?
+- Lessons:
+  - Every red team found something real in my first version: 3 high, 3
+    medium and several low, across four changes. The pattern: my fixes
+    were right on the attack I tested and wrong on the cases next to it
+    (legacy data, a remote setting, second parents, a missing journal).
+    Ask the red team about those cases before writing the fix.
+  - Measure regressions on the paths people use every day. My own runs
+    caught three: a person's repository with no remote treated as the
+    hub; a clone of a legacy hub; take-remote losing the lock check.
+  - When a red-team test's expectation no longer fits the fixed design,
+    change it openly in the report (`rh_13`). When the fix belongs
+    elsewhere, ignore the test with the issue number (`rh_10`, `rh_16`).
+    Never quietly weaken it.
+
 ## 2026-12-12 · SourceControl · cycle 7: vault rollback (T5); review lessons
 - Merged: SourceControl #37 (squash 2ba3473). Passed the independent
   review at its head.

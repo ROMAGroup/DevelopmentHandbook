@@ -6,6 +6,38 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · SourceControl · decision #44 and the rules-layer plan
+- Decisions (the studio lead, 2026-12-12):
+  - SourceControl #44: a branch's own rules file **adds to** `main`'s
+    rules instead of replacing them (yes).
+  - `main`'s own rules file does **not** always need approval to change;
+    current behaviour stays (no).
+  - With #42 (a branch without a rules file follows `main`), these go into
+    the consolidated rules layer below.
+- Why consolidate: "which rules bind this commit, and as of when" is worked
+  out separately in about nine places: local commit, merge and undo;
+  push, land and hub pull; evidence, integrity and branch creation. Every
+  red team today found one path that had drifted: RV-3, RH-1, RH-2, RH-15,
+  RH-16, and the evidence and integrity gaps in #45.
+- Plan (approved), a consolidation, not a rewrite:
+  1. Start after SourceControl #40, #43 and #45 merge, so it does not fight
+     open PRs.
+  2. One rules resolver that every path calls: the rules binding a branch
+     at a commit, judged now or as they were. It covers #42 (no file means
+     `main`'s) and #44 (an own file adds to `main`'s). No path reads the
+     rules file directly.
+  3. One answer to "is this the shared repository", used everywhere.
+  4. One judge per kind of move (forward, new branch, replacement), shared
+     by push, land, hub pull and import.
+  5. One parity suite: the same commits through every path, asserting the
+     same verdict. Counted measures instead of wall-clock guards where
+     possible.
+  6. Behaviour identical except the known bugs. Red team, then the review
+     gate.
+- Next up: SourceControl #40, #43 and #45 need another pass. Their own
+  merges of `main` reset the review, because the gate compares patch
+  context lines.
+
 ## 2026-12-12 · SourceControl · cycle 6: generation numbers (merged)
 - Merged: SourceControl #36 (squash 44c4284), after two independent
   passes.

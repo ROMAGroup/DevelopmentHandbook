@@ -1,8 +1,8 @@
 # AI agents
 
-ROMA uses AI coding agents (Claude Code, Codex CLI, Gemini CLI and others) as
-developers. Agents follow the same handbook as people, plus this page. This
-page is also for people running agents.
+ROMA's main developers are AI coding agents (Claude Code, Codex CLI, Gemini
+CLI and others). This page is how they work; the rest of the handbook is
+their rules too.
 
 ## For agents
 - Read About's [AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md),
@@ -30,17 +30,14 @@ page is also for people running agents.
 - Before ending a session, push your work. Nothing that exists only in an
   agent's container survives it.
 
-## For people running agents
-- Run agents with permission prompts off only inside a VM, container or
-  throwaway account.
-- Give one agent one task on one branch. Parallel agents take different repos
-  or different files (see About's
+## Working with other sessions
+- One agent, one task, one branch. Parallel sessions take different repos
+  or different files (About's
   [working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md)).
+  Message the other session only when your work depends on its work.
 - Security reviews and red teams run in a fresh session that did not write
   the code, so it isn't anchored on the author's view.
-- Check agent PRs as hard as human ones: do the tests really exercise the
-  change?
-- Note the agent and exact model in the PR.
+- Note the agent and exact model in every PR.
 
 ## Agent instruction files
 - `AGENTS.md` is the single source of truth in every repo. `CLAUDE.md` and

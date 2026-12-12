@@ -242,3 +242,22 @@ class NoPeople(unittest.TestCase):
         errors = []
         check.check_no_people(errors)
         self.assertEqual(errors, [])
+
+
+class HumansApart(unittest.TestCase):
+    def test_a_link_into_humans_is_found(self):
+        md = check.ROOT / "standards" / "x.md"
+        self.assertEqual(check.links_into_humans(md, "[a](../humans/first-day.md)"),
+                         ["../humans/first-day.md"])
+        self.assertEqual(check.links_into_humans(check.ROOT / "AGENTS.md", "[h](humans/)"),
+                         ["humans/"])
+
+    def test_other_links_and_backticked_paths_pass(self):
+        md = check.ROOT / "AGENTS.md"
+        text = "See `humans/`. [s](standards/git.md) [w](https://x.example/humans/a.md)"
+        self.assertEqual(check.links_into_humans(md, text), [])
+
+    def test_the_handbook_keeps_humans_apart(self):
+        errors = []
+        check.check_humans_apart(errors)
+        self.assertEqual(errors, [])

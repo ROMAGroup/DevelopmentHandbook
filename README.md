@@ -1,25 +1,22 @@
 # DevelopmentHandbook
 
 How to work on [ROMA](https://github.com/ROMAGroup/About), a game studio
-building its own development system, then its games. Covers getting started,
-coding standards, testing, review, Git, security, CI, speed, reporting,
-releases, where work runs, and the engine, game, tools, UI and AI-agent work.
-Written for the whole team, human developers and AI agents alike.
+building its own development system, then its games. Most development is
+done by AI agents, so the handbook is written for them.
 
-What ROMA is and why it does things lives in
-[ROMAGroup/About](https://github.com/ROMAGroup/About). This repo only covers how.
+**People: start with [humans/](humans/README.md).** It explains the same
+rules in plain words. Agents write and update it.
 
-**Start with [AGENTS.md](AGENTS.md).** Its "Which pages to read" table sends you
-to the pages for your task. New here? Read
-[standards/onboarding.md](standards/onboarding.md).
+**Agents: start with [AGENTS.md](AGENTS.md).** Its task table sends you to
+the pages you need. Never read `humans/` for guidance.
 
-| Folder | Contents |
-|--------|----------|
-| [standards/](standards/) | Rules for every repo |
-| [areas/](areas/) | Engine, game, tools, UI, agents |
-| [templates/](templates/) | Files to copy into a ROMA repo |
-| [improvement/](improvement/) | The continuous improvement directive and its log |
+| Folder | Contents | For |
+|--------|----------|-----|
+| [standards/](standards/) | Rules for every repo | Agents |
+| [areas/](areas/) | Tools, web, UI, engine, game, studio work, agents | Agents |
+| [improvement/](improvement/) | The continuous improvement directive and its log | Agents |
+| [templates/](templates/) | Files to copy into a ROMA repo | Both |
+| [humans/](humans/README.md) | The rules, explained for people | People |
 
-Each page ends with its open decisions and the default that applies until
-they are made ([decisions.md](standards/decisions.md)). Check the handbook
-with `python3 tools/check.py` (Python 3.11+, no dependencies).
+Check the handbook with `python3 tools/check.py` (Python 3.11+, no
+dependencies).

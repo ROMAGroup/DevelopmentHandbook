@@ -291,6 +291,14 @@ class RepoNoPeople(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertTrue(errors[0].startswith("docs/x.md: names"))
 
+    def test_a_github_handle_names_the_person(self):
+        name = repo_standard.PEOPLE[0]
+        for text in (f"Ask @{name}Dharanipathy.", f"1+{name}Example@users.noreply.github.com"):
+            with self.subTest(text=text):
+                self.assertEqual(repo_standard.people_named(text), [name])
+                self.assertEqual(check.people_named(text), [name])
+        self.assertEqual(repo_standard.people_named(f"{name.lower()}am"), [])
+
     def test_a_roster_below_the_root_is_not_allowed(self):
         name = repo_standard.PEOPLE[0]
         with tempfile.TemporaryDirectory() as d:

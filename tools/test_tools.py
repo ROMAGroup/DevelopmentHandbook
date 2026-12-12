@@ -232,6 +232,28 @@ class BudgetJobRequired(unittest.TestCase):
             self.assertEqual(repo_standard.budget_errors(Path(d)), [])
 
 
+class ReviewGateRequired(unittest.TestCase):
+    def problems(self, files):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / ".github" / "workflows"
+            folder.mkdir(parents=True)
+            for name, text in files.items():
+                (folder / name).write_text(text, encoding="utf-8")
+            return repo_standard.gate_errors(Path(d))
+
+    def test_missing_gate_fails(self):
+        self.assertEqual(len(self.problems({"ci.yml": "on: push\n"})), 1)
+
+    def test_gate_from_handbook_or_local_passes(self):
+        for uses in ("ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate.yml@main",
+                     "./.github/workflows/review-gate.yml"):
+            with self.subTest(uses=uses):
+                self.assertEqual(self.problems({"g.yml": f"jobs:\n  gate:\n    uses: {uses}\n"}), [])
+
+    def test_a_comment_is_not_the_gate(self):
+        self.assertEqual(len(self.problems({"g.yml": "# uses: a/review-gate.yml\n"})), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -107,6 +107,15 @@ def budget_errors(root: Path) -> list[str]:
     return errors
 
 
+def gate_errors(root: Path) -> list[str]:
+    """Every repo runs the review gate (standards/review-before-merge.md)."""
+    for wf in (root / ".github" / "workflows").glob("*.y*ml"):
+        if re.search(r"^\s*uses:\s*[\"']?\S*/review-gate\.yml", wf.read_text(encoding="utf-8"), re.M):
+            return []
+    return ["no workflow runs the review gate: copy DevelopmentHandbook "
+            "templates/workflows/review-gate.yml to .github/workflows/review-gate.yml"]
+
+
 def main() -> int:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     errors: list[str] = []
@@ -122,6 +131,7 @@ def main() -> int:
 
     errors += context_errors(root)
     errors += budget_errors(root)
+    errors += gate_errors(root)
     errors += people_errors(root)
 
     has_code = bool(files(root, CODE))

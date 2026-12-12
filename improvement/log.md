@@ -6,6 +6,18 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · rule: merge only with a green `review-gate` status
+- SourceControl #32 (399 lines) and #33 (888 lines) were merged by this
+  log's SourceControl lane while their `review-gate` status was pending
+  ("waiting for independent review"). The merge loop read check runs, saw
+  the gate's job green, and never read commit statuses. The rule was
+  already in standards/review-before-merge.md; the lane had not read it.
+- From now on: merge every PR with `python3 tools/merge_pr.py`, which
+  refuses unless every check and every commit status (review-gate
+  included) is green and the branch contains `main`. A PR of 300+ lines
+  waits for the independent reviewer's pass; start other work meanwhile.
+- #32 and #33 still need the independent pass they skipped.
+
 ## 2026-12-12 · SourceControl · cycle 5: landing vs branch count; review of #28
 - Merged: SourceControl #33 (fixes issue #30), #32 (review of #28);
   AgentEvals #41 (ledger: 1 finding).

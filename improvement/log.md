@@ -6,6 +6,19 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · AgentEvals + Dashboard · agent scoreboard and auditor
+- Merged: AgentEvals #6 (scoreboard), #7 (auditor); Dashboard #32 (Agents
+  page); CI fixes About #17, Website #4, Dashboard #34, SourceControl #22,
+  this handbook #18 (also `Agent-Time:`/`Agent-Tokens:` PR lines).
+- Baseline (72 PRs, 6 repos): Opus 5.5 65/66 held up, 91% green first
+  try, median PR open 3 min, ~1.1 CI min per merge. None settled yet.
+- Auditor: every repo 91-94 before, 100 after. No PR workflow had a
+  concurrency group; 4 of 6 had untimed jobs; About had a `TODO | TODO` row.
+- Did not improve: task time. PRs and CI are fast, so slow tasks happen
+  inside sessions; nothing measured that until the new PR lines.
+- Next: Dashboard shows reported agent time once PRs carry it; go live
+  needs a Dashboard host (open decision).
+
 ## 2026-12-12 · Driftlight (new) · first game repo
 - Created ROMAGroup/Driftlight from `templates/game/`: a practice 2D
   dig-and-build fighter with its own small engine, built so the tools

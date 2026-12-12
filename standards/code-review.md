@@ -36,7 +36,8 @@ Review your own diff, or anyone's, in this order:
 
 ## Merging
 Agents merge their own PRs once checks are green. No confirmation, no human
-review (About's
+review; a PR of 300+ lines first needs the independent AI reviewer's pass
+([review-before-merge.md](review-before-merge.md)) (About's
 [AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md),
 2026-12-12). The author is the reviewer: go through "Reviewing" above on
 its own diff. Then:

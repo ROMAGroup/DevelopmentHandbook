@@ -1,0 +1,232 @@
+"""Review gate: a large PR merges only after an independent reviewer passes it.
+See standards/review-before-merge.md.
+
+    python3 tools/review_gate.py check --repo ROMAGroup/X --pr 12 [--post]
+    python3 tools/review_gate.py sweep --repo ROMAGroup/X [--post]
+    python3 tools/review_gate.py waiting --repos ROMAGroup/X,ROMAGroup/Y
+
+`check` decides one PR; `sweep` decides every open, non-draft PR in a repo (run on a
+schedule, because a review landing in AgentEvals can't trigger a run here);
+`--post` sets the commit status `review-gate` on the PR's head, which branch
+protection requires. `waiting` is the reviewer's queue: large open PRs with
+no pass for their head, oldest first, and how long each has waited.
+
+A PR is large when it changes LARGE_LINES or more lines, not counting
+LARGE_SKIP files (lock files, recorded data, pictures). Chosen from the
+review ledger, 2026-12-12: 12 of 17 reviewed PRs at or over 300 lines had a
+defect, against 3 of 11 under it.
+
+An approval is a file in AgentEvals `reviews/approvals/`, named
+`<owner>-<repo>-<pr>-<sha12>.json` (lower case), schema
+`roma.review-approval/1`. It holds for the head it names, and for a later
+head whose only new commits merge other branches in (keeping up with main).
+It never counts when its reviewer is the PR's own session.
+Standard library only.
+"""
+
+import argparse
+import datetime as dt
+import http.client
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+LARGE_LINES = 300
+LARGE_SKIP = re.compile(r"(^|/)(Cargo\.lock|package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$"
+                        r"|^results/|^reviews/|\.(png|jpe?g|gif|webp|svg|ppm|ico)$", re.I)
+LEDGER = "ROMAGroup/AgentEvals"
+APPROVALS = "reviews/approvals"
+SCHEMA = "roma.review-approval/1"
+CONTEXT = "review-gate"
+SESSION = re.compile(r"claude\.ai/code/(session_\w+)|Claude-Session:\s*\S*?(session_\w+)")
+API_TRIES = 3
+API_ERRORS = (OSError, http.client.HTTPException)
+
+
+def api(path, method="GET", body=None):
+    url = os.environ.get("GITHUB_API_URL", "https://api.github.com") + path
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+               "User-Agent": "roma-review-gate"}
+    if os.environ.get("GITHUB_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    for attempt in range(API_TRIES):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            if e.code < 500 or attempt == API_TRIES - 1:
+                raise
+        except API_ERRORS:
+            if attempt == API_TRIES - 1:
+                raise
+        time.sleep(2 * (attempt + 1))
+
+
+def pages(path):
+    out, page = [], 1
+    sep = "&" if "?" in path else "?"
+    while True:
+        got = api(f"{path}{sep}per_page=100&page={page}") or []
+        out += got
+        if len(got) < 100:
+            return out
+        page += 1
+
+
+# ---------- pure decisions (tested) ----------
+
+def counted_lines(files):
+    return sum(f.get("additions", 0) + f.get("deletions", 0)
+               for f in files if not LARGE_SKIP.search(f["filename"]))
+
+
+def prefix(repo, pr):
+    return f"{repo.replace('/', '-').lower()}-{pr}-"
+
+
+def valid_approval(a, repo, pr):
+    """Problems with one approval record; [] when it is well formed."""
+    errs = []
+    for k, t in (("schema", str), ("repo", str), ("pr", int), ("head_sha", str),
+                 ("reviewer", str), ("reviewed_at", str), ("result", str), ("notes", str)):
+        if not isinstance(a.get(k), t):
+            errs.append(f"`{k}` missing or not {t.__name__}")
+    if errs:
+        return errs
+    if a["schema"] != SCHEMA:
+        errs.append(f"schema is not {SCHEMA}")
+    if a["repo"].lower() != repo.lower() or a["pr"] != pr:
+        errs.append("names another PR")
+    if not re.fullmatch(r"[0-9a-f]{40}", a["head_sha"]):
+        errs.append("head_sha is not a full commit id")
+    if a["result"] not in ("pass", "changes-requested"):
+        errs.append("result is not pass or changes-requested")
+    return errs
+
+
+def decide(lines, head, approvals, author_sessions, merges_only_since):
+    """(state, description). approvals: records for this PR. merges_only_since(sha):
+    True when every commit after sha up to head merges another branch in."""
+    if lines < LARGE_LINES:
+        return "success", f"{lines} lines: under {LARGE_LINES}, self-merge allowed"
+    usable = [a for a in approvals if a["reviewer"] not in author_sessions]
+    if not usable and approvals:
+        return "pending", "only the PR's own session reviewed it; needs an independent review"
+    on_head = [a for a in usable if a["head_sha"] == head]
+    latest = sorted(on_head or usable, key=lambda a: a["reviewed_at"])
+    if on_head:
+        a = latest[-1]
+        if a["result"] == "pass":
+            return "success", f"{lines} lines: passed by {a['reviewer'][:24]}"
+        return "failure", f"changes requested by {a['reviewer'][:24]}: fix, then ask again"
+    for a in reversed(latest):
+        if a["result"] == "pass" and merges_only_since(a["head_sha"]):
+            return "success", f"{lines} lines: passed at {a['head_sha'][:7]}; only merges since"
+    if usable:
+        return "pending", f"{lines} lines: new commits since the review; needs another pass"
+    return "pending", f"{lines} lines: waiting for independent review"
+
+
+def sessions_of(pr, commits):
+    text = (pr.get("body") or "") + "\n" + "\n".join(c["commit"]["message"] for c in commits)
+    return {a or b for a, b in SESSION.findall(text)}
+
+
+# ---------- GitHub ----------
+
+def approvals_for(repo, pr):
+    listing = api(f"/repos/{LEDGER}/contents/{APPROVALS}") or []
+    out = []
+    for f in listing:
+        if f["name"].startswith(prefix(repo, pr)) and f["name"].endswith(".json"):
+            raw = urllib.request.urlopen(f["download_url"], timeout=20).read()
+            try:
+                a = json.loads(raw)
+            except ValueError:
+                print(f"::warning::{f['name']}: not JSON, ignored")
+                continue
+            errs = valid_approval(a, repo, pr)
+            if errs:
+                print(f"::warning::{f['name']}: ignored: {'; '.join(errs)}")
+            else:
+                out.append(a)
+    return out
+
+
+def merges_only(repo, base_sha, head_sha):
+    cmp = api(f"/repos/{repo}/compare/{base_sha}...{head_sha}")
+    if not cmp or cmp.get("status") not in ("ahead", "identical"):
+        return False
+    return all(len(c["parents"]) > 1 for c in cmp["commits"])
+
+
+def check(repo, n, post=False):
+    pr = api(f"/repos/{repo}/pulls/{n}")
+    head = pr["head"]["sha"]
+    lines = counted_lines(pages(f"/repos/{repo}/pulls/{n}/files"))
+    authors = sessions_of(pr, pages(f"/repos/{repo}/pulls/{n}/commits"))
+    apps = approvals_for(repo, n) if lines >= LARGE_LINES else []
+    state, desc = decide(lines, head, apps, authors, lambda s: merges_only(repo, s, head))
+    print(f"{repo}#{n} {head[:7]}: {state}: {desc}")
+    if post:
+        api(f"/repos/{repo}/statuses/{head}", "POST",
+            {"state": state, "context": CONTEXT, "description": desc[:140],
+             "target_url": "https://github.com/ROMAGroup/DevelopmentHandbook/blob/main/"
+                           "standards/review-before-merge.md"})
+    return state, lines, pr
+
+
+def hours_open(pr, now):
+    t = dt.datetime.fromisoformat(pr["created_at"].replace("Z", "+00:00"))
+    return round((now - t).total_seconds() / 3600, 1)
+
+
+def waiting(repos, post=False):
+    now = dt.datetime.now(dt.timezone.utc)
+    rows = []
+    for repo in repos:
+        for pr in pages(f"/repos/{repo}/pulls?state=open"):
+            if pr.get("draft"):
+                continue
+            state, lines, _ = check(repo, pr["number"], post)
+            if state == "pending":
+                rows.append((hours_open(pr, now), repo, pr["number"], lines, pr["title"][:70]))
+    rows.sort(reverse=True)
+    print("\nWaiting for independent review (oldest first):" if rows else "\nNothing waiting.")
+    for h, repo, n, lines, title in rows:
+        print(f"  {h:>6} h  {repo}#{n}  {lines} lines  {title}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary and rows:
+        with open(summary, "a") as f:
+            f.write("| Waiting | PR | Lines |\n|---|---|---|\n")
+            f.writelines(f"| {h} h | {r}#{n} | {ln} |\n" for h, r, n, ln, _ in rows)
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("action", choices=["check", "sweep", "waiting"])
+    ap.add_argument("--repo")
+    ap.add_argument("--repos", help="comma-separated, for waiting")
+    ap.add_argument("--pr", type=int)
+    ap.add_argument("--post", action="store_true", help="set the review-gate commit status")
+    a = ap.parse_args()
+    if a.action == "check":
+        check(a.repo, a.pr, a.post)
+    elif a.action == "sweep":
+        waiting([a.repo], a.post)
+    else:
+        waiting((a.repos or a.repo).split(","))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

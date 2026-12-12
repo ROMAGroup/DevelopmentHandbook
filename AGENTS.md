@@ -47,7 +47,7 @@ apart.
 ## Which pages to read
 | If you are... | Read |
 |---------------|------|
-| Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md), [standards/where-work-runs.md](standards/where-work-runs.md) |
+| Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md), [standards/review-before-merge.md](standards/review-before-merge.md), [standards/where-work-runs.md](standards/where-work-runs.md) |
 | Starting a session | [standards/onboarding.md](standards/onboarding.md) |
 | Writing a check, a permission or governance rule, or a test | [standards/defect-patterns.md](standards/defect-patterns.md): bugs agents here keep shipping |
 | Writing a PR description, status update or result | [standards/reporting.md](standards/reporting.md) |
@@ -88,7 +88,9 @@ These apply everywhere. Pages above add detail; none of them relax these.
    pull the latest locally, test and edit there, then push. The repo is the
    only hand-off ([where-work-runs.md](standards/where-work-runs.md)).
 7. **Agents merge their own PRs**, with no confirmation and no human review
-   (About's AGENTS.md, 2026-12-12). Self-review the branch's changes
+   (About's AGENTS.md, 2026-12-12). **A PR of 300+ changed lines waits for
+   the independent AI reviewer's pass first**, so keep PRs small
+   ([review-before-merge.md](standards/review-before-merge.md)). Self-review the branch's changes
    against the current `main` and fix any conflict or failing check; then
    **Squash and merge** (never a merge commit or rebase); then delete the
    branch. A repo's extra steps, such as SourceControl's red-team review,
@@ -112,6 +114,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `improvement/` | The standing improvement directive and the running log of cycles. |
 | `tools/check.py` | Checks this handbook: links resolve, every page is reachable and under its size budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
+| `tools/review_gate.py` | Sets the `review-gate` status: large PRs wait for the independent AI reviewer ([review-before-merge.md](standards/review-before-merge.md)). Repos run it through `.github/workflows/review-gate.yml`. |
 | `tools/ci_budget.py` | Fails a CI run whose jobs got too slow ([speed.md](standards/speed.md)). Repos run it through `.github/workflows/ci-budget.yml`. |
 
 ## Keeping this handbook updated

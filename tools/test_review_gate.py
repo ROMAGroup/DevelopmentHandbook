@@ -1,0 +1,97 @@
+"""Tests for tools/review_gate.py. Run: python3 -m unittest discover -s tools"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import review_gate as g  # noqa: E402
+
+HEAD = "a" * 40
+OLD = "b" * 40
+
+
+def appr(sha=HEAD, reviewer="session_rev", result="pass", at="2026-12-12T10:00:00Z"):
+    return {"schema": g.SCHEMA, "repo": "ROMAGroup/X", "pr": 5, "head_sha": sha,
+            "reviewer": reviewer, "reviewed_at": at, "result": result, "notes": ""}
+
+
+never = lambda sha: False
+always = lambda sha: True
+
+
+class Size(unittest.TestCase):
+    def test_lock_files_data_and_pictures_do_not_count(self):
+        files = [{"filename": "src/a.rs", "additions": 100, "deletions": 20},
+                 {"filename": "Cargo.lock", "additions": 900, "deletions": 0},
+                 {"filename": "web/package-lock.json", "additions": 500, "deletions": 0},
+                 {"filename": "results/systems/x.json", "additions": 400, "deletions": 0},
+                 {"filename": "reviews/findings/a.json", "additions": 30, "deletions": 0},
+                 {"filename": "web/public/guide/a.png", "additions": 0, "deletions": 0},
+                 {"filename": "src/lockfile.rs", "additions": 10, "deletions": 0}]
+        self.assertEqual(g.counted_lines(files), 130)
+
+
+class Decide(unittest.TestCase):
+    def test_small_pr_passes_without_review(self):
+        self.assertEqual(g.decide(299, HEAD, [], set(), never)[0], "success")
+
+    def test_large_pr_waits(self):
+        state, desc = g.decide(300, HEAD, [], set(), never)
+        self.assertEqual(state, "pending")
+        self.assertIn("waiting for independent review", desc)
+
+    def test_pass_on_head(self):
+        self.assertEqual(g.decide(900, HEAD, [appr()], set(), never)[0], "success")
+
+    def test_changes_requested_fails(self):
+        self.assertEqual(g.decide(900, HEAD, [appr(result="changes-requested")], set(), never)[0],
+                         "failure")
+
+    def test_latest_review_on_head_wins(self):
+        apps = [appr(result="changes-requested", at="2026-12-12T09:00:00Z"), appr()]
+        self.assertEqual(g.decide(900, HEAD, apps, set(), never)[0], "success")
+        apps = [appr(at="2026-12-12T09:00:00Z"), appr(result="changes-requested")]
+        self.assertEqual(g.decide(900, HEAD, apps, set(), never)[0], "failure")
+
+    def test_own_session_cannot_approve(self):
+        state, desc = g.decide(900, HEAD, [appr(reviewer="session_me")], {"session_me"}, never)
+        self.assertEqual(state, "pending")
+        self.assertIn("own session", desc)
+
+    def test_old_pass_holds_only_through_merges(self):
+        self.assertEqual(g.decide(900, HEAD, [appr(sha=OLD)], set(), always)[0], "success")
+        state, desc = g.decide(900, HEAD, [appr(sha=OLD)], set(), never)
+        self.assertEqual(state, "pending")
+        self.assertIn("new commits", desc)
+
+
+class Records(unittest.TestCase):
+    def test_valid(self):
+        self.assertEqual(g.valid_approval(appr(), "ROMAGroup/X", 5), [])
+
+    def test_wrong_pr_short_sha_bad_result(self):
+        a = appr(sha="abc123", result="lgtm")
+        errs = g.valid_approval(a, "ROMAGroup/X", 6)
+        self.assertEqual(len(errs), 3, errs)
+
+    def test_missing_field(self):
+        a = appr()
+        del a["reviewer"]
+        self.assertTrue(g.valid_approval(a, "ROMAGroup/X", 5))
+
+    def test_file_prefix_does_not_match_longer_pr_numbers(self):
+        self.assertEqual(g.prefix("ROMAGroup/X", 5), "romagroup-x-5-")
+        self.assertFalse("romagroup-x-51-aaaa.json".startswith(g.prefix("ROMAGroup/X", 5)))
+
+
+class Sessions(unittest.TestCase):
+    def test_sessions_from_body_and_trailers(self):
+        pr = {"body": "https://claude.ai/code/session_01ABC"}
+        commits = [{"commit": {"message": "x\n\nClaude-Session: https://claude.ai/code/session_02DEF"}}]
+        self.assertEqual(g.sessions_of(pr, commits), {"session_01ABC", "session_02DEF"})
+
+
+if __name__ == "__main__":
+    unittest.main()

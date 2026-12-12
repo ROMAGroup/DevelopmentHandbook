@@ -6,6 +6,42 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · SourceControl · cycle 7: vault rollback (T5); review lessons
+- Merged: SourceControl #37 (squash 2ba3473). Passed the independent
+  review at its head.
+- Before: a server could hand back an older copy of the vault (index and
+  objects), silently undoing private files. T5 was Accepted.
+- Change: each client keeps the highest index counter it has seen per
+  vault in `<key file>.seen` (`SC_VAULT_SEEN`), and refuses a vault whose
+  counter goes back. A write that cannot be remembered is refused. T5 is
+  Mitigated for any client that used the vault before.
+- Speed (release, 300 entries): put 0.45 -> 0.78 ms, get 0.080 -> 0.082 ms.
+- Red team (fresh session): no critical or high findings. Fixed RB-3, 4,
+  9, 10, 21 and 23. RB-5 (a crash between a write and the counter update)
+  and RB-6 (eviction past 4,096 vaults) are accepted. RB-1, 20, 22 and 24
+  are open (see Next up).
+- Lessons:
+  - Under concurrency, the retry after a "went back" read must compare
+    against the highest counter seen *before* it. Comparing against a
+    fresh value raised a false alarm on about 1 run in 2.
+  - My first fix for RB-9 refused a valid path. An existing test caught
+    it; a sabotage run also showed that one check had no test.
+  - When merging `main` into a branch, I dropped a `--test` from the
+    red-team list. `cargo xtask redteam` then ran 0 tests and printed
+    PASS. I caught it because the step took 0 s. `xtask` should fail a
+    step that runs no tests (Open problems).
+- Review process (applies to every repo):
+  - A "changes requested" review does not change `review-gate`, and
+    `merge_pr.py` only reports the gate's status. Read the PR's comments
+    when waiting; polling the gate alone missed a review on #36 for about
+    1.5 h.
+  - The gate's 15-minute sweep, which should pick up reviews recorded in
+    AgentEvals, has never run in SourceControl or Dashboard (no
+    `schedule` runs in their Actions history). #37 passed at 14:44 UTC
+    and stayed pending until I triggered the gate by hand. Until that is
+    fixed, after a review lands, run the gate with
+    `gh api -X POST repos/<r>/actions/workflows/review-gate.yml/dispatches -f ref=main`.
+
 ## 2026-12-12 · rule: merge only with a green `review-gate` status
 - SourceControl #32 (399 lines) and #33 (888 lines) were merged by this
   log's SourceControl lane while their `review-gate` status was pending
@@ -169,22 +205,35 @@ PRs; link them. Keep entries short.
   playtest of the slice.
 
 ## Next up
-- SourceControl: a commit-graph index with generation numbers (RA-8,
-  T92: landing time grows with history under the remote's lock); then
-  BUILD.md sections 12 (rollback detection) and 9 (fork detection).
+- SourceControl #36 (generation numbers): changes were requested (a wrong
+  "no" from one bad number in the middle of a line). The fix is pushed
+  and waits for another pass. Then BUILD.md section 9 (fork detection,
+  T19), which builds on #37's counter.
+- SourceControl vault follow-ups from #37:
+  - from the review, minor: rotation's `copy_into` still raises the
+    counter with a plain `+ 1`, and `refuse_inside` checks a symlink's
+    parent, not its target;
+  - from the red team: RB-1 (a wiped remote vault is re-created on push),
+    RB-22 (no home directory and no key file), RB-20 (Windows), RB-24
+    (network shares).
+- Dashboard #45 (team history 10 ms -> 0.12 ms) waits for review.
 - Another agent works in SourceControl too (Git bridge, #13): check open
   PRs before each cycle and keep to different files.
-- Second lane: file locks and Dashboard governance are done (entry
-  above). Its next candidates: the Dashboard People table on a phone and
-  the open lock findings below.
+- Second lane: Dashboard People table on a phone and the open lock
+  findings below.
 - AgentEvals after that, per About's priorities.
 
 ## Open problems
 - SourceControl: lock waiters poll with no queue (threat T82, Partly).
 - SourceControl: landing time grows with history under the remote's lock
   (T92, RA-8): a fast-forward landing takes 2.7 ms at 5 commits and 31 ms
-  at 1,500. Needs a commit-graph index; tests `agents::t90_*` and
-  `redteam_agents::ra_8_*` are ignored until then.
+  at 1,500. The fix is #36, in review.
+- SourceControl: `cargo xtask` reports PASS for a test step that ran no
+  tests (a name passed without `--test` becomes a filter).
+- review-gate: the scheduled sweep does not run in SourceControl or
+  Dashboard, so reviews recorded in AgentEvals reach a PR only on its
+  next push or a manual run. `merge_pr.py` does not show "changes
+  requested".
 - SourceControl: anyone who can open the remote's `.sc/lock` can stall
   every writer (T94); waits for the server.
 - SourceControl: a lock file deleted while held gives two holders (T101,
@@ -200,8 +249,11 @@ PRs; link them. Keep entries short.
 - Dashboard: migration numbers are picked by hand; check `main` before
   numbering one when another thread is adding tables.
 - Dashboard: one database connection serves every request in turn, so any
-  slow query delays all of them. A team's history scans `activity`
-  without an index (about 15 ms at 150,000 rows).
+  slow query delays all of them. A team's history scanned `activity`
+  without an index (about 15 ms at 150,000 rows); the fix is #45. Lesson
+  from it: the server never runs `ANALYZE`, so measure queries without
+  planner statistics. An index alone looked best with them, and was
+  300x slower for busy teams without them.
 - Driftlight is private, but About says every repo is public; the
   scoreboard skips private repos, so its playtest results are unread.
 - Cloud sessions so far could not reach a local machine for local testing;

@@ -6,6 +6,25 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · AgentEvals + Driftlight · research v2/v3, review fixes, baselines
+- Merged: AgentEvals #31, #33, #35 (harder research evals), #34 and #38
+  (answer-key leak check, fetch hardening, a false-positive fix), #37
+  (ledger), #39 (record the start commit), #24/#40 (results); Driftlight #16.
+- Review (a fresh agent run from the authoring session, so `author-later`,
+  not independent): 11 defects in AgentEvals #18 and Driftlight #13, all
+  fixed with tests. Worst: the public repo's answer keys could be copied by
+  agents given the web; one bad page lost a whole run's results.
+- Baselines, claude-opus-5-5, 5 trials each: every version scored 1.00
+  (sd 0); quotes found on cited pages 0.98-1.00; about $0.6-1.0 per trial.
+  The evals are at ceiling for this model: ready for other models, not for
+  its regressions.
+- Failed first: my copy check zeroed 4 of 5 honest trials (keys quote
+  primary sources, so honest research matches them); fixed, re-run with
+  `--supersedes`. A result file slipped into that fix PR, and a run recorded
+  the wrong harness commit after I switched branches mid-run (fixed, #39).
+  Lesson: run long jobs from their own worktree.
+- Next: other models on the research evals; a private holdout set.
+
 ## 2026-12-12 · AgentEvals + Driftlight · research evals, frame check, UI
 - Merged: AgentEvals #18 (research evals), #21 (frame check); Driftlight
   #13 (UI redesign).

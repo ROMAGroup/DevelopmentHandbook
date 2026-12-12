@@ -32,6 +32,17 @@ class Size(unittest.TestCase):
                  {"filename": "src/lockfile.rs", "additions": 10, "deletions": 0}]
         self.assertEqual(g.counted_lines(files), 130)
 
+    def test_moving_a_file_out_of_an_uncounted_path_counts(self):
+        # PR 1 adds 1,000 lines of code as results/x.rs or art/x.svg (uncounted);
+        # PR 2 renames it to src/x.rs, which GitHub lists as 0 changed lines.
+        for old in ("results/x.rs", "reviews/x.py", "art/x.svg", "Cargo.lock"):
+            files = [{"filename": "src/x.rs", "previous_filename": old,
+                      "status": "renamed", "additions": 0, "deletions": 0}]
+            self.assertGreaterEqual(g.counted_lines(files), g.LARGE_LINES, old)
+        moved_data = [{"filename": "results/b/x.json", "previous_filename": "results/a/x.json",
+                       "status": "renamed", "additions": 0, "deletions": 0}]
+        self.assertEqual(g.counted_lines(moved_data), 0)
+
 
 class Decide(unittest.TestCase):
     def test_small_pr_passes_without_review(self):
@@ -60,11 +71,29 @@ class Decide(unittest.TestCase):
         self.assertEqual(state, "pending")
         self.assertIn("own session", desc)
 
+    def test_own_session_cannot_approve_however_it_is_written(self):
+        # The approval format doesn't fix how `reviewer` is written; the PR's
+        # session is found as a link or trailer. The same session must match.
+        for written in ("https://claude.ai/code/session_me", "session_me ",
+                        "Claude-Session: https://claude.ai/code/session_me"):
+            state, _ = g.decide(900, HEAD, [appr(reviewer=written)], {"session_me"}, never)
+            self.assertEqual(state, "pending", written)
+
     def test_old_pass_holds_only_through_merges(self):
         self.assertEqual(g.decide(900, HEAD, [appr(sha=OLD)], set(), always)[0], "success")
         state, desc = g.decide(900, HEAD, [appr(sha=OLD)], set(), never)
         self.assertEqual(state, "pending")
         self.assertIn("new commits", desc)
+
+    def test_changes_requested_still_holds_after_merging_main(self):
+        # Passed at OLD, then changes requested (at OLD, or at a later head
+        # that only merged main). Merging main again must not revive the pass.
+        apps = [appr(sha=OLD, at="2026-12-12T09:00:00Z"),
+                appr(sha=OLD, result="changes-requested", at="2026-12-12T10:00:00Z")]
+        self.assertNotEqual(g.decide(900, HEAD, apps, set(), always)[0], "success")
+        apps = [appr(sha=OLD, at="2026-12-12T09:00:00Z"),
+                appr(sha="c" * 40, result="changes-requested", at="2026-12-12T10:00:00Z")]
+        self.assertNotEqual(g.decide(900, HEAD, apps, set(), always)[0], "success")
 
 
 BOT = "roma-reviewer[bot]"
@@ -185,6 +214,39 @@ class MergeKeepsPass(unittest.TestCase):
         fake = FakeGitHub("@@ -10,0 +10,1 @@\n+fn good() {}",
                           "@@ -1,0 +1,1 @@\n+fn good() {}", [MAIN_COMMIT, MERGE])
         self.assertEqual(run_check(fake), "success")
+
+
+class Sweep(unittest.TestCase):
+    def test_one_failing_pr_does_not_stop_the_sweep(self):
+        # A transient API error or a malformed approval for one PR must not
+        # leave every later PR's status stale (a stale green included).
+        from unittest import mock
+        prs = [{"number": n, "created_at": "2026-12-12T00:00:00Z", "title": "t"} for n in (1, 2)]
+        seen = []
+
+        def check(repo, n, post=False):
+            seen.append(n)
+            if n == 1:
+                raise OSError("rate limited")
+            return "pending", 900, None
+
+        with mock.patch.object(g, "pages", lambda path: prs), mock.patch.object(g, "check", check):
+            with self.assertRaises(SystemExit):
+                g.waiting(["ROMAGroup/X"], post=True)
+        self.assertEqual(seen, [1, 2])
+
+
+class Workflows(unittest.TestCase):
+    def test_the_gate_never_runs_the_prs_own_copy(self):
+        # actions/checkout of the repo that triggered the run defaults to the
+        # PR's merge ref, so without `ref: main` a handbook PR is judged by its
+        # own tools/review_gate.py; `uses: ./...` likewise runs the PR's copy.
+        wf = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        for name in ("review-gate.yml", "review-gate-app.yml"):
+            text = (wf / name).read_text(encoding="utf-8")
+            self.assertRegex(text, r"repository: ROMAGroup/DevelopmentHandbook\n\s+ref: main\n", name)
+        self.assertIn("uses: ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate.yml@main",
+                      (wf / "gate.yml").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

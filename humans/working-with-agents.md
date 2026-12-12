@@ -32,6 +32,9 @@ make a decision marked `TODO(<owner>)`, or create a new repo.
   reviewer passes them; small ones merge straight away. No person has to
   review anything. Reviews of 28 PRs found a defect in over half, mostly in
   the big ones.
+- Today agents work through the studio lead's GitHub account, so that
+  check rests on trust. The planned fix gives agents their own limited
+  accounts: [agent-identities.md](agent-identities.md).
 - An independent reviewer session also checks merged agent PRs. What it
   finds is logged in AgentEvals (a defect rate per agent), and the mistakes
   that repeat become handbook rules agents follow.

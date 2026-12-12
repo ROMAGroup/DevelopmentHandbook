@@ -42,7 +42,9 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
 ## Limits
 - All agents commit as the same GitHub account, so GitHub can't tell the
   reviewer from the author. The gate checks session ids; it stops honest
-  mistakes, not an agent set on cheating.
+  mistakes, not an agent set on cheating. The fix is planned in
+  [agent-identities.md](agent-identities.md): a pass becomes a GitHub
+  review by the reviewer's App.
 
 ## Open decisions
 - Threshold: 300 lines. Default: revisit when 50 more PRs are reviewed.

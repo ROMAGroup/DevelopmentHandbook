@@ -50,6 +50,7 @@ apart.
 | Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md), [standards/review-before-merge.md](standards/review-before-merge.md), [standards/where-work-runs.md](standards/where-work-runs.md) |
 | Starting a session | [standards/onboarding.md](standards/onboarding.md) |
 | Writing a check, a permission or governance rule, or a test | [standards/defect-patterns.md](standards/defect-patterns.md): bugs agents here keep shipping |
+| Agent accounts, GitHub Apps, keys or what an agent may do on GitHub | [standards/agent-identities.md](standards/agent-identities.md) |
 | Writing a PR description, status update or result | [standards/reporting.md](standards/reporting.md) |
 | Unsure who decides, or meeting a `TODO(...)` | [standards/decisions.md](standards/decisions.md) |
 | Adding or changing a check, CI job, or agent instructions | [standards/speed.md](standards/speed.md) |

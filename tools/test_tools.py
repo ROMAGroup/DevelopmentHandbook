@@ -246,7 +246,8 @@ class ReviewGateRequired(unittest.TestCase):
 
     def test_gate_from_handbook_or_local_passes(self):
         for uses in ("ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate.yml@main",
-                     "./.github/workflows/review-gate.yml"):
+                     "./.github/workflows/review-gate.yml",
+                     "ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate-app.yml@main"):
             with self.subTest(uses=uses):
                 self.assertEqual(self.problems({"g.yml": f"jobs:\n  gate:\n    uses: {uses}\n"}), [])
 

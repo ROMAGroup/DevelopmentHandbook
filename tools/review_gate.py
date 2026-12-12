@@ -320,7 +320,7 @@ def merges_only_since(repo, n, base, default, reviewed, head, files):
     return same_changes(repo, base, reviewed, files)
 
 
-def check(repo, n, post=False):
+def check(repo, n, post=False, quiet=False):
     pr = api(f"/repos/{repo}/pulls/{n}")
     head = pr["head"]["sha"]
     files = pages(f"/repos/{repo}/pulls/{n}/files")
@@ -341,7 +341,7 @@ def check(repo, n, post=False):
                                                       .get("default_branch") or "main"),
                                                      s, head, files),
                          guards)
-    print(f"{repo}#{n} {head[:7]}: {state}: {desc}")
+    print(f"{repo}#{n} {head[:7]}: {state}: {desc}", file=sys.stderr if quiet else sys.stdout)
     if post:
         api(f"/repos/{repo}/statuses/{head}", "POST",
             {"state": state, "context": CONTEXT, "description": desc[:140],
@@ -355,7 +355,7 @@ def hours_open(pr, now):
     return round((now - t).total_seconds() / 3600, 1)
 
 
-def waiting(repos, post=False):
+def waiting(repos, post=False, as_json=False):
     now = dt.datetime.now(dt.timezone.utc)
     rows, failed = [], []
     for repo in repos:
@@ -363,7 +363,8 @@ def waiting(repos, post=False):
             if pr.get("draft"):
                 continue
             try:
-                state, lines, _ = check(repo, pr["number"], post)
+                state, lines, _ = (check(repo, pr["number"], post, quiet=True) if as_json
+                                   else check(repo, pr["number"], post))
             except Exception as e:  # one PR's error must not leave the rest stale
                 print(f"::error::{repo}#{pr['number']}: {type(e).__name__}: {e}")
                 failed.append(f"{repo}#{pr['number']}")
@@ -371,6 +372,15 @@ def waiting(repos, post=False):
             if state == "pending":
                 rows.append((hours_open(pr, now), repo, pr["number"], lines, pr["title"][:70]))
     rows.sort(reverse=True)
+    if as_json:
+        # The review request reviewers' watches read: one entry per PR that
+        # waits for an independent pass on its current head, oldest first.
+        print(json.dumps([{"repo": r, "pr": n, "lines": ln, "hours": h, "title": t,
+                           "url": f"https://github.com/{r}/pull/{n}"}
+                          for h, r, n, ln, t in rows]))
+        if failed:
+            raise SystemExit("review gate errored on " + ", ".join(failed))
+        return rows
     print("\nWaiting for independent review (oldest first):" if rows else "\nNothing waiting.")
     for h, repo, n, lines, title in rows:
         print(f"  {h:>6} h  {repo}#{n}  {lines} lines  {title}")
@@ -391,13 +401,15 @@ def main():
     ap.add_argument("--repos", help="comma-separated, for waiting")
     ap.add_argument("--pr", type=int)
     ap.add_argument("--post", action="store_true", help="set the review-gate commit status")
+    ap.add_argument("--json", action="store_true",
+                    help="waiting: print the queue as JSON, for reviewers' watches")
     a = ap.parse_args()
     if a.action == "check":
         check(a.repo, a.pr, a.post)
     elif a.action == "sweep":
         waiting([a.repo], a.post)
     else:
-        waiting((a.repos or a.repo).split(","))
+        waiting((a.repos or a.repo).split(","), as_json=a.json)
     return 0
 
 

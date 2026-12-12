@@ -35,6 +35,10 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
 ## For the reviewer
 - Queue: `python3 tools/review_gate.py waiting --repos <list>` (oldest first,
   with hours waited).
+- Reviewers' watches (studio lead's choice, 2026-12-12): each reviewer
+  session watches the queue and starts a review as soon as a PR appears:
+  `waiting --repos <list> --json` prints one JSON list, oldest first, of
+  PRs that need a pass for their current head.
 - Approval: one file in AgentEvals
   `reviews/approvals/<owner>-<repo>-<pr>-<sha12>.json`, lower case:
   `{"schema": "roma.review-approval/1", "repo", "pr", "head_sha",

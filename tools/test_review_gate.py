@@ -377,6 +377,29 @@ class Sweep(unittest.TestCase):
         self.assertEqual(seen, [1, 2])
 
 
+class Queue(unittest.TestCase):
+    def test_the_queue_as_json_lists_only_waiting_prs_and_nothing_else(self):
+        # Reviewers' watches read this: it must be one JSON value, oldest first.
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest import mock
+        prs = [{"number": n, "created_at": f"2026-12-12T0{n}:00:00Z", "title": f"t{n}"}
+               for n in (1, 2, 3)]
+
+        def check(repo, n, post=False, quiet=False):
+            print("noise", file=g.sys.stderr if quiet else g.sys.stdout)
+            return ("success" if n == 2 else "pending"), 900, None
+
+        buf = io.StringIO()
+        with mock.patch.object(g, "pages", lambda path: prs), \
+                mock.patch.object(g, "check", check), redirect_stdout(buf):
+            g.waiting(["ROMAGroup/X"], as_json=True)
+        q = json.loads(buf.getvalue())
+        self.assertEqual([e["pr"] for e in q], [1, 3])
+        self.assertEqual(q[0]["url"], "https://github.com/ROMAGroup/X/pull/1")
+
+
 class Workflows(unittest.TestCase):
     def test_the_gate_never_runs_the_prs_own_copy(self):
         # actions/checkout of the repo that triggered the run defaults to the

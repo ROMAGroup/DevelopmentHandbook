@@ -241,9 +241,15 @@ def same_changes(repo, base, sha, files):
     return changes(cmp["files"]) == changes(files)
 
 
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+
 def git(gitdir, *args):
-    return subprocess.run(["git", "-C", gitdir, *args], capture_output=True, text=True,
-                          timeout=120)
+    # Attributes come from the empty tree, never the checkout (the PR's merge
+    # ref): a `.gitattributes` the PR adds could otherwise pick a merge
+    # driver such as `union` that makes a conflict merge cleanly (RG-5).
+    return subprocess.run(["git", "-C", gitdir, f"--attr-source={EMPTY_TREE}", *args],
+                          capture_output=True, text=True, timeout=120)
 
 
 def replayed_is_head(gitdir, n, base, reviewed, head):
@@ -267,12 +273,19 @@ def replayed_is_head(gitdir, n, base, reviewed, head):
             return None
         if git(gitdir, "merge-base", "--is-ancestor", reviewed, head).returncode != 0:
             return False  # history rewritten since the review, or unknown commit
-        mx = git(gitdir, "merge-base", head, "refs/gate/base").stdout.strip()
-        if not mx:
-            return None
+        bases = git(gitdir, "merge-base", "--all", head, "refs/gate/base").stdout.split()
+        if len(bases) != 1:
+            # Several merge bases (main's commits merged in more than one
+            # way, one perhaps with `-s ours`): one base would hide what the
+            # others dropped (RG-1). Not replayable, so no carry-over.
+            return False
+        mx = bases[0]
 
         def tree(c):
-            return git(gitdir, "rev-parse", f"{c}^{{tree}}").stdout.strip()
+            t = git(gitdir, "rev-parse", "--verify", f"{c}^{{tree}}")
+            if t.returncode != 0 or not t.stdout.strip():
+                raise subprocess.SubprocessError(f"no tree for {c}")
+            return t.stdout.strip()
         if git(gitdir, "merge-base", "--is-ancestor", mx, reviewed).returncode == 0:
             return tree(head) == tree(reviewed)  # no main brought in since
         m = git(gitdir, "merge-tree", "--write-tree", reviewed, mx)
@@ -285,9 +298,21 @@ def replayed_is_head(gitdir, n, base, reviewed, head):
         return None
 
 
-def merges_only_since(repo, n, base, reviewed, head, files):
-    r = replayed_is_head(os.environ.get("GATE_GIT", ""), n, base, reviewed, head)
-    return same_changes(repo, base, reviewed, files) if r is None else r
+def merges_only_since(repo, n, base, default, reviewed, head, files):
+    """Whether a pass for `reviewed` still holds for `head`. Only for a PR
+    into the repository's default branch: a PR's base can be retargeted to a
+    branch its author made, which would make anything count as "main"
+    (RG-2). With a clone, git decides, and when git cannot tell the pass does
+    not hold: a moved head or a timeout must not drop the gate to the weaker
+    patch comparison (RG-3, RG-4). The patches decide only with no clone."""
+    if base != default:
+        return False
+    gitdir = os.environ.get("GATE_GIT", "")
+    if gitdir:
+        return bool(replayed_is_head(gitdir, n, base, reviewed, head))
+    print(f"::warning::{repo}#{n}: no clone (GATE_GIT), so a pass carries over "
+          "by comparing patches")
+    return same_changes(repo, base, reviewed, files)
 
 
 def check(repo, n, post=False):
@@ -306,7 +331,10 @@ def check(repo, n, post=False):
         authors = sessions_of(pr, commits)
         apps = approvals_for(repo, n) if needs else []
     state, desc = decide(lines, head, apps, authors,
-                         lambda s: merges_only_since(repo, n, pr["base"]["ref"], s, head, files),
+                         lambda s: merges_only_since(repo, n, pr["base"]["ref"],
+                                                     ((pr["base"].get("repo") or {})
+                                                      .get("default_branch") or "main"),
+                                                     s, head, files),
                          guards)
     print(f"{repo}#{n} {head[:7]}: {state}: {desc}")
     if post:

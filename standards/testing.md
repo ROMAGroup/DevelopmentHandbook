@@ -26,7 +26,9 @@ needs a real device or clicking through, test it locally
 ([where-work-runs.md](where-work-runs.md)) and say what you saw.
 
 ## Test quality
-- A test that cannot fail is not a test. Check it fails without the change.
+- A test that cannot fail is not a test. Check it fails without the change:
+  break the line it is about and watch it fail
+  ([defect-patterns.md](defect-patterns.md)).
 - Prefer randomized inputs with a fixed seed over a few hand-picked ones,
   so a hard-coded answer cannot pass.
 - Attacks and past bugs get a named test each, so they never come back.

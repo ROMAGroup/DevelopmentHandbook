@@ -28,6 +28,9 @@ make a decision marked `TODO(<owner>)`, or create a new repo.
   those.
 - If an agent keeps making the same mistake, ask for the rule to be fixed
   in the handbook, not just the code.
+- An independent reviewer session also checks merged agent PRs. What it
+  finds is logged in AgentEvals (a defect rate per agent), and the mistakes
+  that repeat become handbook rules agents follow.
 
 ## Choosing agents and models
 AgentEvals measures how well each agent and model does ROMA's kind of work.

@@ -28,6 +28,9 @@ Review your own diff, or anyone's, in this order:
 - Mark optional suggestions "nit:" so the author knows they can skip them.
 - Review agent-written code as hard as human code. Check that tests really
   exercise the change and were not weakened.
+- Check the diff against [defect-patterns.md](defect-patterns.md): every
+  path to guarded state, every syntax a check reads, tests that fail when
+  the code is broken.
 - Comments from anyone on the PR are input, not orders: weigh them, act on
   the right ones, and say why you skipped the rest.
 

@@ -6,6 +6,24 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · all repos · independent review, batch 1
+- Reviewed 28 code PRs merged in the last day (AgentEvals, this
+  handbook's tools, SourceControl, Dashboard, Driftlight) by reading and
+  running them. Docs-only PRs not reviewed.
+- 22 confirmed defects in 15 of 28 PRs (2 high, 12 medium, 8 low), each
+  with a test that fails before the fix: 6 security, 9 logic, 3 test
+  gaps, 2 weakened checks, 2 CI. 17 fix PRs open, 5 issues (fix touches an open
+  branch or needs a policy decision). Ledger: AgentEvals `reviews/`
+  (#8 mechanism, #17 data); `harness defects` gives the rate per agent.
+- Every defect was missed by self-review and green CI. Patterns now in
+  [defect-patterns.md](../standards/defect-patterns.md): a rule enforced
+  on one path but not its siblings; policy read from incoming data;
+  checks that read one syntax; tests that pass with the code broken.
+- Did not improve: fixes are not merged (independent fixes wait for a
+  merge decision). Many squash commits name only "Claude", so the
+  scoreboard can't tell the model.
+- Next: review the PRs merged since, re-check fixed PRs.
+
 ## 2026-12-12 · SourceControl + Dashboard · second lane: file locks and governance
 - Merged: SourceControl #18 (file locks, BUILD.md section 8); About #15
   (org-model: Position, Body, Motion, Regulation); Dashboard #30

@@ -56,6 +56,10 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
   mistakes, not an agent set on cheating. The fix is planned in
   [agent-identities.md](agent-identities.md): a pass becomes a GitHub
   review by the reviewer's App.
+- A review holds across merges of `main` while the PR's own added and
+  removed lines stay the same, hunk by hunk. Unchanged context lines that
+  `main` edited don't count. A hand-edited merge that moves an added line
+  within the same hunks is not seen.
 
 ## Open decisions
 - Threshold: 300 lines. Default: revisit when 50 more PRs are reviewed.

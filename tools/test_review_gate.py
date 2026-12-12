@@ -216,6 +216,22 @@ class MergeKeepsPass(unittest.TestCase):
         self.assertEqual(run_check(fake), "success")
 
 
+    def test_main_editing_a_context_line_keeps_the_pass(self):
+        # Main changed a line next to the PR's edit. The patch's unchanged
+        # context lines differ, but the PR's own change (+ and - lines) is
+        # the same, so the pass holds (SourceControl #40, #43, #45).
+        fake = FakeGitHub("@@ -9,3 +9,4 @@\n fn a() {}\n+fn good() {}\n-fn old() {}\n fn b_renamed_on_main() {}",
+                          "@@ -1,3 +1,4 @@\n fn a() {}\n+fn good() {}\n-fn old() {}\n fn b() {}",
+                          [MAIN_COMMIT, MERGE])
+        self.assertEqual(run_check(fake), "success")
+
+    def test_a_merge_that_changes_a_removed_line_needs_another_pass(self):
+        fake = FakeGitHub("@@ -1,3 +1,3 @@\n fn a() {}\n+fn good() {}\n-fn check_auth() {}",
+                          "@@ -1,3 +1,3 @@\n fn a() {}\n+fn good() {}\n-fn old() {}",
+                          [MERGE])
+        self.assertEqual(run_check(fake), "pending")
+
+
 class Sweep(unittest.TestCase):
     def test_one_failing_pr_does_not_stop_the_sweep(self):
         # A transient API error or a malformed approval for one PR must not

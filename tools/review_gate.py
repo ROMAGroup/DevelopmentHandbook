@@ -220,12 +220,17 @@ def approvals_for(repo, pr):
 
 
 def changes(files):
-    """What a PR changes, file by file, without hunk positions: merging main
-    moves hunks but leaves this the same. Files with no patch (binary or too
-    big) are compared by content."""
+    """What a PR changes, file by file: its added and removed lines, hunk by
+    hunk, without positions or unchanged context lines. Merging main moves
+    hunks and can edit the context lines around them; neither is the PR's own
+    change, so neither resets a review. Files with no patch (binary or too
+    big) are compared by content. Limit: an added line moved elsewhere in the
+    same hunk structure by a hand-edited merge is not seen."""
+    def own(patch):
+        return tuple("@@" if ln.startswith("@@") else ln
+                     for ln in patch.splitlines() if ln.startswith(("@@", "+", "-")))
     return sorted((f["filename"], f.get("previous_filename") or "", f.get("status", ""),
-                   tuple(ln for ln in f["patch"].splitlines() if not ln.startswith("@@"))
-                   if "patch" in f else f.get("sha")) for f in files)
+                   own(f["patch"]) if "patch" in f else f.get("sha")) for f in files)
 
 
 def same_changes(repo, base, sha, files):

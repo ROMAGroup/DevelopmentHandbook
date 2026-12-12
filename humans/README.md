@@ -18,6 +18,7 @@ words.
 | [how-we-work.md](how-we-work.md) | You want the rules in one place. |
 | [working-with-agents.md](working-with-agents.md) | You start, watch or review agents. |
 | [areas.md](areas.md) | You want to know what each part of the studio's work covers. |
+| [games.md](games.md) | You are starting or working on a game. |
 
 What ROMA is and why lives in
 [About](https://github.com/ROMAGroup/About), not here.

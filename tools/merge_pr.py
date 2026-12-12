@@ -52,9 +52,11 @@ def blockers(pr: dict, checks: list, statuses: list, behind_by: int) -> list:
 
 
 def latest_statuses(raw: list) -> list:
-    """The newest status per context (the API lists every one ever set)."""
+    """The newest status per context (the API lists every one ever set).
+    Ties on the timestamp (one-second resolution) go to the higher id."""
     seen = {}
-    for s in sorted(raw, key=lambda s: s.get("updated_at") or s.get("created_at") or ""):
+    for s in sorted(raw, key=lambda s: (s.get("updated_at") or s.get("created_at") or "",
+                                        s.get("id") or 0)):
         seen[s.get("context")] = s
     return list(seen.values())
 

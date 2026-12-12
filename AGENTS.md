@@ -1,9 +1,9 @@
 # DevelopmentHandbook
 
-How to work on ROMA. Every developer, human or AI agent, reads this before
-changing any ROMA repo: engine, game, tools, website or infrastructure. It
-is written for the whole team: rules name roles ("the studio lead", "the
-author", "the owner"), never one person or one person's machine.
+How to work on ROMA, written for the AI agents that do most of its
+development: tools, web, engine, the game and the studio's other work.
+Read this before changing any ROMA repo. Rules name roles ("the studio
+lead", "the author", "the owner"), never one person or one machine.
 
 > **This handbook applies in every ROMA repo, not only this one.** Whatever
 > repo you are working in, follow these rules. A repo's own `AGENTS.md` can add
@@ -23,22 +23,32 @@ This file is the single source of truth for agent instructions in this repo.
   About wins on what and why, the handbook wins on how; fix the one that is
   wrong.
 
-## Reading order
+## How agents load context
+Load only what the task needs, in this order, and stop when you have it:
 1. [About/AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md):
    org context, current priorities, hard rules.
-2. This file.
-3. The pages for your task (table below). Read only those: every page is
-   kept short so this stays cheap.
-4. The target repo's own `AGENTS.md`. Repo rules win over the handbook for
-   that repo only, and must say why they differ.
+2. This file: the rules for every repo and the task table below.
+3. The pages the table names for your task. Each is under 4 KB.
+4. The target repo's own `AGENTS.md`. Repo rules win for that repo only,
+   and say why they differ.
+5. Deeper pages a page links to, only when the work reaches them.
 
-New to ROMA? Start with [standards/onboarding.md](standards/onboarding.md).
+First task in a session: [standards/onboarding.md](standards/onboarding.md).
+
+## Human section
+`humans/` explains these rules for people, in plain words. **Agents write
+it and keep it current, and never read it for guidance**: it is not part
+of the load order, no agent page links to it, and if it disagrees with an
+agent page the agent page wins. When your PR changes a rule people need to
+know (how work gets in, safety, what agents will and won't do, an area's
+status), update `humans/` in the same PR. `tools/check.py` keeps the two
+apart.
 
 ## Which pages to read
 | If you are... | Read |
 |---------------|------|
 | Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md), [standards/where-work-runs.md](standards/where-work-runs.md) |
-| New to ROMA, human or agent | [standards/onboarding.md](standards/onboarding.md) |
+| Starting a session | [standards/onboarding.md](standards/onboarding.md) |
 | Writing a PR description, status update or result | [standards/reporting.md](standards/reporting.md) |
 | Unsure who decides, or meeting a `TODO(...)` | [standards/decisions.md](standards/decisions.md) |
 | Adding or changing a check, CI job, or agent instructions | [standards/speed.md](standards/speed.md) |
@@ -47,7 +57,9 @@ New to ROMA? Start with [standards/onboarding.md](standards/onboarding.md).
 | Writing another language | [standards/other-languages.md](standards/other-languages.md), [standards/testing.md](standards/testing.md) |
 | Working on the engine | [areas/engine.md](areas/engine.md) |
 | Working on the game, its content or assets | [areas/game.md](areas/game.md) |
-| Working on tools, apps or sites (Dashboard, SourceControl, Website, AgentEvals) | [areas/tools.md](areas/tools.md) |
+| Working on the development system: SourceControl, Dashboard, AgentEvals, shared tooling | [areas/tools.md](areas/tools.md) |
+| Web work: the Website, Dashboard's web app, HTML reports | [areas/web.md](areas/web.md), [areas/ui.md](areas/ui.md) |
+| Studio records, About, or business work (team, money, press, sales) | [areas/studio.md](areas/studio.md) |
 | Building or changing any screen people use | [areas/ui.md](areas/ui.md) |
 | An AI agent, or running agents on ROMA work | [areas/agents.md](areas/agents.md) |
 | Running continuous improvement cycles (re-read both at the start of every session and after context compaction) | [improvement/directive.md](improvement/directive.md), [improvement/log.md](improvement/log.md) |
@@ -93,10 +105,11 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | Path | What goes there |
 |------|-----------------|
 | `standards/` | Rules that apply to every repo: how to start, decide, write, test, review, report, secure, ship; Git, CI, speed, docs, releases, repo setup, data models. |
-| `areas/` | Extra rules for one kind of work: engine, game, tools, UI, agents. |
+| `areas/` | Extra rules for one kind of work: tools, web, UI, engine, game, studio, agents. |
+| `humans/` | The same rules for people. Agents maintain it and never read it for guidance. |
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`. |
 | `improvement/` | The standing improvement directive and the running log of cycles. |
-| `tools/check.py` | Checks this handbook: links resolve, every page is reachable and under its size budget, agent files are correct, no page names a person. |
+| `tools/check.py` | Checks this handbook: links resolve, every page is reachable and under its size budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
 | `tools/ci_budget.py` | Fails a CI run whose jobs got too slow ([speed.md](standards/speed.md)). Repos run it through `.github/workflows/ci-budget.yml`. |
 

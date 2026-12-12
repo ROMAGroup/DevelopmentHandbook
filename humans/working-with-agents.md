@@ -1,0 +1,34 @@
+# Working with agents
+
+Agents (Claude Code, Codex CLI, Gemini CLI) write most of ROMA's code.
+
+## Starting one
+- Give it one task, in one repo. Say what you want, not how.
+- Run it with permission prompts off only inside a container, VM or
+  throwaway account, never on your everyday account.
+- Never give it production passwords or keys.
+- Run several at once only on different repos or different files.
+
+## What an agent does by itself
+- Reads the handbook's agent pages and the repo's rules.
+- Works in the cloud; does local testing on a local machine when the task
+  needs one.
+- Opens a pull request with its test output, reviews it, squash-merges it
+  once checks pass, and deletes the branch.
+- Updates these human pages when it changes a rule you need to know.
+
+## What it won't do without the studio lead
+Deploy or publish anything, spend money, contact anyone outside the studio,
+make a decision marked `TODO(<owner>)`, or create a new repo.
+
+## Reviewing what agents did
+- Read the pull request's "How it was tested". No output means not proven.
+- Check the tests really test the change, and that none were weakened.
+- For game feel, visuals and audio, try it yourself: an agent can't judge
+  those.
+- If an agent keeps making the same mistake, ask for the rule to be fixed
+  in the handbook, not just the code.
+
+## Choosing agents and models
+AgentEvals measures how well each agent and model does ROMA's kind of work.
+Check its results before standardising on one.

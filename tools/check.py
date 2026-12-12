@@ -6,6 +6,9 @@
 - CLAUDE.md and GEMINI.md only import AGENTS.md.
 - Every page in standards/ and areas/ stays under PAGE_MAX_BYTES, so reading
   the pages for a task stays cheap (standards/speed.md).
+- The human section stays apart: no agent page (AGENTS.md, standards/,
+  areas/, improvement/, templates/) links into humans/, and every page in
+  humans/ is linked from humans/README.md.
 - No page names a team member: the handbook is written for the whole team
   and names roles instead (standards/decisions.md).
 
@@ -25,6 +28,8 @@ GEMINI = "<!-- Do not edit. All agent instructions live in AGENTS.md. -->\n@./AG
 # First names of team members, from About's team.md. Add a name when someone
 # joins. Pages say "the studio lead", "the owner" or "locally" instead.
 PEOPLE = ("Pranav",)
+HUMANS = "humans"
+AGENT_PAGES = ("AGENTS.md", "standards", "areas", "improvement", "templates")
 
 
 def slug(heading: str) -> str:
@@ -76,8 +81,48 @@ def check_agent_files(errors: list[str]) -> None:
             errors.append(f"{name}: must contain exactly {expected!r}")
 
 
+def links_into_humans(md: Path, text: str) -> list[str]:
+    """Relative links in md's text that resolve inside humans/."""
+    found = []
+    for target in LINK.findall(FENCE.sub("", text)):
+        if re.match(r"^[a-z]+:", target):
+            continue
+        path_part = target.partition("#")[0]
+        if not path_part:
+            continue
+        dest = (md.parent / path_part).resolve()
+        if dest == ROOT / HUMANS or (ROOT / HUMANS) in dest.parents:
+            found.append(target)
+    return found
+
+
+def agent_pages() -> list[Path]:
+    pages = []
+    for name in AGENT_PAGES:
+        path = ROOT / name
+        pages += [path] if path.is_file() else sorted(path.rglob("*.md"))
+    return pages
+
+
+def check_humans_apart(errors: list[str]) -> None:
+    for md in agent_pages():
+        for target in links_into_humans(md, md.read_text(encoding="utf-8")):
+            errors.append(
+                f"{md.relative_to(ROOT).as_posix()}: links {target}. Agent pages "
+                "never point agents at humans/."
+            )
+    index = ROOT / HUMANS / "README.md"
+    if not index.exists():
+        errors.append("humans/README.md: missing")
+        return
+    listed = index.read_text(encoding="utf-8")
+    for page in sorted((ROOT / HUMANS).glob("*.md")):
+        if page.name != "README.md" and f"]({page.name}" not in listed:
+            errors.append(f"humans/README.md: does not link {page.name}")
+
+
 def check_page_sizes(errors: list[str]) -> None:
-    for folder in ("standards", "areas"):
+    for folder in ("standards", "areas", HUMANS):
         for page in sorted((ROOT / folder).glob("*.md")):
             size = len(page.read_bytes())
             if size > PAGE_MAX_BYTES:
@@ -108,6 +153,7 @@ def main() -> int:
     check_agent_files(errors)
     check_page_sizes(errors)
     check_no_people(errors)
+    check_humans_apart(errors)
     for e in errors:
         print(f"FAIL {e}")
     count = len(markdown_files())

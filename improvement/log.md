@@ -26,10 +26,9 @@ PRs; link them. Keep entries short.
   playtest of the slice.
 
 ## Next up
-- SourceControl: a Windows CI job (lock and vault code differ by OS and
-  CI is Linux only; the vault rotation fix RV-17 has never run on
-  Windows). Then a commit-graph index with generation numbers (RA-8,
-  T92); BUILD.md sections 12 (rollback detection) and 9 (fork detection).
+- SourceControl: a commit-graph index with generation numbers (RA-8,
+  T92: landing time grows with history under the remote's lock); then
+  BUILD.md sections 12 (rollback detection) and 9 (fork detection).
 - Another agent works in SourceControl too (Git bridge, #13): check open
   PRs before each cycle and keep to different files.
 - Second lane (thread "Overhaul SourceControl and Dashboard"), kept off
@@ -48,7 +47,9 @@ PRs; link them. Keep entries short.
   every writer (T94); waits for the server.
 - SourceControl: a lock file deleted while held gives two holders (T101,
   RV-9); waiters are protected, holders cannot notice on every OS.
-- SourceControl: nothing has been run on Windows or macOS in CI.
+- SourceControl: threat ids are picked by hand and two agents collided
+  (T100-T103); check `awk -F'|' '/^\| T[0-9]+ \|/{print $2}'
+  docs/security/threat-model.md | sort | uniq -d` before every PR.
 - SourceControl Git bridge: untested on Windows (CI is Linux only); Git
   LFS, symlinks and submodules are listed, not imported.
 - Dashboard: one database connection serves every request in turn, so any
@@ -56,6 +57,24 @@ PRs; link them. Keep entries short.
   without an index (about 15 ms at 150,000 rows).
 - Cloud sessions so far could not reach a local machine for local testing;
   all work ran in the cloud ([where-work-runs.md](../standards/where-work-runs.md)).
+
+## 2026-12-12 · SourceControl · cycle 4: Windows and macOS in CI
+- Merged: SourceControl #15 (platforms.yml: every test on Windows and
+  macOS after merge, nightly, by hand), #17, #19, #21.
+- Baseline: CI was Linux only; the first Windows run failed.
+- Found and fixed, in order:
+  - names Windows cannot write (`" < > | ? *`) could enter history on
+    Linux and break every Windows checkout: now refused for new data (T116);
+  - every `sc` command, even `--help`, overflowed Windows' 1 MiB main
+    stack in a debug build: the CLI runs on a 16 MiB thread, and
+    `tests/cli_stack.rs` checks it under `ulimit -s 1024` on Linux;
+  - tests that could not build their case on case-insensitive file
+    systems now run on Linux only; Git test harness fixes.
+- Result: main green on Linux, Windows and macOS. The vault rotation fix
+  (RV-17) and every lock test pass on Windows.
+- Lesson: dispatch `platforms.yml` on the branch before merging anything
+  OS-specific (`gh api -X POST .../workflows/platforms.yml/dispatches -f
+  ref=<branch>`); waiting for main cost two red runs.
 
 ## 2026-12-12 · SourceControl · cycle 3: the vault's lock
 - Merged: SourceControl PR #14. Vault format 3.

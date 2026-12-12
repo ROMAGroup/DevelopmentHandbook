@@ -7,20 +7,11 @@ pushes to `main`.
   `AGENTS.md`. No CI-only checks that can't be run on a laptop.
 - Minimum for Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D
   warnings`, `cargo test`. See [rust.md](rust.md).
-- CI is fast, and stays fast: every workflow with its own jobs ends with the
-  shared `ci-budget` job, which fails the run when a job passes 5 minutes or
-  the run passes 10. It must `needs` every other job. Rules and tiers:
-  [speed.md](speed.md).
-
-  ```yaml
-    budget:
-      needs: [repo-standard, check]
-      if: always()
-      permissions:
-        actions: read
-        contents: read
-      uses: ROMAGroup/DevelopmentHandbook/.github/workflows/ci-budget.yml@main
-  ```
+- CI is fast, and stays fast: every workflow that runs its own jobs on pull
+  requests ends with the shared `ci-budget` job (the `budget` job in the
+  example below), which fails a run that breaks the budgets in
+  [speed.md](speed.md). Its `needs` lists every other job in the workflow.
+  The repo-standard check fails a workflow that lacks it.
 - Red CI on `main` is fixed before anything else merges.
 - A failing job gets one re-run at most. "Flaky" is not a root cause; fix it or
   open an issue.
@@ -68,7 +59,7 @@ jobs:
       - run: cargo test
   budget:
     needs: [repo-standard, check]
-    if: always()
+    if: ${{ !cancelled() }}
     permissions:
       actions: read
       contents: read

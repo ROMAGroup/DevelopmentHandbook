@@ -9,9 +9,9 @@ going unnoticed.
 | What | Budget | Enforced by |
 |------|--------|-------------|
 | One CI job on a PR | 5 minutes | `ci-budget` job ([ci.md](ci.md)) |
-| A whole CI run, first job start to last job end | 10 minutes | `ci-budget` job |
+| A whole CI run, not counting time waiting for a runner | 10 minutes | `ci-budget` job |
 | A repo's local check command, already built | 2 minutes | The author; paste the time if it is close |
-| A repo's `AGENTS.md` | 10,000 bytes | `tools/repo_standard.py` |
+| A repo's `AGENTS.md` | 10,000 bytes | `tools/repo_standard.py`, which also fails a PR workflow with no `ci-budget` job |
 | A page in this handbook | 4,000 bytes | `tools/check.py` |
 
 - Over budget means: make it faster, run less of it, or move it to a later

@@ -6,7 +6,7 @@ name: ci-budget
 #   jobs:
 #     budget:
 #       needs: [repo-standard, check]   # every other job in the workflow
-#       if: always()
+#       if: ${{ !cancelled() }}
 #       permissions:
 #         actions: read
 #         contents: read
@@ -45,6 +45,7 @@ jobs:
           repository: ROMAGroup/DevelopmentHandbook
           ref: ${{ inputs.handbook-ref }}
           sparse-checkout: tools
+          persist-credentials: false
       - name: Check job times against the budget
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -11,10 +11,11 @@ import ci_budget  # noqa: E402
 import repo_standard  # noqa: E402
 
 
-def job(name, start, end, status="completed", conclusion="success", steps=()):
+def job(name, start, end, status="completed", conclusion="success", steps=(), attempt=None):
     stamp = lambda s: None if s is None else f"2026-01-01T00:{s // 60:02d}:{s % 60:02d}Z"
     return {
         "name": name,
+        "run_attempt": attempt,
         "status": status,
         "conclusion": conclusion,
         "started_at": stamp(start),
@@ -29,8 +30,8 @@ SELF = job("budget / ci-budget", 100, None, status="in_progress", conclusion=Non
 
 
 class CiBudget(unittest.TestCase):
-    def run_it(self, jobs, baseline=(), max_job=300, max_run=600):
-        return ci_budget.evaluate(jobs, list(baseline), max_job, max_run)
+    def run_it(self, jobs, baseline=(), max_job=300, max_run=600, attempt=None):
+        return ci_budget.evaluate(jobs, list(baseline), max_job, max_run, attempt)
 
     def test_fast_run_passes_and_ignores_itself(self):
         errors, warnings, rows, total = self.run_it([job("check", 0, 60), job("web", 0, 20), SELF])
@@ -52,6 +53,29 @@ class CiBudget(unittest.TestCase):
         self.assertEqual(total, 750)
         self.assertEqual(len(errors), 1)
         self.assertIn("the run took 750s", errors[0])
+
+    def test_time_waiting_for_a_runner_between_jobs_is_not_counted(self):
+        # 100s of work, then 900s queued, then 100s of work: 200s, not 1100s.
+        errors, _, _, total = self.run_it([job("a", 0, 100), job("b", 1000, 1100), SELF])
+        self.assertEqual(total, 200)
+        self.assertEqual(errors, [])
+
+    def test_overlapping_jobs_are_counted_once(self):
+        jobs = [job("a", 0, 100), job("b", 50, 120), job("c", 60, 70), SELF]
+        self.assertEqual(self.run_it(jobs)[3], 120)
+
+    def test_rerun_measures_only_the_jobs_that_ran_again(self):
+        # Attempt 2, an hour later, re-ran only "check"; "web" is carried over.
+        jobs = [job("web", 0, 400, attempt=1), job("check", 3000, 3060, attempt=2), SELF]
+        errors, _, rows, total = self.run_it(jobs, attempt=2)
+        self.assertEqual(errors, [])
+        self.assertEqual([r[0] for r in rows], ["check"])
+        self.assertEqual(total, 60)
+
+    def test_matrix_and_called_jobs_are_measured_and_only_this_job_is_skipped(self):
+        jobs = [job("crates (health-report)", 0, 10), job("repo-standard / check", 0, 5), SELF]
+        _, _, rows, _ = self.run_it(jobs)
+        self.assertEqual([r[0] for r in rows], ["crates (health-report)", "repo-standard / check"])
 
     def test_job_outside_needs_fails(self):
         jobs = [job("check", 0, 10), job("sneaky", 0, None, status="in_progress"), SELF]
@@ -90,7 +114,59 @@ class CiBudget(unittest.TestCase):
     def test_report_ends_with_a_verdict(self):
         errors, warnings, rows, total = self.run_it([job("check", 0, 301), SELF])
         text = ci_budget.report(errors, warnings, rows, total, 300, 600)
-        self.assertTrue(text.endswith("FAILED: 1 jobs, 1 over budget"))
+        self.assertTrue(text.endswith("FAILED: 1 jobs, 1 problems"))
+
+
+class Api(unittest.TestCase):
+    def setUp(self):
+        self.saved = (ci_budget.urllib.request.urlopen, ci_budget.time.sleep, dict(ci_budget.os.environ))
+        ci_budget.time.sleep = lambda s: None
+        ci_budget.os.environ["GITHUB_TOKEN"] = "not-a-real-token"
+
+    def tearDown(self):
+        ci_budget.urllib.request.urlopen, ci_budget.time.sleep, env = self.saved
+        ci_budget.os.environ.clear()
+        ci_budget.os.environ.update(env)
+
+    def serve(self, *answers):
+        """Each answer is an exception to raise or a value to return as JSON."""
+        import io, json
+        calls = []
+
+        def urlopen(req, timeout=None):
+            calls.append(req.full_url)
+            answer = answers[len(calls) - 1]
+            if isinstance(answer, Exception):
+                raise answer
+            return io.BytesIO(json.dumps(answer).encode())
+
+        ci_budget.urllib.request.urlopen = urlopen
+        return calls
+
+    def test_a_dropped_connection_is_retried(self):
+        calls = self.serve(ConnectionResetError(), {"jobs": []})
+        self.assertEqual(ci_budget.fetch_jobs("o/r", "1"), [])
+        self.assertEqual(len(calls), 2)
+
+    def test_a_server_error_is_retried_then_raised(self):
+        err = lambda: ci_budget.urllib.error.HTTPError("u", 502, "bad gateway", {}, None)
+        calls = self.serve(err(), err(), err())
+        with self.assertRaises(ci_budget.urllib.error.HTTPError):
+            ci_budget.fetch_jobs("o/r", "1")
+        self.assertEqual(len(calls), 3)
+
+    def test_a_client_error_is_not_retried(self):
+        calls = self.serve(ci_budget.urllib.error.HTTPError("u", 403, "forbidden", {}, None))
+        with self.assertRaises(ci_budget.urllib.error.HTTPError):
+            ci_budget.fetch_jobs("o/r", "1")
+        self.assertEqual(len(calls), 1)
+
+    def test_jobs_are_read_across_pages_for_the_given_attempt(self):
+        page = [{"name": f"j{i}"} for i in range(100)]
+        calls = self.serve({"jobs": page}, {"jobs": page[:3]})
+        self.assertEqual(len(ci_budget.fetch_jobs("o/r", "7", "2")), 103)
+        self.assertIn("/runs/7/attempts/2/jobs?per_page=100&page=1", calls[0])
+        self.assertIn("page=2", calls[1])
 
 
 class ContextBudget(unittest.TestCase):
@@ -112,6 +188,36 @@ class ContextBudget(unittest.TestCase):
             text = "é" * (repo_standard.AGENTS_MAX_BYTES // 2 + 1)
             (Path(d) / "AGENTS.md").write_text(text, encoding="utf-8")
             self.assertEqual(len(repo_standard.context_errors(Path(d))), 1)
+
+
+class BudgetJobRequired(unittest.TestCase):
+    PR_JOBS = "on:\n  pull_request:\njobs:\n  check:\n    runs-on: ubuntu-latest\n"
+    BUDGET = "  budget:\n    uses: ROMAGroup/DevelopmentHandbook/.github/workflows/ci-budget.yml@main\n"
+
+    def problems(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / ".github" / "workflows"
+            folder.mkdir(parents=True)
+            (folder / "ci.yml").write_text(text, encoding="utf-8")
+            return repo_standard.budget_errors(Path(d))
+
+    def test_pull_request_jobs_without_the_budget_job_fail(self):
+        self.assertEqual(len(self.problems(self.PR_JOBS)), 1)
+
+    def test_pull_request_jobs_with_the_budget_job_pass(self):
+        self.assertEqual(self.problems(self.PR_JOBS + self.BUDGET), [])
+
+    def test_workflows_that_only_call_shared_jobs_pass(self):
+        text = "on:\n  pull_request:\njobs:\n  repo-standard:\n    uses: a/b/.github/workflows/repo-standard.yml@main\n"
+        self.assertEqual(self.problems(text), [])
+
+    def test_after_merge_workflows_pass(self):
+        text = "on:\n  push:\n    tags: ['v*']\njobs:\n  build:\n    runs-on: ubuntu-latest\n"
+        self.assertEqual(self.problems(text), [])
+
+    def test_no_workflows_folder_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(repo_standard.budget_errors(Path(d)), [])
 
 
 if __name__ == "__main__":

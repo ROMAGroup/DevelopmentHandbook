@@ -5,14 +5,15 @@
 Runs as the last job of a workflow (.github/workflows/ci-budget.yml). It reads
 this run's jobs from the GitHub API and:
 - fails if any job ran longer than --max-job-seconds,
-- fails if the run, first job start to last job end, took longer than
-  --max-run-seconds,
+- fails if the run took longer than --max-run-seconds, counting only the
+  time when at least one job was running,
 - fails if a job other than this one is still running, because a job that is
   not in this job's `needs` would escape the budget,
 - warns (never fails) when a job took more than twice its usual time on the
   default branch, since shared runners are too noisy to fail on that.
 
-Time waiting for a runner is not counted. Standard library only.
+Time waiting for a runner is not counted, and after "Re-run failed jobs" only
+the jobs that ran again are measured. Standard library only.
 
     python3 tools/ci_budget.py --jobs-file jobs.json [--baseline-file b.json]
 
@@ -20,6 +21,7 @@ checks saved API output instead of calling GitHub (used by the tests).
 """
 
 import argparse
+import http.client
 import json
 import os
 import statistics
@@ -33,6 +35,9 @@ SELF = "ci-budget"  # the job name in .github/workflows/ci-budget.yml
 BASELINE_RUNS = 5
 SLOWER_RATIO = 2.0  # warn when a job takes this many times its usual time...
 SLOWER_SECONDS = 30  # ...and at least this many seconds more
+API_TRIES = 3
+# What a flaky connection raises (URLError and timeouts are OSErrors).
+API_ERRORS = (OSError, http.client.HTTPException)
 
 
 def api(path: str):
@@ -42,8 +47,17 @@ def api(path: str):
         "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
         "X-GitHub-Api-Version": "2022-11-28",
     })
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return json.load(r)
+    for attempt in range(API_TRIES):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or attempt == API_TRIES - 1:
+                raise
+        except API_ERRORS:
+            if attempt == API_TRIES - 1:
+                raise
+        time.sleep(2 * (attempt + 1))
 
 
 def fetch_jobs(repo: str, run_id: str, attempt: str | None = None) -> list[dict]:
@@ -70,11 +84,31 @@ def is_self(job: dict) -> bool:
     return job.get("name", "").split(" / ")[-1] == SELF
 
 
-def measure(jobs: list[dict]) -> tuple[list[dict], list[str]]:
-    """Returns (finished jobs with their seconds, names of jobs still running)."""
+def busy_seconds(spans: list[tuple[str, str]]) -> float:
+    """Seconds during which at least one of the (start, end) spans was running."""
+    parse = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
+    total, upto = 0.0, None
+    for start, end in sorted((parse(a), parse(b)) for a, b in spans):
+        if upto is None or start > upto:
+            total += (end - start).total_seconds()
+            upto = end
+        elif end > upto:
+            total += (end - upto).total_seconds()
+            upto = end
+    return max(0.0, total)
+
+
+def measure(jobs: list[dict], attempt: int | None = None) -> tuple[list[dict], list[str]]:
+    """Returns (finished jobs with their seconds, names of jobs still running).
+
+    With `attempt`, jobs carried over from an earlier attempt of the run are
+    left out: that attempt already measured them.
+    """
     done, running = [], []
     for job in jobs:
         if is_self(job):
+            continue
+        if attempt is not None and job.get("run_attempt") not in (None, attempt):
             continue
         if job.get("status") != "completed":
             running.append(job.get("name", "?"))
@@ -118,9 +152,9 @@ def fetch_baseline(repo: str, run_id: str) -> list[list[dict]]:
     return [fetch_jobs(repo, str(r["id"])) for r in runs if str(r["id"]) != str(run_id)]
 
 
-def evaluate(jobs, baseline, max_job: float, max_run: float):
-    """Returns (errors, warnings, table rows). Pure, so the tests can call it."""
-    done, running = measure(jobs)
+def evaluate(jobs, baseline, max_job: float, max_run: float, attempt: int | None = None):
+    """Returns (errors, warnings, table rows, run seconds). Pure, so the tests can call it."""
+    done, running = measure(jobs, attempt)
     usual = usual_seconds(baseline)
     errors, warnings, rows = [], [], []
     for name in running:
@@ -145,10 +179,10 @@ def evaluate(jobs, baseline, max_job: float, max_run: float):
         rows.append((name, secs, base, f"{step_name} ({step_secs:.0f}s)" if step_name else ""))
     total = None
     if done:
-        total = seconds(min(j["start"] for j in done), max(j["end"] for j in done))
-        if total is not None and total > max_run:
+        total = busy_seconds([(j["start"], j["end"]) for j in done])
+        if total > max_run:
             errors.append(
-                f"the run took {total:.0f}s from first job start to last job end, "
+                f"the run took {total:.0f}s with at least one job running, "
                 f"over the {max_run:.0f}s budget."
             )
     return errors, warnings, rows, total
@@ -162,7 +196,7 @@ def report(errors, warnings, rows, total, max_job, max_run) -> str:
     if total is not None:
         out.append(f"| **whole run** | {total:.0f} | - | {max_run:.0f} | |")
     out += [f"\nFAIL {e}" for e in errors] + [f"\nWARN {w}" for w in warnings]
-    out.append(f"\n{'FAILED' if errors else 'OK'}: {len(rows)} jobs, {len(errors)} over budget")
+    out.append(f"\n{'FAILED' if errors else 'OK'}: {len(rows)} jobs, {len(errors)} problems")
     return "\n".join(out)
 
 
@@ -175,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
 
     baseline: list[list[dict]] = []
+    attempt = None
     if a.jobs_file:
         with open(a.jobs_file, encoding="utf-8") as f:
             jobs = json.load(f)
@@ -183,20 +218,23 @@ def main(argv: list[str] | None = None) -> int:
                 baseline = json.load(f)
     else:
         repo, run_id = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]
-        attempt = os.environ.get("GITHUB_RUN_ATTEMPT")
-        jobs = fetch_jobs(repo, run_id, attempt)
+        attempt_text = os.environ.get("GITHUB_RUN_ATTEMPT")
+        attempt = int(attempt_text) if attempt_text else None
+        jobs = fetch_jobs(repo, run_id, attempt_text)
         # The API can lag a few seconds behind a job that just finished.
         for _ in range(3):
-            if not measure(jobs)[1]:
+            if not measure(jobs, attempt)[1]:
                 break
             time.sleep(5)
-            jobs = fetch_jobs(repo, run_id, attempt)
+            jobs = fetch_jobs(repo, run_id, attempt_text)
         try:
             baseline = fetch_baseline(repo, run_id)
-        except (urllib.error.URLError, KeyError, ValueError, TimeoutError) as e:
+        except (*API_ERRORS, KeyError, ValueError) as e:
             print(f"No baseline, so no slower-than-usual warning: {e}")
 
-    errors, warnings, rows, total = evaluate(jobs, baseline, a.max_job_seconds, a.max_run_seconds)
+    errors, warnings, rows, total = evaluate(
+        jobs, baseline, a.max_job_seconds, a.max_run_seconds, attempt
+    )
     text = report(errors, warnings, rows, total, a.max_job_seconds, a.max_run_seconds)
     print(text)
     for w in warnings:

@@ -1,14 +1,17 @@
 # Versions and releases
 
-Nothing ships yet. This page covers versioning now, and gets release rules
-when there is something to release.
+Nothing ships to players yet. This page covers versioning now, and gets
+release rules when there is something to release.
 
 ## Versions
 - Libraries, tools and interfaces use [Semantic Versioning](https://semver.org):
   `MAJOR.MINOR.PATCH`. A breaking change bumps MAJOR.
 - Interfaces between repos are versioned in the producer's `INTERFACES.md`
   (see [About/working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md)
-  and the [template](../templates/INTERFACES.md)).
+  and the [template](../templates/INTERFACES.md)). Keep the old version
+  working until every reader has moved off it.
+- Stored formats (files on disk, database schemas) carry a version and stay
+  readable by newer code ([data-models.md](data-models.md)).
 - Tag releases on `main` as `v<version>`, for example `v0.3.1`.
 - Anything before `1.0.0` may break between minor versions. Say so in the
   changelog.
@@ -18,7 +21,13 @@ when there is something to release.
   sections Added, Changed, Fixed, Removed.
 - Each user-visible PR adds a line under "Unreleased".
 
-## Decided by Pranav
-- TODO(Pranav): how game builds are made, numbered and distributed (store,
-  itch.io, playtest builds).
-- TODO(Pranav): who can tag a release. Default: Pranav.
+## Shipping
+- A release is built by CI from a tagged commit, never from someone's
+  machine, so anyone can rebuild it.
+- Deploying, publishing or anything players or outsiders can see needs the
+  studio lead's go-ahead ([decisions.md](decisions.md)).
+
+## Open decisions
+- How game builds are made, numbered and distributed (store, itch.io,
+  playtest builds). Default: none until the game exists.
+- Who can tag a release. Default: the studio lead.

@@ -21,10 +21,11 @@ Do not copy either here.
 | `INTERFACES.md` | Only if another repo reads its output. | [templates/INTERFACES.md](../templates/INTERFACES.md) |
 
 `AGENTS.md` is the single source of truth for agent instructions. Other agent
-files only import it, so every agent sees the same rules.
+files only import it, so every agent sees the same rules. Keep it under the
+size budget in [speed.md](speed.md); move detail to linked docs.
 
 ## Creating a new repo
-1. Ask Pranav first. New repos are a big decision (About's
+1. Ask the studio lead first. New repos are a big decision (About's
    [decisions.md](https://github.com/ROMAGroup/About/blob/main/decisions.md)).
 2. Create it under ROMAGroup with the files above, and turn on
    "Automatically delete head branches" in its settings.

@@ -18,6 +18,11 @@ This file is the single source of truth for agent instructions in this repo.
 <exact commands, e.g. cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test>
 ```
 
+Local or interaction testing, if this repo needs it:
+```sh
+<exact commands to run locally, and what to check by hand>
+```
+
 ## Layout
 | Path | What goes there |
 |------|-----------------|

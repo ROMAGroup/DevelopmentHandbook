@@ -158,6 +158,13 @@ def logins_of(pr, commits):
     return {p for p in people if p and p != "web-flow"}
 
 
+def reviewer_id(reviewer):
+    """The session id in a `reviewer` field however it is written (bare id,
+    link or trailer); a GitHub login as it is."""
+    m = re.search(r"session_\w+", reviewer)
+    return m.group(0) if m else reviewer.strip()
+
+
 def decide(lines, head, approvals, authors, merges_only_since, guards=()):
     """(state, description). approvals: records for this PR. authors: the PR's
     sessions, or its GitHub logins in identity mode. merges_only_since(sha):
@@ -166,7 +173,7 @@ def decide(lines, head, approvals, authors, merges_only_since, guards=()):
     if lines < LARGE_LINES and not guards:
         return "success", f"{lines} lines: under {LARGE_LINES}, self-merge allowed"
     what = f"{lines} lines" if lines >= LARGE_LINES else f"changes {guards[0]}"
-    usable = [a for a in approvals if a["reviewer"] not in authors]
+    usable = [a for a in approvals if reviewer_id(a["reviewer"]) not in authors]
     if not usable and approvals:
         return "pending", "only the PR's own session or account reviewed it; needs an independent review"
     on_head = [a for a in usable if a["head_sha"] == head]

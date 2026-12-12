@@ -71,6 +71,14 @@ class Decide(unittest.TestCase):
         self.assertEqual(state, "pending")
         self.assertIn("own session", desc)
 
+    def test_own_session_cannot_approve_however_it_is_written(self):
+        # The approval format doesn't fix how `reviewer` is written; the PR's
+        # session is found as a link or trailer. The same session must match.
+        for written in ("https://claude.ai/code/session_me", "session_me ",
+                        "Claude-Session: https://claude.ai/code/session_me"):
+            state, _ = g.decide(900, HEAD, [appr(reviewer=written)], {"session_me"}, never)
+            self.assertEqual(state, "pending", written)
+
     def test_old_pass_holds_only_through_merges(self):
         self.assertEqual(g.decide(900, HEAD, [appr(sha=OLD)], set(), always)[0], "success")
         state, desc = g.decide(900, HEAD, [appr(sha=OLD)], set(), never)

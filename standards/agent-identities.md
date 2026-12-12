@@ -1,0 +1,54 @@
+# Agent identities
+
+Which GitHub account or App each kind of agent work acts as, and what it
+may do. **Status: planned.** Nothing has switched; until a repo's pilot is
+done, [review-before-merge.md](review-before-merge.md)'s session-id gate
+applies there.
+
+## Why
+Today every agent acts as the studio lead's admin account. GitHub can't
+tell builder from reviewer from person, an admin token can merge around
+any check, and the gate and scoreboard trust session ids agents write.
+
+## Identities
+| Identity | Who acts as it | GitHub rights |
+|----------|----------------|---------------|
+| `roma-agent` (machine user) | Every builder agent session | Write role: branches, PRs, merging once required checks pass. No settings, rules, secrets or environments. |
+| `roma-review-gate` App | The `review-gate` workflow only | Commit statuses write; pull requests and contents read |
+| `roma-reviewer` App | The independent AI reviewer only | Pull requests write (its reviews); contents write, used only for ledger PRs in AgentEvals |
+| The workflow's own token | Scoreboard, evals, other read-only runs | Read. No new identity: all repos are public. |
+| The studio lead's account | People only: settings, Apps, keys | Admin. Never connected to an agent. |
+
+## Rules
+- Builder agents act only as `roma-agent`. Never ask for, hold or use an
+  admin account, an App key or the reviewer's token, and never put one in
+  a repo, PR, chat or session.
+- A pass is a GitHub review by `roma-reviewer[bot]` on the PR's head.
+  `review-gate` counts nothing else, and never a review by the PR's author.
+- `review-gate` is required with the gate App as its only allowed source,
+  with no bypass, admins included.
+- A PR that changes `.github/` or the gate needs a pass at any size, so no
+  small PR can weaken the gate or reach a key.
+- App keys live only in an environment limited to `main` (`review-gate`
+  in each repo, `reviewer` in AgentEvals), read only by workflows that run
+  from `main` and never check out PR code.
+- The login proves the role. Session ids and model trailers still say which
+  session and model, and stay self-reported: keep writing them.
+
+## Migration
+1. The studio lead creates the account, Apps and keys (the step-by-step is
+   in the human section, "agent identities").
+2. Pilot on Website: copy
+   [templates/workflows/review-gate-app.yml](../templates/workflows/review-gate-app.yml)
+   over its `review-gate.yml`, then show with test PRs: a small PR passes;
+   a large or `.github/` PR waits; a review by `roma-agent` is ignored; a
+   pass by the reviewer App turns it green; a branch workflow can't read
+   the key; `roma-agent` can't merge a red PR or change settings.
+3. Each other repo switches in its own PR, AgentEvals and the handbook
+   last (they hold the reviewer and the gate).
+4. Retire ledger approval files and the session-id mode.
+
+## Open decisions
+- Reviewer host: an AgentEvals Actions job on the studio lead's plan
+  token, or a separate session. Default: the Actions job, since builders
+  share one claude.ai account and could reach a reviewer session's key.

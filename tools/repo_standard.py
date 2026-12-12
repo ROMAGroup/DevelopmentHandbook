@@ -110,7 +110,7 @@ def budget_errors(root: Path) -> list[str]:
 def gate_errors(root: Path) -> list[str]:
     """Every repo runs the review gate (standards/review-before-merge.md)."""
     for wf in (root / ".github" / "workflows").glob("*.y*ml"):
-        if re.search(r"^\s*uses:\s*[\"']?\S*/review-gate\.yml", wf.read_text(encoding="utf-8"), re.M):
+        if re.search(r"^\s*uses:\s*[\"']?\S*/review-gate(-app)?\.yml", wf.read_text(encoding="utf-8"), re.M):
             return []
     return ["no workflow runs the review gate: copy DevelopmentHandbook "
             "templates/workflows/review-gate.yml to .github/workflows/review-gate.yml"]

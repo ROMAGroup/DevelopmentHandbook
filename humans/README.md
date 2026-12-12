@@ -17,6 +17,7 @@ words.
 | [first-day.md](first-day.md) | You are new to ROMA. |
 | [how-we-work.md](how-we-work.md) | You want the rules in one place. |
 | [working-with-agents.md](working-with-agents.md) | You start, watch or review agents. |
+| [agent-identities.md](agent-identities.md) | You set up the agents' own GitHub accounts and Apps. |
 | [areas.md](areas.md) | You want to know what each part of the studio's work covers. |
 | [games.md](games.md) | You are starting or working on a game. |
 

@@ -1,3 +1,5 @@
+import contextlib
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -47,6 +49,44 @@ class Blockers(unittest.TestCase):
         self.assertEqual([s["state"] for s in m.latest_statuses(raw)], ["success"])
         raw.reverse()
         self.assertEqual([s["state"] for s in m.latest_statuses(raw)], ["success"])
+
+
+class Main(unittest.TestCase):
+    def run_main(self, head_repo):
+        calls = []
+        pr = dict(OPEN, head={"sha": "a" * 40, "ref": "release", "repo": {"full_name": head_repo}},
+                  base={"ref": "main", "repo": {"full_name": "ROMAGroup/X"}})
+
+        def gh(*args):
+            calls.append(args)
+            path = [a for a in args if a.startswith("repos/")][0]
+            if path.endswith("/pulls/12"):
+                return pr
+            if "/check-runs" in path:
+                return {"check_runs": GREEN}
+            if "/statuses" in path:
+                return GATE_OK
+            if "/compare/" in path:
+                return {"behind_by": 0}
+            return None
+
+        old_gh, old_argv = m.gh, sys.argv
+        m.gh, sys.argv = gh, ["merge_pr.py", "--repo", "ROMAGroup/X", "--pr", "12"]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(m.main(), 0)
+        finally:
+            m.gh, sys.argv = old_gh, old_argv
+        return [c for c in calls if c[:2] == ("-X", "DELETE")]
+
+    def test_branch_in_the_same_repo_is_deleted(self):
+        self.assertEqual(self.run_main("ROMAGroup/X"),
+                         [("-X", "DELETE", "repos/ROMAGroup/X/git/refs/heads/release")])
+
+    def test_fork_pr_never_deletes_a_same_named_base_branch(self):
+        # The head branch lives in the fork; ROMAGroup/X's own `release`
+        # branch is a different branch and must survive the merge.
+        self.assertEqual(self.run_main("someone/X"), [])
 
 
 if __name__ == "__main__":

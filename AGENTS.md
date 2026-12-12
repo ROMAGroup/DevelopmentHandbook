@@ -38,7 +38,7 @@ This file is the single source of truth for agent instructions in this repo.
 | Writing another language | [standards/other-languages.md](standards/other-languages.md), [standards/testing.md](standards/testing.md) |
 | Working on the engine | [areas/engine.md](areas/engine.md) |
 | Working on the game, its content or assets | [areas/game.md](areas/game.md) |
-| Working on tools, apps or sites (Dashboard, SourceControl, DevelopmentPlatform, Website) | [areas/tools.md](areas/tools.md) |
+| Working on tools, apps or sites (Dashboard, SourceControl, Website, AgentEvals) | [areas/tools.md](areas/tools.md) |
 | An AI agent, or running agents on ROMA work | [areas/agents.md](areas/agents.md) |
 | Touching more than one repo | [About/working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md) |
 | Creating or setting up a repo | [standards/repos.md](standards/repos.md), [templates/](templates/) |

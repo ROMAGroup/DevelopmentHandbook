@@ -48,6 +48,16 @@ class Blockers(unittest.TestCase):
         raw.reverse()
         self.assertEqual([s["state"] for s in m.latest_statuses(raw)], ["success"])
 
+    def test_same_second_statuses_take_the_newest(self):
+        # The API lists statuses newest first; two set in the same second
+        # have equal timestamps, and the newer one (higher id) must win.
+        raw = [
+            {"id": 2, "context": "review-gate", "state": "pending", "updated_at": "2026-12-12T10:00:00Z"},
+            {"id": 1, "context": "review-gate", "state": "success", "updated_at": "2026-12-12T10:00:00Z"},
+        ]
+        self.assertEqual([s["state"] for s in m.latest_statuses(raw)], ["pending"])
+        self.assertTrue(m.blockers(OPEN, GREEN, m.latest_statuses(raw), 0))
+
 
 if __name__ == "__main__":
     unittest.main()

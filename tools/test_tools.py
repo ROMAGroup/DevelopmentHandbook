@@ -216,6 +216,17 @@ class BudgetJobRequired(unittest.TestCase):
         text = "on:\n  push:\n    tags: ['v*']\njobs:\n  build:\n    runs-on: ubuntu-latest\n"
         self.assertEqual(self.problems(text), [])
 
+    def test_inline_pull_request_triggers_need_the_budget_job(self):
+        jobs = "jobs:\n  check:\n    runs-on: ubuntu-latest\n"
+        for on in ("on: [push, pull_request]\n", "on: pull_request\n", "on:\n  - pull_request\n"):
+            with self.subTest(on=on):
+                self.assertEqual(len(self.problems(on + jobs)), 1)
+                self.assertEqual(self.problems(on + jobs + self.BUDGET), [])
+
+    def test_a_comment_naming_the_budget_job_is_not_the_job(self):
+        text = self.PR_JOBS + "# TODO: add ROMAGroup/DevelopmentHandbook/.github/workflows/ci-budget.yml\n"
+        self.assertEqual(len(self.problems(text)), 1)
+
     def test_no_workflows_folder_passes(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(repo_standard.budget_errors(Path(d)), [])

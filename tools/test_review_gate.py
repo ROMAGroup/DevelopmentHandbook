@@ -232,6 +232,131 @@ class MergeKeepsPass(unittest.TestCase):
         self.assertEqual(run_check(fake), "pending")
 
 
+class Replay(unittest.TestCase):
+    """replayed_is_head with real repositories: an origin holding main and
+    refs/pull/5/head, and the gate's clone of it."""
+
+    def setUp(self):
+        import subprocess
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.origin, self.work, self.gate = t / "origin.git", t / "work", t / "gate"
+        env = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@studio.example",
+               "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@studio.example",
+               "GIT_CONFIG_GLOBAL": str(t / "none"), "GIT_CONFIG_NOSYSTEM": "1",
+               "PATH": __import__("os").environ["PATH"]}
+        self.env = env
+
+        def run(*a, cwd=None):
+            return subprocess.run(["git", *a], cwd=cwd or self.work, env=env, check=True,
+                                  capture_output=True, text=True).stdout.strip()
+        self.run = run
+        run("init", "-q", "--bare", "-b", "main", str(self.origin), cwd=t)
+        run("init", "-q", "-b", "main", str(self.work), cwd=t)
+        run("remote", "add", "origin", str(self.origin))
+        self.write("a.txt", "1\n2\n3\n4\n5\n6\n7\n8\n")
+        self.write("b.txt", "b\n")
+        self.commit("base")
+        run("push", "-q", "origin", "main")
+        run("switch", "-q", "-c", "pr")
+        self.write("a.txt", "1\n2\nPR\n4\n5\n6\n7\n8\n")
+        self.reviewed = self.commit("pr change")
+        run("switch", "-q", "main")
+        run("clone", "-q", str(self.origin), str(self.gate), cwd=t)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, text):
+        (self.work / name).write_text(text)
+
+    def commit(self, msg):
+        self.run("add", "-A")
+        self.run("commit", "-q", "-m", msg)
+        return self.run("rev-parse", "HEAD")
+
+    def main_moves(self, name="b.txt", text="b2\n"):
+        self.run("switch", "-q", "main")
+        self.write(name, text)
+        self.commit("main moves")
+        self.run("push", "-q", "origin", "main")
+
+    def publish(self):
+        head = self.run("rev-parse", "pr")
+        self.run("push", "-q", "-f", "origin", f"{head}:refs/pull/5/head")
+        return head
+
+    def verdict(self):
+        head = self.publish()
+        return g.replayed_is_head(str(self.gate), 5, "main", self.reviewed, head)
+
+    def merge_main(self, extra=None):
+        self.run("switch", "-q", "pr")
+        self.run("merge", "-q", "--no-commit", "main")
+        if extra:
+            self.write(*extra)
+            self.run("add", "-A")
+        self.run("commit", "-q", "-m", "merge main")
+
+    def test_a_pure_main_merge_keeps_the_pass(self):
+        self.main_moves()
+        self.merge_main()
+        self.assertIs(self.verdict(), True)
+
+    def test_main_moving_next_to_the_pr_change_keeps_the_pass(self):
+        # main edits a line close to the PR's hunk: the patch's context lines
+        # change, which the patch comparison could not tell from new work.
+        self.main_moves("a.txt", "MAIN\n2\n3\n4\n5\n6\n7\n8\n")
+        self.merge_main()
+        self.assertIs(self.verdict(), True)
+
+    def test_an_edit_slipped_into_the_merge_resets(self):
+        self.main_moves()
+        self.merge_main(extra=("c.txt", "backdoor\n"))
+        self.assertIs(self.verdict(), False)
+
+    def test_a_conflict_resolution_resets(self):
+        self.main_moves("a.txt", "1\n2\nMAIN\n4\n5\n6\n7\n8\n")
+        self.run("switch", "-q", "pr")
+        import subprocess
+        subprocess.run(["git", "merge", "-q", "main"], cwd=self.work, env=self.env,
+                       capture_output=True)
+        self.write("a.txt", "1\n2\nPR and MAIN\n4\n5\n6\n7\n8\n")
+        self.run("add", "-A")
+        self.run("commit", "-q", "-m", "merge main, resolved")
+        self.assertIs(self.verdict(), False)
+
+    def test_a_commit_after_the_review_resets(self):
+        self.run("switch", "-q", "pr")
+        self.write("b.txt", "changed after review\n")
+        self.commit("more")
+        self.assertIs(self.verdict(), False)
+
+    def test_a_commit_after_the_review_hidden_behind_a_main_merge_resets(self):
+        self.run("switch", "-q", "pr")
+        self.write("c.txt", "later\n")
+        self.commit("more")
+        self.main_moves()
+        self.merge_main()
+        self.assertIs(self.verdict(), False)
+
+    def test_rewritten_history_resets(self):
+        self.run("switch", "-q", "pr")
+        self.run("commit", "-q", "--amend", "-m", "pr change, amended")
+        self.assertIs(self.verdict(), False)
+
+    def test_unchanged_head_holds(self):
+        self.assertIs(self.verdict(), True)
+
+    def test_no_clone_means_the_patch_comparison_decides(self):
+        self.assertIsNone(g.replayed_is_head("", 5, "main", self.reviewed, self.reviewed))
+
+    def test_a_head_that_moved_meanwhile_cannot_be_told(self):
+        self.publish()
+        self.assertIsNone(g.replayed_is_head(str(self.gate), 5, "main", self.reviewed, "f" * 40))
+
+
 class Sweep(unittest.TestCase):
     def test_one_failing_pr_does_not_stop_the_sweep(self):
         # A transient API error or a malformed approval for one PR must not
@@ -286,6 +411,14 @@ class Workflows(unittest.TestCase):
             self.assertRegex(text, r"repository: ROMAGroup/DevelopmentHandbook\n\s+ref: main\n", name)
         self.assertIn("uses: ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate.yml@main",
                       (wf / "gate.yml").read_text(encoding="utf-8"))
+
+    def test_the_gate_gets_a_read_only_clone_to_replay_with(self):
+        wf = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        for name in ("review-gate.yml", "review-gate-app.yml"):
+            text = (wf / name).read_text(encoding="utf-8")
+            self.assertRegex(text, r"path: target\n\s+fetch-depth: 0\n\s+persist-credentials: false\n",
+                             name)
+            self.assertIn("GATE_GIT: target", text, name)
 
 
 if __name__ == "__main__":

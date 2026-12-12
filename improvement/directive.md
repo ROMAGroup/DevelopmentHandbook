@@ -14,6 +14,8 @@ How it fits the rest of the handbook:
   spent and no one outside contacted without Pranav.
 - Record each cycle in [log.md](log.md); decisions and baselines also go in
   the repo's own design docs.
+- Cloud by default; local and interaction testing runs on Pranav's PC, as
+  [where-work-runs.md](where-work-runs.md) says.
 
 The directive, word for word (only typos fixed):
 

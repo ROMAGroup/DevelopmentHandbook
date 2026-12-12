@@ -67,6 +67,44 @@ class Decide(unittest.TestCase):
         self.assertIn("new commits", desc)
 
 
+BOT = "roma-reviewer[bot]"
+
+
+def review(login=BOT, state="APPROVED", sha=HEAD, at="2026-12-12T10:00:00Z"):
+    return {"user": {"login": login}, "state": state, "commit_id": sha, "submitted_at": at}
+
+
+class IdentityMode(unittest.TestCase):
+    def test_only_the_reviewer_identity_counts(self):
+        reviews = [review(login="PranavDharanipathy"), review(login="roma-agent"),
+                   review(login="roma-reviewer"), review(state="COMMENTED"),
+                   review(state="DISMISSED"), review(state="CHANGES_REQUESTED", at="2026-12-12T09:00:00Z")]
+        got = g.from_reviews(reviews, BOT)
+        self.assertEqual([a["result"] for a in got], ["changes-requested"])
+        self.assertEqual(g.decide(900, HEAD, g.from_reviews([review()], BOT), set(), never)[0],
+                         "success")
+
+    def test_a_review_by_an_author_never_counts(self):
+        pr = {"user": {"login": BOT}}
+        commits = [{"author": {"login": "roma-agent"}, "committer": {"login": "web-flow"}}]
+        authors = g.logins_of(pr, commits)
+        self.assertEqual(authors, {BOT, "roma-agent"})
+        state, _ = g.decide(900, HEAD, g.from_reviews([review()], BOT), authors, never)
+        self.assertEqual(state, "pending")
+
+    def test_small_pr_that_changes_the_gate_or_ci_needs_a_pass(self):
+        files = [{"filename": ".github/workflows/review-gate.yml"},
+                 {"filename": "tools/review_gate.py"}, {"filename": "src/a.rs"},
+                 {"filename": "docs/.github/x.md"}]
+        guards = g.guarded(files)
+        self.assertEqual(guards, [".github/workflows/review-gate.yml", "tools/review_gate.py"])
+        state, desc = g.decide(3, HEAD, [], set(), never, guards)
+        self.assertEqual(state, "pending")
+        self.assertIn("changes .github/workflows/review-gate.yml", desc)
+        self.assertEqual(g.decide(3, HEAD, g.from_reviews([review()], BOT), set(), never,
+                                  guards)[0], "success")
+
+
 class Records(unittest.TestCase):
     def test_valid(self):
         self.assertEqual(g.valid_approval(appr(), "ROMAGroup/X", 5), [])

@@ -32,6 +32,17 @@ class Size(unittest.TestCase):
                  {"filename": "src/lockfile.rs", "additions": 10, "deletions": 0}]
         self.assertEqual(g.counted_lines(files), 130)
 
+    def test_moving_a_file_out_of_an_uncounted_path_counts(self):
+        # PR 1 adds 1,000 lines of code as results/x.rs or art/x.svg (uncounted);
+        # PR 2 renames it to src/x.rs, which GitHub lists as 0 changed lines.
+        for old in ("results/x.rs", "reviews/x.py", "art/x.svg", "Cargo.lock"):
+            files = [{"filename": "src/x.rs", "previous_filename": old,
+                      "status": "renamed", "additions": 0, "deletions": 0}]
+            self.assertGreaterEqual(g.counted_lines(files), g.LARGE_LINES, old)
+        moved_data = [{"filename": "results/b/x.json", "previous_filename": "results/a/x.json",
+                       "status": "renamed", "additions": 0, "deletions": 0}]
+        self.assertEqual(g.counted_lines(moved_data), 0)
+
 
 class Decide(unittest.TestCase):
     def test_small_pr_passes_without_review(self):

@@ -8,7 +8,8 @@ page is also for people running agents.
 - Read About's [AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md),
   then this handbook's [AGENTS.md](../AGENTS.md), then the repo's `AGENTS.md`.
 - Stay inside the task. Do not add scope, refactor unrelated code or "improve"
-  things you weren't asked to.
+  things you weren't asked to. Under the
+  [improvement directive](../improvement/directive.md), each cycle is the task.
 - Never claim something works without running it. Paste the output.
 - Never weaken a test, grader, lint or check to get green.
 - Never fill a `TODO(Pranav)` with a guess. Use the stated default or ask.

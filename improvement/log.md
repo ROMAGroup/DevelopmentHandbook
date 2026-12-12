@@ -6,6 +6,26 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · SourceControl · cycle 6: generation numbers (merged)
+- Merged: SourceControl #36 (squash 44c4284), after two independent
+  passes.
+- Before: a fast-forward landing walked the whole history under the
+  remote's lock. 44 ms at 6,000 commits, growing with history (T92, RA-8).
+- After: about 2 ms at 6,000 commits (the reviewer measured 52.8 -> 3.1 ms).
+  A merge landing is 2.5 ms.
+- First review: changes requested. One wrong number in the middle of a
+  line gave a wrong "no", so the hub refused every fast-forward push.
+  - A fix that confirmed every "no" would have put a merge landing back at
+    52 ms.
+  - The shipped fix confirms a "no" only before refusing a push. `land`
+    checks its "no" against the exact merge base it computes anyway.
+- Process lessons:
+  - Merging a reviewer's failing-test commit put their session among the
+    PR's authors, and the gate then refused their pass. Copy the reviewer's
+    tests in with a credit line instead of cherry-picking.
+  - After a pass, merging `main` can still need a new pass: the gate
+    compares patch context lines. Merge `main` in before asking for review.
+
 ## 2026-12-12 · all repos · "review em all, fix all issues" sweep
 - Request (the studio lead, via another session): review everything and fix every
   open issue across ROMA. The open items came from the review records in
@@ -33,8 +53,6 @@ PRs; link them. Keep entries short.
     - RH-10 and RH-16 are shared with push: issues #41 and #42.
   - SourceControl: issue #42 implemented (see the decision below), red
     team running.
-  - SourceControl #36: needs another pass. The gate counts a merge of
-    `main` as new work, because it compares patch context lines.
 - Decisions:
   - The studio lead, 2026-12-12: SourceControl #42, yes. A branch whose commit
     carries no rules file follows `main`'s rules.

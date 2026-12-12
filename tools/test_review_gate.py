@@ -160,6 +160,62 @@ class Sessions(unittest.TestCase):
         self.assertEqual(g.sessions_of(pr, commits), {"session_01ABC", "session_02DEF"})
 
 
+class FakeGitHub:
+    """Serves check() the API answers for ROMAGroup/X#5, head HEAD, passed at OLD."""
+
+    def __init__(self, head_patch, old_patch, new_commits):
+        self.calls = {
+            "/repos/ROMAGroup/X/pulls/5": {"head": {"sha": HEAD}, "base": {"ref": "main"},
+                                           "body": "https://claude.ai/code/session_author"},
+            "/repos/ROMAGroup/X/pulls/5/files": [
+                {"filename": "src/a.rs", "status": "modified", "additions": 400,
+                 "deletions": 0, "sha": "1" * 40, "patch": head_patch}],
+            "/repos/ROMAGroup/X/pulls/5/commits": [],
+            f"/repos/{g.LEDGER}/contents/{g.APPROVALS}": [
+                {"name": f"romagroup-x-5-{OLD[:12]}.json", "download_url": "approval"}],
+            f"/repos/ROMAGroup/X/compare/{OLD}...{HEAD}": {"status": "ahead",
+                                                          "commits": new_commits},
+            f"/repos/ROMAGroup/X/compare/main...{OLD}": {"status": "ahead", "files": [
+                {"filename": "src/a.rs", "status": "modified", "additions": 400,
+                 "deletions": 0, "sha": "2" * 40, "patch": old_patch}]},
+        }
+
+    def api(self, path, method="GET", body=None):
+        return self.calls.get(path.split("?")[0])
+
+    def urlopen(self, url, timeout=None):
+        import io
+        import json
+        return io.BytesIO(json.dumps(appr(sha=OLD)).encode())
+
+
+def run_check(fake):
+    from unittest import mock
+    with mock.patch.object(g, "api", fake.api), \
+            mock.patch.object(g.urllib.request, "urlopen", fake.urlopen):
+        return g.check("ROMAGroup/X", 5)[0]
+
+
+MERGE = {"parents": [{"sha": OLD}, {"sha": "c" * 40}]}
+MAIN_COMMIT = {"parents": [{"sha": "d" * 40}]}
+
+
+class MergeKeepsPass(unittest.TestCase):
+    def test_a_merge_commit_that_adds_code_needs_another_pass(self):
+        # A merge commit can carry any change (an "evil merge", or a merged-in
+        # branch whose own commits are merges). The pass at OLD must not hold.
+        fake = FakeGitHub("@@ -1,0 +1,2 @@\n+fn good() {}\n+fn backdoor() {}",
+                          "@@ -1,0 +1,1 @@\n+fn good() {}", [MERGE])
+        self.assertEqual(run_check(fake), "pending")
+
+    def test_merging_main_after_main_moved_keeps_the_pass(self):
+        # Merging main brings main's own (squash, one-parent) commits into the
+        # range; the PR's changes are the same, so the pass holds.
+        fake = FakeGitHub("@@ -10,0 +10,1 @@\n+fn good() {}",
+                          "@@ -1,0 +1,1 @@\n+fn good() {}", [MAIN_COMMIT, MERGE])
+        self.assertEqual(run_check(fake), "success")
+
+
 class Sweep(unittest.TestCase):
     def test_one_failing_pr_does_not_stop_the_sweep(self):
         # A transient API error or a malformed approval for one PR must not

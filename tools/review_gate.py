@@ -92,8 +92,17 @@ def pages(path):
 # ---------- pure decisions (tested) ----------
 
 def counted_lines(files):
-    return sum(f.get("additions", 0) + f.get("deletions", 0)
-               for f in files if not LARGE_SKIP.search(f["filename"]))
+    n = 0
+    for f in files:
+        if LARGE_SKIP.search(f["filename"]):
+            continue
+        n += f.get("additions", 0) + f.get("deletions", 0)
+        if LARGE_SKIP.search(f.get("previous_filename") or "") and f.get("status") != "added":
+            # Moved out of an uncounted path: it was never counted, and GitHub
+            # lists only the lines that changed in the move. Its size isn't in
+            # the listing, so count it as large.
+            n += LARGE_LINES
+    return n
 
 
 def prefix(repo, pr):
@@ -149,6 +158,13 @@ def logins_of(pr, commits):
     return {p for p in people if p and p != "web-flow"}
 
 
+def reviewer_id(reviewer):
+    """The session id in a `reviewer` field however it is written (bare id,
+    link or trailer); a GitHub login as it is."""
+    m = re.search(r"session_\w+", reviewer)
+    return m.group(0) if m else reviewer.strip()
+
+
 def decide(lines, head, approvals, authors, merges_only_since, guards=()):
     """(state, description). approvals: records for this PR. authors: the PR's
     sessions, or its GitHub logins in identity mode. merges_only_since(sha):
@@ -157,7 +173,7 @@ def decide(lines, head, approvals, authors, merges_only_since, guards=()):
     if lines < LARGE_LINES and not guards:
         return "success", f"{lines} lines: under {LARGE_LINES}, self-merge allowed"
     what = f"{lines} lines" if lines >= LARGE_LINES else f"changes {guards[0]}"
-    usable = [a for a in approvals if a["reviewer"] not in authors]
+    usable = [a for a in approvals if reviewer_id(a["reviewer"]) not in authors]
     if not usable and approvals:
         return "pending", "only the PR's own session or account reviewed it; needs an independent review"
     on_head = [a for a in usable if a["head_sha"] == head]
@@ -167,9 +183,11 @@ def decide(lines, head, approvals, authors, merges_only_since, guards=()):
         if a["result"] == "pass":
             return "success", f"{what}: passed by {a['reviewer'][:24]}"
         return "failure", f"changes requested by {a['reviewer'][:24]}: fix, then ask again"
-    for a in reversed(latest):
-        if a["result"] == "pass" and merges_only_since(a["head_sha"]):
-            return "success", f"{what}: passed at {a['head_sha'][:7]}; only merges since"
+    for a in reversed(latest):  # the latest review that still applies wins
+        if merges_only_since(a["head_sha"]):
+            if a["result"] == "pass":
+                return "success", f"{what}: passed at {a['head_sha'][:7]}; only merges since"
+            return "failure", f"changes requested by {a['reviewer'][:24]}: fix, then ask again"
     if usable:
         return "pending", f"{what}: new commits since the review; needs another pass"
     return "pending", f"{what}: waiting for independent review"

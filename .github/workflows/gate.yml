@@ -16,4 +16,5 @@ concurrency:
   cancel-in-progress: true
 jobs:
   gate:
-    uses: ./.github/workflows/review-gate.yml
+    # main's copy, not the PR's: a PR must not judge itself with its own gate.
+    uses: ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate.yml@main

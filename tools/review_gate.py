@@ -19,7 +19,7 @@ defect, against 3 of 11 under it.
 An approval is a file in AgentEvals `reviews/approvals/`, named
 `<owner>-<repo>-<pr>-<sha12>.json` (lower case), schema
 `roma.review-approval/1`. It holds for the head it names, and for a later
-head whose only new commits merge other branches in (keeping up with main).
+head that changes exactly what that head changed (main merged in since).
 It never counts when its reviewer is the PR's own session.
 
 Identity mode (standards/agent-identities.md): when REVIEWER_LOGIN is set, the
@@ -152,7 +152,7 @@ def logins_of(pr, commits):
 def decide(lines, head, approvals, authors, merges_only_since, guards=()):
     """(state, description). approvals: records for this PR. authors: the PR's
     sessions, or its GitHub logins in identity mode. merges_only_since(sha):
-    True when every commit after sha up to head merges another branch in.
+    True when the PR changes the same as it did at sha (only main merged in).
     guards: changed GUARDED files, which need a pass at any size."""
     if lines < LARGE_LINES and not guards:
         return "success", f"{lines} lines: under {LARGE_LINES}, self-merge allowed"
@@ -201,11 +201,23 @@ def approvals_for(repo, pr):
     return out
 
 
-def merges_only(repo, base_sha, head_sha):
-    cmp = api(f"/repos/{repo}/compare/{base_sha}...{head_sha}")
-    if not cmp or cmp.get("status") not in ("ahead", "identical"):
-        return False
-    return all(len(c["parents"]) > 1 for c in cmp["commits"])
+def changes(files):
+    """What a PR changes, file by file, without hunk positions: merging main
+    moves hunks but leaves this the same. Files with no patch (binary or too
+    big) are compared by content."""
+    return sorted((f["filename"], f.get("previous_filename") or "", f.get("status", ""),
+                   tuple(ln for ln in f["patch"].splitlines() if not ln.startswith("@@"))
+                   if "patch" in f else f.get("sha")) for f in files)
+
+
+def same_changes(repo, base, sha, files):
+    """True when the PR at `sha` changed exactly what it changes now (files).
+    Counting commit parents is not enough: a merge commit can carry any
+    change, and merging main brings main's own one-parent commits along."""
+    cmp = api(f"/repos/{repo}/compare/{base}...{sha}")
+    if not cmp or len(cmp.get("files") or []) >= 300 or len(files) >= 300:
+        return False  # compare lists at most 300 files: can't tell, so no
+    return changes(cmp["files"]) == changes(files)
 
 
 def check(repo, n, post=False):
@@ -223,7 +235,8 @@ def check(repo, n, post=False):
     else:
         authors = sessions_of(pr, commits)
         apps = approvals_for(repo, n) if needs else []
-    state, desc = decide(lines, head, apps, authors, lambda s: merges_only(repo, s, head), guards)
+    state, desc = decide(lines, head, apps, authors,
+                         lambda s: same_changes(repo, pr["base"]["ref"], s, files), guards)
     print(f"{repo}#{n} {head[:7]}: {state}: {desc}")
     if post:
         api(f"/repos/{repo}/statuses/{head}", "POST",

@@ -10,9 +10,9 @@ PRs; link them. Keep entries short.
 - Reviewed 28 code PRs merged in the last day (AgentEvals, this
   handbook's tools, SourceControl, Dashboard, Driftlight) by reading and
   running them. Docs-only PRs not reviewed.
-- 22 confirmed defects in 15 of 28 PRs (2 high, 11 medium, 9 low), each
-  with a test that fails before the fix: 8 security, 9 logic, 3 test
-  gaps, 2 weakened checks. 17 fix PRs open, 5 issues (fix touches an open
+- 22 confirmed defects in 15 of 28 PRs (2 high, 12 medium, 8 low), each
+  with a test that fails before the fix: 6 security, 9 logic, 3 test
+  gaps, 2 weakened checks, 2 CI. 17 fix PRs open, 5 issues (fix touches an open
   branch or needs a policy decision). Ledger: AgentEvals `reviews/`
   (#8 mechanism, #17 data); `harness defects` gives the rate per agent.
 - Every defect was missed by self-review and green CI. Patterns now in

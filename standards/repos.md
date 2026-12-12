@@ -16,6 +16,7 @@ Do not copy either here.
 | `LICENSE` | See [security.md](security.md#dependencies-and-licences). | |
 | `.gitignore` | Build output, editor files, `.env`. | |
 | `.github/pull_request_template.md` | PR checklist. | [templates/pull_request_template.md](../templates/pull_request_template.md) |
+| `.github/workflows/review-gate.yml` | Every repo: large PRs wait for the independent AI reviewer. Copy [the template](../templates/workflows/review-gate.yml). | [review-before-merge.md](review-before-merge.md) |
 | `.github/workflows/ci.yml` | Once the repo has code. Every repo, code or not, runs the shared repo-standard job. | [ci.md](ci.md) |
 | `.github/dependabot.yml` | Once the repo has a workflow or dependencies. | [templates/dependabot.yml](../templates/dependabot.yml) |
 | `INTERFACES.md` | Only if another repo reads its output. | [templates/INTERFACES.md](../templates/INTERFACES.md) |

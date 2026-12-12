@@ -69,8 +69,9 @@ def context_errors(root: Path) -> list[str]:
 
 
 def people_named(text: str) -> list[str]:
-    """Team members a text names, as whole words, ignoring case."""
-    return [p for p in PEOPLE if re.search(rf"\b{re.escape(p)}\b", text, re.I)]
+    """Team members a text names, as whole words, ignoring case, or as the
+    start of a CamelCase handle such as a GitHub login (NameSurname)."""
+    return [p for p in PEOPLE if re.search(rf"(?i:\b{re.escape(p)})(?![a-z0-9_])", text)]
 
 
 def people_errors(root: Path) -> list[str]:

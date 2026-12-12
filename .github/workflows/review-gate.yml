@@ -35,9 +35,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # The gate's code always comes from the handbook's main, never the PR
+      # (without ref, checkout in the handbook itself takes the PR's copy).
       - uses: actions/checkout@v7
         with:
           repository: ROMAGroup/DevelopmentHandbook
+          ref: main
           sparse-checkout: tools
           persist-credentials: false
       - name: Decide and set the review-gate status

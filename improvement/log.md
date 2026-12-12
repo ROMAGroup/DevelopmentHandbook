@@ -6,6 +6,28 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · DevelopmentHandbook · review gate: a merge of main keeps the pass
+- Request (the studio lead): fix the gate so that merging `main` into a PR
+  no longer voids its review, without making the gate weaker.
+- Before: the gate compared patches, context lines included. Any merge of
+  `main` that moved text near a PR's change voided the pass: #36 twice,
+  #40 once.
+- Change: with a clone of the judged repository, the gate merges the
+  reviewed commit with the newest `main` commit the head contains (`git
+  merge-tree`). The pass holds only if that gives the head's exact tree.
+  An extra edit, any conflict resolution, or a later commit resets it.
+- Red team (fresh session): 5 holes, all fixed.
+  - RG-1 (high): several merge bases hid a `-s ours` merge.
+  - RG-2: a retargeted base.
+  - RG-3, RG-4: a forced head race or timeout fell back to the weaker
+    patch comparison.
+  - RG-5: a PR's `.gitattributes` `merge=union`.
+  - Plus a missing warning on fallback. 8 attacks were refuted.
+- Checked on real history: #36's pass at `da47a40` holds for its later
+  clean merge of `main`. #40, #43 and #45 correctly need new passes: each
+  has a conflict resolution or fixes since its review.
+- Review: by the 2nd Duet, since the gate is the 3rd Duet's approval path.
+
 ## 2026-12-12 · SourceControl · decision #44 and the rules-layer plan
 - Decisions (the studio lead, 2026-12-12):
   - SourceControl #44: a branch's own rules file **adds to** `main`'s

@@ -41,6 +41,7 @@ This file is the single source of truth for agent instructions in this repo.
 | Working on the game, its content or assets | [areas/game.md](areas/game.md) |
 | Working on tools, apps or sites (Dashboard, SourceControl, Website, AgentEvals) | [areas/tools.md](areas/tools.md) |
 | An AI agent, or running agents on ROMA work | [areas/agents.md](areas/agents.md) |
+| Running continuous improvement cycles (re-read both at the start of every session and after context compaction) | [improvement/directive.md](improvement/directive.md), [improvement/log.md](improvement/log.md) |
 | Touching more than one repo | [About/working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md) |
 | Creating or setting up a repo | [standards/repos.md](standards/repos.md), [templates/](templates/) |
 | Adding CI | [standards/ci.md](standards/ci.md) |
@@ -76,6 +77,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `standards/` | Rules that apply to every repo: language, testing, review, Git, security, CI, docs, releases, repo setup, data models. |
 | `areas/` | Extra rules for one kind of work: engine, game, tools, agents. |
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`. |
+| `improvement/` | The standing improvement directive and the running log of cycles. |
 | `tools/check.py` | Checks this handbook: links resolve, every page is reachable, agent files are correct. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
 | `tools/ci_budget.py` | Fails a CI run whose jobs got too slow ([speed.md](standards/speed.md)). Repos run it through `.github/workflows/ci-budget.yml`. |

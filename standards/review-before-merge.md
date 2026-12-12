@@ -18,9 +18,10 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
   other new commit, an edit inside a merge, or a conflict resolution needs
   another pass. `changes-requested` turns it red.
 - Never write an approval for your own PR, and never merge around the gate.
-- The gate's job turning green is not a pass: wait for the `review-gate`
-  status. `python3 tools/merge_pr.py --repo <r> --pr <n>` refuses until it
-  and every check are green and the branch has `main`; merge with it.
+- The gate's job turning green is not a pass: the `review-gate` status is.
+  Branch protection requires it, with every other check and an up-to-date
+  branch, so auto-merge (code-review.md, Merging) waits for it.
+  `python3 tools/merge_pr.py --repo <r> --pr <n>` checks the same by hand.
 - Every ROMA repo runs `.github/workflows/review-gate.yml`
   ([template](../templates/workflows/review-gate.yml)).
 

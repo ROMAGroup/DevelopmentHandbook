@@ -13,7 +13,8 @@ The handbook's rules, in short. The full versions are in the agent pages.
   output. "Not tested" is said out loud, never hidden.
 - Tests are never weakened or skipped to get a green check.
 - Whoever opened the pull request (usually an agent) reviews it against the
-  latest `main`, squash-merges it once checks pass, and deletes the branch.
+  latest `main` and turns on auto-merge. GitHub squash-merges it by itself
+  the moment every required check passes and the branch is up to date.
   No one waits for a human review.
 
 ## Where work happens

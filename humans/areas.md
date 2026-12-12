@@ -8,7 +8,7 @@
 | Shared tooling and CI | Checks every repo runs, speed budgets, templates. Lives in this handbook. | Working. |
 | Web | The Website and Dashboard's web app. | The Website's purpose isn't decided yet. |
 | Engine | ROMA's own game engine. | Not started; not a priority. |
-| Game | ROMA's games. | After the system. The pitch is undecided and ideas stay private. |
+| Games | ROMA will make many different games. One guide covers any game: starting it, code, assets, shipping, and hooking it into the studio's tools. | After the system. No game repo yet. |
 | Studio work | Team, money, compliance, press, sales, marketing, run through the system. | Records live in Dashboard; business features come later. |
 
 Each area has an agent page with its exact rules. You don't need to read

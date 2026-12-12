@@ -56,7 +56,7 @@ apart.
 | Writing Rust | [standards/rust.md](standards/rust.md), [standards/testing.md](standards/testing.md) |
 | Writing another language | [standards/other-languages.md](standards/other-languages.md), [standards/testing.md](standards/testing.md) |
 | Working on the engine | [areas/engine.md](areas/engine.md) |
-| Working on the game, its content or assets | [areas/game.md](areas/game.md) |
+| Working on any game: starting one, code, assets, shipping, system hookups | [areas/game.md](areas/game.md), then [game-start.md](areas/game-start.md), [game-code.md](areas/game-code.md), [game-assets.md](areas/game-assets.md), [game-ship.md](areas/game-ship.md) or [game-system.md](areas/game-system.md) as the task needs |
 | Working on the development system: SourceControl, Dashboard, AgentEvals, shared tooling | [areas/tools.md](areas/tools.md) |
 | Web work: the Website, Dashboard's web app, HTML reports | [areas/web.md](areas/web.md), [areas/ui.md](areas/ui.md) |
 | Studio records, About, or business work (team, money, press, sales) | [areas/studio.md](areas/studio.md) |
@@ -107,7 +107,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `standards/` | Rules that apply to every repo: how to start, decide, write, test, review, report, secure, ship; Git, CI, speed, docs, releases, repo setup, data models. |
 | `areas/` | Extra rules for one kind of work: tools, web, UI, engine, game, studio, agents. |
 | `humans/` | The same rules for people. Agents maintain it and never read it for guidance. |
-| `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`. |
+| `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`, and `game/` for a new game repo. |
 | `improvement/` | The standing improvement directive and the running log of cycles. |
 | `tools/check.py` | Checks this handbook: links resolve, every page is reachable and under its size budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |

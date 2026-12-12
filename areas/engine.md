@@ -6,7 +6,7 @@ The engine repo does not exist yet and is not a current priority. These
 rules apply once it does.
 
 ## Scope
-- The engine exists to ship ROMA's game. Build only what the game needs next,
+- The engine exists to ship ROMA's games. Build only what a game needs next,
   per About's priorities. No general-purpose features "for later".
 - Before building a system, check whether a maintained crate already does it
   well enough (windowing, audio decoding, maths). Writing our own is for parts

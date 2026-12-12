@@ -29,6 +29,26 @@ PRs; link them. Keep entries short.
   No speed claim for locks (RL-19 is unmeasured).
 - Next: governance is done until the studio lead changes a default.
 
+## 2026-12-12 · Driftlight + AgentEvals · headless playtest harness
+- Merged: Driftlight #3 (`playtest/` crate, CI job `playtest`, interface
+  `roma.playtest/1`); AgentEvals #16 (scoreboard reads it per PR).
+- Before: one in-process replay test and one bot smoke match; nothing
+  checked physics, and `World::fingerprint` missed action, facing,
+  cooldowns, held buttons and the result, so some desyncs were invisible.
+- Now every Driftlight PR replays 3 recordings and plays 800 bot matches
+  with physics, desync and crash checks: 16 s release (CI job 32 s warm),
+  0 failures. 23 tests plant a bug for each check; disabling a check fails
+  its test.
+- Found: a light-attack-only bot beats the full bot in 78% of decided
+  matches (95% interval 71-83%), heavy-only 19%; a third of bot matches
+  stall; bots never place blocks. Warnings, not failures: balance is the
+  designer's call.
+- Blocked: Driftlight is private and the scoreboard skips private repos,
+  so its playtests won't show there until it is public. Linux only.
+- Next: a bot policy that places blocks, so physics checks cover placing
+  (a review branch, `review-spawn-block`, points at a bug there); fail a PR
+  only on warnings it introduces.
+
 ## 2026-12-12 · AgentEvals + Dashboard · agent scoreboard and auditor
 - Merged: AgentEvals #6 (scoreboard), #7 (auditor); Dashboard #32 (Agents
   page); CI fixes About #17, Website #4, Dashboard #34, SourceControl #22,
@@ -95,6 +115,8 @@ PRs; link them. Keep entries short.
 - Dashboard: one database connection serves every request in turn, so any
   slow query delays all of them. A team's history scans `activity`
   without an index (about 15 ms at 150,000 rows).
+- Driftlight is private, but About says every repo is public; the
+  scoreboard skips private repos, so its playtest results are unread.
 - Cloud sessions so far could not reach a local machine for local testing;
   all work ran in the cloud ([where-work-runs.md](../standards/where-work-runs.md)).
 

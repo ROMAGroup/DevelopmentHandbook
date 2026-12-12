@@ -6,6 +6,29 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · SourceControl + Dashboard · second lane: file locks and governance
+- Merged: SourceControl #18 (file locks, BUILD.md section 8); About #15
+  (org-model: Position, Body, Motion, Regulation); Dashboard #30
+  (positions), #33 (bodies, motions, votes), #35 (CSS fix), #36
+  (regulations).
+- Locks: `sc lock`/`unlock`/`locks` for public binary files, a
+  hash-chained lock log at the shared repository, checked on push, land
+  and Git import. Red team (fresh session) found 20; 18 fixed with tests
+  (threats T117-T122), RL-17 and RL-19 open. 16 lock and 21 red-team
+  tests; `cargo xtask check` passes.
+- Governance: positions add permissions while held; bodies vote on
+  motions that fill or empty their own seats and adopt, amend or repeal
+  numbered regulations (two thirds). The studio lead's choice: "Build on
+  the defaults" in the design. Three API tests cover every rule; each PR
+  was browser-checked on desktop and phone, light and dark.
+- Failed on the way: merging main into #33 dropped one CSS brace, so the
+  Agents page lost its styles on main for one merge. Fixed in #35 with a
+  test that fails unbalanced style sheets. Two threads both took migration
+  0004; the one that merged second renumbered, as agreed.
+- Did not do: `Agent-Time:` lines on these PRs (the rule landed mid-run).
+  No speed claim for locks (RL-19 is unmeasured).
+- Next: governance is done until the studio lead changes a default.
+
 ## 2026-12-12 · AgentEvals + Dashboard · agent scoreboard and auditor
 - Merged: AgentEvals #6 (scoreboard), #7 (auditor); Dashboard #32 (Agents
   page); CI fixes About #17, Website #4, Dashboard #34, SourceControl #22,
@@ -44,10 +67,9 @@ PRs; link them. Keep entries short.
   BUILD.md sections 12 (rollback detection) and 9 (fork detection).
 - Another agent works in SourceControl too (Git bridge, #13): check open
   PRs before each cycle and keep to different files.
-- Second lane (thread "Overhaul SourceControl and Dashboard"), kept off
-  the items above: SourceControl BUILD.md section 8 (binary assets and
-  file locking), Dashboard governance (positions, board, voting,
-  regulations; design waiting on the studio lead).
+- Second lane: file locks and Dashboard governance are done (entry
+  above). Its next candidates: the Dashboard People table on a phone and
+  the open lock findings below.
 - AgentEvals after that, per About's priorities.
 
 ## Open problems
@@ -65,6 +87,11 @@ PRs; link them. Keep entries short.
   docs/security/threat-model.md | sort | uniq -d` before every PR.
 - SourceControl Git bridge: untested on Windows (CI is Linux only); Git
   LFS, symlinks and submodules are listed, not imported.
+- SourceControl locks: the shared repository compares public files only,
+  so a locked file made private is checked only on clients (RL-17); the
+  cost of the lock check on large pushes is unmeasured (RL-19).
+- Dashboard: migration numbers are picked by hand; check `main` before
+  numbering one when another thread is adding tables.
 - Dashboard: one database connection serves every request in turn, so any
   slow query delays all of them. A team's history scans `activity`
   without an index (about 15 ms at 150,000 rows).

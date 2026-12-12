@@ -55,6 +55,19 @@ its own diff. Then:
 
 If a merged change breaks `main`, revert it first and fix it in a new PR.
 
+## Independent review after merge
+A separate session reviews merged PRs. Its findings are how ROMA measures
+agent work, so record them in the one format the scoreboard reads:
+- One JSON file per confirmed defect in AgentEvals
+  `reviews/findings/<id>.json` (schema `roma.review-finding/1`), and one
+  `reviews/batches/<id>.json` listing every PR reviewed, clean ones too.
+  Fields and rules: AgentEvals
+  [reviews.md](https://github.com/ROMAGroup/AgentEvals/blob/main/docs/reviews.md).
+- Confirmed means a test that fails before the fix, or a concrete failing
+  input. Hunches go in an issue.
+- The fix PR, in the defect's repo, has the line `Review-Finding: <id>`.
+- `python3 -m harness check` in AgentEvals must pass on the ledger PR.
+
 ## Open decisions
 - None. Approvals before merging: none; the author self-reviews and merges
   (decided 2026-12-12).

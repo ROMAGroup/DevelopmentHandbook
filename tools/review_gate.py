@@ -240,12 +240,17 @@ def hours_open(pr, now):
 
 def waiting(repos, post=False):
     now = dt.datetime.now(dt.timezone.utc)
-    rows = []
+    rows, failed = [], []
     for repo in repos:
         for pr in pages(f"/repos/{repo}/pulls?state=open"):
             if pr.get("draft"):
                 continue
-            state, lines, _ = check(repo, pr["number"], post)
+            try:
+                state, lines, _ = check(repo, pr["number"], post)
+            except Exception as e:  # one PR's error must not leave the rest stale
+                print(f"::error::{repo}#{pr['number']}: {type(e).__name__}: {e}")
+                failed.append(f"{repo}#{pr['number']}")
+                continue
             if state == "pending":
                 rows.append((hours_open(pr, now), repo, pr["number"], lines, pr["title"][:70]))
     rows.sort(reverse=True)
@@ -257,6 +262,8 @@ def waiting(repos, post=False):
         with open(summary, "a") as f:
             f.write("| Waiting | PR | Lines |\n|---|---|---|\n")
             f.writelines(f"| {h} h | {r}#{n} | {ln} |\n" for h, r, n, ln, _ in rows)
+    if failed:
+        raise SystemExit("review gate errored on " + ", ".join(failed))
     return rows
 
 

@@ -131,5 +131,25 @@ class Sessions(unittest.TestCase):
         self.assertEqual(g.sessions_of(pr, commits), {"session_01ABC", "session_02DEF"})
 
 
+class Sweep(unittest.TestCase):
+    def test_one_failing_pr_does_not_stop_the_sweep(self):
+        # A transient API error or a malformed approval for one PR must not
+        # leave every later PR's status stale (a stale green included).
+        from unittest import mock
+        prs = [{"number": n, "created_at": "2026-12-12T00:00:00Z", "title": "t"} for n in (1, 2)]
+        seen = []
+
+        def check(repo, n, post=False):
+            seen.append(n)
+            if n == 1:
+                raise OSError("rate limited")
+            return "pending", 900, None
+
+        with mock.patch.object(g, "pages", lambda path: prs), mock.patch.object(g, "check", check):
+            with self.assertRaises(SystemExit):
+                g.waiting(["ROMAGroup/X"], post=True)
+        self.assertEqual(seen, [1, 2])
+
+
 if __name__ == "__main__":
     unittest.main()

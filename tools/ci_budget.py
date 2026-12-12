@@ -1,0 +1,214 @@
+"""Fails a CI run whose jobs got too slow. See standards/speed.md.
+
+    python3 tools/ci_budget.py [--max-job-seconds 300] [--max-run-seconds 600]
+
+Runs as the last job of a workflow (.github/workflows/ci-budget.yml). It reads
+this run's jobs from the GitHub API and:
+- fails if any job ran longer than --max-job-seconds,
+- fails if the run, first job start to last job end, took longer than
+  --max-run-seconds,
+- fails if a job other than this one is still running, because a job that is
+  not in this job's `needs` would escape the budget,
+- warns (never fails) when a job took more than twice its usual time on the
+  default branch, since shared runners are too noisy to fail on that.
+
+Time waiting for a runner is not counted. Standard library only.
+
+    python3 tools/ci_budget.py --jobs-file jobs.json [--baseline-file b.json]
+
+checks saved API output instead of calling GitHub (used by the tests).
+"""
+
+import argparse
+import json
+import os
+import statistics
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+
+SELF = "ci-budget"  # the job name in .github/workflows/ci-budget.yml
+BASELINE_RUNS = 5
+SLOWER_RATIO = 2.0  # warn when a job takes this many times its usual time...
+SLOWER_SECONDS = 30  # ...and at least this many seconds more
+
+
+def api(path: str):
+    url = os.environ.get("GITHUB_API_URL", "https://api.github.com") + path
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+        "X-GitHub-Api-Version": "2022-11-28",
+    })
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+
+
+def fetch_jobs(repo: str, run_id: str, attempt: str | None = None) -> list[dict]:
+    base = f"/repos/{repo}/actions/runs/{run_id}"
+    if attempt:
+        base += f"/attempts/{attempt}"
+    jobs, page = [], 1
+    while True:
+        got = api(f"{base}/jobs?per_page=100&page={page}").get("jobs", [])
+        jobs += got
+        if len(got) < 100:
+            return jobs
+        page += 1
+
+
+def seconds(start: str | None, end: str | None) -> float | None:
+    if not start or not end:
+        return None
+    parse = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return max(0.0, (parse(end) - parse(start)).total_seconds())
+
+
+def is_self(job: dict) -> bool:
+    return job.get("name", "").split(" / ")[-1] == SELF
+
+
+def measure(jobs: list[dict]) -> tuple[list[dict], list[str]]:
+    """Returns (finished jobs with their seconds, names of jobs still running)."""
+    done, running = [], []
+    for job in jobs:
+        if is_self(job):
+            continue
+        if job.get("status") != "completed":
+            running.append(job.get("name", "?"))
+            continue
+        if job.get("conclusion") == "skipped":
+            continue
+        secs = seconds(job.get("started_at"), job.get("completed_at"))
+        if secs is None:
+            continue
+        steps = [
+            (seconds(s.get("started_at"), s.get("completed_at")) or 0.0, s.get("name", "?"))
+            for s in job.get("steps", [])
+        ]
+        done.append({
+            "name": job.get("name", "?"),
+            "seconds": secs,
+            "start": job["started_at"],
+            "end": job["completed_at"],
+            "slowest": max(steps, default=(0.0, ""), key=lambda s: s[0]),
+        })
+    return done, running
+
+
+def usual_seconds(runs: list[list[dict]]) -> dict[str, float]:
+    """Median seconds per job name across earlier runs."""
+    seen: dict[str, list[float]] = {}
+    for jobs in runs:
+        for job in measure(jobs)[0]:
+            seen.setdefault(job["name"], []).append(job["seconds"])
+    return {name: statistics.median(v) for name, v in seen.items()}
+
+
+def fetch_baseline(repo: str, run_id: str) -> list[list[dict]]:
+    """Jobs of the last few green runs of this workflow on the default branch."""
+    run = api(f"/repos/{repo}/actions/runs/{run_id}")
+    branch = run["repository"].get("default_branch") or api(f"/repos/{repo}")["default_branch"]
+    runs = api(
+        f"/repos/{repo}/actions/workflows/{run['workflow_id']}/runs"
+        f"?branch={branch}&event=push&status=success&per_page={BASELINE_RUNS}"
+    ).get("workflow_runs", [])
+    return [fetch_jobs(repo, str(r["id"])) for r in runs if str(r["id"]) != str(run_id)]
+
+
+def evaluate(jobs, baseline, max_job: float, max_run: float):
+    """Returns (errors, warnings, table rows). Pure, so the tests can call it."""
+    done, running = measure(jobs)
+    usual = usual_seconds(baseline)
+    errors, warnings, rows = [], [], []
+    for name in running:
+        errors.append(
+            f"job '{name}' was still running, so it was not measured. "
+            f"Add it to the budget job's `needs`."
+        )
+    for job in sorted(done, key=lambda j: -j["seconds"]):
+        secs, name, base = job["seconds"], job["name"], usual.get(job["name"])
+        if secs > max_job:
+            errors.append(
+                f"job '{name}' took {secs:.0f}s, over the {max_job:.0f}s budget. "
+                f"Make it faster, run less of it, or move slow checks after merge "
+                f"(standards/speed.md)."
+            )
+        elif base and secs > base * SLOWER_RATIO and secs - base > SLOWER_SECONDS:
+            warnings.append(
+                f"job '{name}' took {secs:.0f}s; it usually takes {base:.0f}s on the "
+                f"default branch. If this PR made it slower, fix that before merging."
+            )
+        step_secs, step_name = job["slowest"]
+        rows.append((name, secs, base, f"{step_name} ({step_secs:.0f}s)" if step_name else ""))
+    total = None
+    if done:
+        total = seconds(min(j["start"] for j in done), max(j["end"] for j in done))
+        if total is not None and total > max_run:
+            errors.append(
+                f"the run took {total:.0f}s from first job start to last job end, "
+                f"over the {max_run:.0f}s budget."
+            )
+    return errors, warnings, rows, total
+
+
+def report(errors, warnings, rows, total, max_job, max_run) -> str:
+    out = ["| Job | Seconds | Usual | Budget | Slowest step |", "|---|---:|---:|---:|---|"]
+    for name, secs, base, step in rows:
+        usual = f"{base:.0f}" if base else "-"
+        out.append(f"| {name} | {secs:.0f} | {usual} | {max_job:.0f} | {step} |")
+    if total is not None:
+        out.append(f"| **whole run** | {total:.0f} | - | {max_run:.0f} | |")
+    out += [f"\nFAIL {e}" for e in errors] + [f"\nWARN {w}" for w in warnings]
+    out.append(f"\n{'FAILED' if errors else 'OK'}: {len(rows)} jobs, {len(errors)} over budget")
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("--max-job-seconds", type=float, default=300)
+    p.add_argument("--max-run-seconds", type=float, default=600)
+    p.add_argument("--jobs-file")
+    p.add_argument("--baseline-file")
+    a = p.parse_args(argv)
+
+    baseline: list[list[dict]] = []
+    if a.jobs_file:
+        with open(a.jobs_file, encoding="utf-8") as f:
+            jobs = json.load(f)
+        if a.baseline_file:
+            with open(a.baseline_file, encoding="utf-8") as f:
+                baseline = json.load(f)
+    else:
+        repo, run_id = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]
+        attempt = os.environ.get("GITHUB_RUN_ATTEMPT")
+        jobs = fetch_jobs(repo, run_id, attempt)
+        # The API can lag a few seconds behind a job that just finished.
+        for _ in range(3):
+            if not measure(jobs)[1]:
+                break
+            time.sleep(5)
+            jobs = fetch_jobs(repo, run_id, attempt)
+        try:
+            baseline = fetch_baseline(repo, run_id)
+        except (urllib.error.URLError, KeyError, ValueError, TimeoutError) as e:
+            print(f"No baseline, so no slower-than-usual warning: {e}")
+
+    errors, warnings, rows, total = evaluate(jobs, baseline, a.max_job_seconds, a.max_run_seconds)
+    text = report(errors, warnings, rows, total, a.max_job_seconds, a.max_run_seconds)
+    print(text)
+    for w in warnings:
+        print(f"::warning::{w}")
+    for e in errors:
+        print(f"::error::{e}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write("## CI time budget\n\n" + text + "\n")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

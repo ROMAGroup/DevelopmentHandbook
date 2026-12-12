@@ -4,6 +4,8 @@
   exists, and every #anchor to a local Markdown file matches a heading.
 - Every page in standards/ and areas/ is linked from AGENTS.md.
 - CLAUDE.md and GEMINI.md only import AGENTS.md.
+- Every page in standards/ and areas/ stays under PAGE_MAX_BYTES, so reading
+  the pages for a task stays cheap (standards/speed.md).
 
 External links are not fetched. Standard library only.
 """
@@ -15,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)")
 FENCE = re.compile(r"^```.*?^```", re.S | re.M)
+PAGE_MAX_BYTES = 4_000
 CLAUDE = "@AGENTS.md\n"
 GEMINI = "<!-- Do not edit. All agent instructions live in AGENTS.md. -->\n@./AGENTS.md\n"
 
@@ -68,11 +71,23 @@ def check_agent_files(errors: list[str]) -> None:
             errors.append(f"{name}: must contain exactly {expected!r}")
 
 
+def check_page_sizes(errors: list[str]) -> None:
+    for folder in ("standards", "areas"):
+        for page in sorted((ROOT / folder).glob("*.md")):
+            size = len(page.read_bytes())
+            if size > PAGE_MAX_BYTES:
+                errors.append(
+                    f"{page.relative_to(ROOT).as_posix()}: {size} bytes, over the "
+                    f"{PAGE_MAX_BYTES} budget. Cut it or split it."
+                )
+
+
 def main() -> int:
     errors: list[str] = []
     check_links(errors)
     check_reachable(errors)
     check_agent_files(errors)
+    check_page_sizes(errors)
     for e in errors:
         print(f"FAIL {e}")
     count = len(markdown_files())

@@ -15,3 +15,13 @@ jobs:
           python-version: "3.12"
       - run: python3 tools/check.py
       - run: python3 tools/repo_standard.py .
+      - run: python3 -m unittest discover -s tools
+  budget:
+    needs: [check]
+    if: always()
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/ci-budget.yml
+    with:
+      handbook-ref: ${{ github.event.pull_request.head.sha || github.sha }}

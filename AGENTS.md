@@ -33,6 +33,7 @@ This file is the single source of truth for agent instructions in this repo.
 | If you are... | Read |
 |---------------|------|
 | Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md) |
+| Adding or changing a check, CI job, or agent instructions | [standards/speed.md](standards/speed.md) |
 | Storing people, teams, roles, permissions, projects or other records | [standards/data-models.md](standards/data-models.md) |
 | Writing Rust | [standards/rust.md](standards/rust.md), [standards/testing.md](standards/testing.md) |
 | Writing another language | [standards/other-languages.md](standards/other-languages.md), [standards/testing.md](standards/testing.md) |
@@ -77,6 +78,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`. |
 | `tools/check.py` | Checks this handbook: links resolve, every page is reachable, agent files are correct. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
+| `tools/ci_budget.py` | Fails a CI run whose jobs got too slow ([speed.md](standards/speed.md)). Repos run it through `.github/workflows/ci-budget.yml`. |
 
 ## Keeping this handbook updated
 - A rule belongs here if it applies to more than one repo. One-repo rules go in
@@ -89,4 +91,5 @@ These apply everywhere. Pages above add detail; none of them relax these.
 - When Pranav decides a TODO, replace it with the rule and delete the TODO.
 - When a rule changes, update every page that mentions it in the same PR.
 - Add a page only when a real rule needs a home. Link it from the table above.
-- Run `python3 tools/check.py` before every PR. CI runs it too.
+- Run `python3 tools/check.py` before every PR, and
+  `python3 -m unittest discover -s tools` after changing a tool. CI runs both.

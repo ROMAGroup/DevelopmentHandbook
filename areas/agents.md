@@ -36,7 +36,8 @@ page is also for people running agents.
   `GEMINI.md` only import it, so every provider gets the same rules. See
   [repos.md](../standards/repos.md).
 - Keep `AGENTS.md` short: what the repo is, exact commands, rules that differ
-  from the handbook. Link here for everything else.
+  from the handbook. Link here for everything else. The size limit is in
+  [speed.md](../standards/speed.md).
 - When an agent keeps making the same mistake, fix the instructions, not just
   the code.
 

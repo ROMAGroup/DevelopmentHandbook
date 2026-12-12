@@ -21,6 +21,12 @@ An approval is a file in AgentEvals `reviews/approvals/`, named
 `roma.review-approval/1`. It holds for the head it names, and for a later
 head whose only new commits merge other branches in (keeping up with main).
 It never counts when its reviewer is the PR's own session.
+
+Identity mode (standards/agent-identities.md): when REVIEWER_LOGIN is set, the
+ledger files are ignored. Only GitHub reviews submitted by that login (the
+reviewer's GitHub App, `<slug>[bot]`) count, never one by the PR's author or
+a commit's author, and a PR that changes GUARDED paths (the gate and CI
+themselves) needs a pass whatever its size.
 Standard library only.
 """
 
@@ -42,6 +48,8 @@ LEDGER = "ROMAGroup/AgentEvals"
 APPROVALS = "reviews/approvals"
 SCHEMA = "roma.review-approval/1"
 CONTEXT = "review-gate"
+GUARDED = re.compile(r"^\.github/|^tools/review_gate\.py$")
+REVIEW_STATES = {"APPROVED": "pass", "CHANGES_REQUESTED": "changes-requested"}
 SESSION = re.compile(r"claude\.ai/code/(session_\w+)|Claude-Session:\s*\S*?(session_\w+)")
 API_TRIES = 3
 API_ERRORS = (OSError, http.client.HTTPException)
@@ -112,27 +120,59 @@ def valid_approval(a, repo, pr):
     return errs
 
 
-def decide(lines, head, approvals, author_sessions, merges_only_since):
-    """(state, description). approvals: records for this PR. merges_only_since(sha):
-    True when every commit after sha up to head merges another branch in."""
-    if lines < LARGE_LINES:
+def guarded(files):
+    """Changed files that control the gate or CI: these need a pass at any size."""
+    return sorted(f["filename"] for f in files if GUARDED.search(f["filename"]))
+
+
+def from_reviews(reviews, reviewer_login):
+    """Approval records from GitHub PR reviews submitted by reviewer_login only.
+    Comments, dismissed reviews and every other account are ignored."""
+    out = []
+    for r in reviews:
+        login = (r.get("user") or {}).get("login")
+        result = REVIEW_STATES.get(r.get("state"))
+        if login != reviewer_login or not result or not r.get("commit_id") \
+                or not r.get("submitted_at"):
+            continue
+        out.append({"head_sha": r["commit_id"], "reviewer": login,
+                    "reviewed_at": r["submitted_at"], "result": result})
+    return out
+
+
+def logins_of(pr, commits):
+    """GitHub accounts that wrote the PR: its opener and every commit's author
+    and committer (GitHub's own web-flow committer excepted)."""
+    people = [(pr.get("user") or {}).get("login")]
+    for c in commits:
+        people += [(c.get("author") or {}).get("login"), (c.get("committer") or {}).get("login")]
+    return {p for p in people if p and p != "web-flow"}
+
+
+def decide(lines, head, approvals, authors, merges_only_since, guards=()):
+    """(state, description). approvals: records for this PR. authors: the PR's
+    sessions, or its GitHub logins in identity mode. merges_only_since(sha):
+    True when every commit after sha up to head merges another branch in.
+    guards: changed GUARDED files, which need a pass at any size."""
+    if lines < LARGE_LINES and not guards:
         return "success", f"{lines} lines: under {LARGE_LINES}, self-merge allowed"
-    usable = [a for a in approvals if a["reviewer"] not in author_sessions]
+    what = f"{lines} lines" if lines >= LARGE_LINES else f"changes {guards[0]}"
+    usable = [a for a in approvals if a["reviewer"] not in authors]
     if not usable and approvals:
-        return "pending", "only the PR's own session reviewed it; needs an independent review"
+        return "pending", "only the PR's own session or account reviewed it; needs an independent review"
     on_head = [a for a in usable if a["head_sha"] == head]
     latest = sorted(on_head or usable, key=lambda a: a["reviewed_at"])
     if on_head:
         a = latest[-1]
         if a["result"] == "pass":
-            return "success", f"{lines} lines: passed by {a['reviewer'][:24]}"
+            return "success", f"{what}: passed by {a['reviewer'][:24]}"
         return "failure", f"changes requested by {a['reviewer'][:24]}: fix, then ask again"
     for a in reversed(latest):
         if a["result"] == "pass" and merges_only_since(a["head_sha"]):
-            return "success", f"{lines} lines: passed at {a['head_sha'][:7]}; only merges since"
+            return "success", f"{what}: passed at {a['head_sha'][:7]}; only merges since"
     if usable:
-        return "pending", f"{lines} lines: new commits since the review; needs another pass"
-    return "pending", f"{lines} lines: waiting for independent review"
+        return "pending", f"{what}: new commits since the review; needs another pass"
+    return "pending", f"{what}: waiting for independent review"
 
 
 def sessions_of(pr, commits):
@@ -171,10 +211,19 @@ def merges_only(repo, base_sha, head_sha):
 def check(repo, n, post=False):
     pr = api(f"/repos/{repo}/pulls/{n}")
     head = pr["head"]["sha"]
-    lines = counted_lines(pages(f"/repos/{repo}/pulls/{n}/files"))
-    authors = sessions_of(pr, pages(f"/repos/{repo}/pulls/{n}/commits"))
-    apps = approvals_for(repo, n) if lines >= LARGE_LINES else []
-    state, desc = decide(lines, head, apps, authors, lambda s: merges_only(repo, s, head))
+    files = pages(f"/repos/{repo}/pulls/{n}/files")
+    lines = counted_lines(files)
+    commits = pages(f"/repos/{repo}/pulls/{n}/commits")
+    reviewer = os.environ.get("REVIEWER_LOGIN", "").strip()
+    guards = guarded(files) if reviewer else []
+    needs = lines >= LARGE_LINES or guards
+    if reviewer:
+        authors = logins_of(pr, commits)
+        apps = from_reviews(pages(f"/repos/{repo}/pulls/{n}/reviews"), reviewer) if needs else []
+    else:
+        authors = sessions_of(pr, commits)
+        apps = approvals_for(repo, n) if needs else []
+    state, desc = decide(lines, head, apps, authors, lambda s: merges_only(repo, s, head), guards)
     print(f"{repo}#{n} {head[:7]}: {state}: {desc}")
     if post:
         api(f"/repos/{repo}/statuses/{head}", "POST",

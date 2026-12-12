@@ -1,0 +1,61 @@
+name: review-gate-app
+
+# Reusable job, identity mode (standards/agent-identities.md): the same gate
+# as review-gate.yml, but the status is set by the gate's GitHub App, which
+# branch protection pins as the check's only source, and only GitHub reviews
+# by the reviewer's App count as a pass. Not in use until the studio lead has
+# done the setup in agent-identities.md; a repo switches by copying
+# templates/workflows/review-gate-app.yml over its review-gate.yml.
+#
+# The App key lives in the caller repo's `review-gate` environment, which is
+# limited to the default branch. GitHub checks that branch rule against the
+# default branch for pull_request_target and against the PR's merge ref for
+# pull_request, so no workflow on an agent's branch can read the key.
+
+on:
+  workflow_call:
+    inputs:
+      reviewer-login:
+        description: "The reviewer App's login, `<slug>[bot]`"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  review-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: review-gate
+    steps:
+      - name: Token for the gate App, this repo only
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.GATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GATE_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
+          permission-pull-requests: read
+          permission-statuses: write
+      # The gate's code always comes from the handbook's main, never the PR.
+      - uses: actions/checkout@v7
+        with:
+          repository: ROMAGroup/DevelopmentHandbook
+          ref: main
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: Decide and set the review-gate status
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          REVIEWER_LOGIN: ${{ inputs.reviewer-login }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PR" ]; then
+            python3 tools/review_gate.py check --repo "$REPO" --pr "$PR" --post
+          else
+            python3 tools/review_gate.py sweep --repo "$REPO" --post
+          fi

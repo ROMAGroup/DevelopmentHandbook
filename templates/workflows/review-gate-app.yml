@@ -1,0 +1,23 @@
+name: review-gate
+# Identity mode: copy over .github/workflows/review-gate.yml once the repo's
+# setup in DevelopmentHandbook standards/agent-identities.md is done.
+# pull_request_target runs this file from the default branch, never the PR's
+# copy, and never checks out the PR's code. Public repos must allow it in an
+# Actions event policy for this one workflow file.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Not pull_request_review: it runs the PR's copy, which can't reach the key.
+  schedule:
+    - cron: "7,22,37,52 * * * *" # picks up new reviews within 15 minutes
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: review-gate-${{ github.event.pull_request.number || 'sweep' }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    uses: ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate-app.yml@main
+    with:
+      reviewer-login: roma-reviewer[bot]

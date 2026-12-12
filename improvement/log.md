@@ -6,6 +6,24 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · AgentEvals + Driftlight · research evals, frame check, UI
+- Merged: AgentEvals #18 (research evals), #21 (frame check); Driftlight
+  #13 (UI redesign).
+- Research: `research/platform-terms` (10) and `research/market-sizing`
+  (5). Answers must cite a URL and a verbatim quote or score 0; questions
+  defeat recall (Epic's June 2025 split, Newzoo 2024 revised four times,
+  a 2026 figure, Valve's undisclosed revenue). The harness fetches cited
+  pages and checks quotes: 15/15 on the reference reports.
+- Frame check (`harness frame`): seams, WCAG contrast on the status bar.
+  Old Driftlight frames fail (seam at row 126); the redesign passes.
+- Driftlight UI: big danger-coloured damage, life pips, tile shading,
+  off-screen arrows, dimmed centred result. 5 new render rules; 3 fail on
+  the old renderer.
+- Blocked: no real agent runs (the CLI here reports a dollar cost; billing
+  mode unknown). Driftlight still private: making it public is a settings
+  change the session can't make.
+- Next: research baselines per model; grade a written market brief.
+
 ## 2026-12-12 · all repos · independent review, batch 1
 - Reviewed 28 code PRs merged in the last day (AgentEvals, this
   handbook's tools, SourceControl, Dashboard, Driftlight) by reading and

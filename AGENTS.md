@@ -49,6 +49,7 @@ apart.
 |---------------|------|
 | Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md), [standards/where-work-runs.md](standards/where-work-runs.md) |
 | Starting a session | [standards/onboarding.md](standards/onboarding.md) |
+| Writing a check, a permission or governance rule, or a test | [standards/defect-patterns.md](standards/defect-patterns.md): bugs agents here keep shipping |
 | Writing a PR description, status update or result | [standards/reporting.md](standards/reporting.md) |
 | Unsure who decides, or meeting a `TODO(...)` | [standards/decisions.md](standards/decisions.md) |
 | Adding or changing a check, CI job, or agent instructions | [standards/speed.md](standards/speed.md) |
@@ -104,7 +105,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 ## Layout
 | Path | What goes there |
 |------|-----------------|
-| `standards/` | Rules that apply to every repo: how to start, decide, write, test, review, report, secure, ship; Git, CI, speed, docs, releases, repo setup, data models. |
+| `standards/` | Rules that apply to every repo: how to start, decide, write, test, review, report, secure, ship; Git, CI, speed, docs, releases, repo setup, data models; defect patterns found by review. |
 | `areas/` | Extra rules for one kind of work: tools, web, UI, engine, game, studio, agents. |
 | `humans/` | The same rules for people. Agents maintain it and never read it for guidance. |
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`, and `game/` for a new game repo. |

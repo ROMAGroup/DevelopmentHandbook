@@ -54,6 +54,15 @@ Every check runs in the earliest tier it fits, and in one tier only.
   twice.
 - When you add a rule, look for one to delete or merge.
 
+## Session cost
+- Every model call re-reads the whole session, so a big tool output costs
+  again on every later call. Measured: one 29-minute task re-read about
+  195,000 tokens per call over 122 calls (AgentEvals docs/sessions.md).
+- Read the part you need (`sed -n`, `grep`, `head`), not whole files or
+  logs; look at a screenshot once, then describe it.
+- Batch independent commands into one call; wait for events instead of
+  `sleep` loops.
+
 ## Measuring
 - Measure before optimising, and paste the numbers. A guess about what is
   slow is usually wrong.

@@ -6,6 +6,25 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-12 · Driftlight (new) · first game repo
+- Created ROMAGroup/Driftlight from `templates/game/`: a practice 2D
+  dig-and-build fighter with its own small engine, built so the tools
+  and agents learn from real game work (About decisions.md).
+- First CI run found Dashboard's `report-action` had never worked: a
+  `${{ }}` in an input description broke loading, and an empty optional
+  input made the send step exit 1 silently. Both fixed in Dashboard PR
+  #31, which now runs the action as a dry run in CI. New rule in
+  [ci.md](../standards/ci.md): publish an action, run it in your own CI.
+- SourceControl bridge on a Git repo with no `.sc-visibility` in its
+  first commit: import marks every file private unless the new
+  SourceControl repository has the policy in its working tree first;
+  commit ids change on export because signatures are not kept. Steps in
+  Driftlight's `AGENTS.md`.
+- Did not work: the agent can only create private repos; the studio lead
+  makes it public. Review requests to the PR author fail (422).
+- Next: Driftlight's own engine (window, drawing, input), then a
+  playtest of the slice.
+
 ## Next up
 - SourceControl: a Windows CI job (lock and vault code differ by OS and
   CI is Linux only; the vault rotation fix RV-17 has never run on

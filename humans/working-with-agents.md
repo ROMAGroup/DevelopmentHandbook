@@ -29,8 +29,8 @@ make a decision marked `TODO(<owner>)`, or create a new repo.
 - If an agent keeps making the same mistake, ask for the rule to be fixed
   in the handbook, not just the code.
 - Big agent PRs (300+ changed lines) wait until an independent AI
-  reviewer passes them (reviewer sessions watch a queue and start within
-  minutes); small ones merge straight away. GitHub merges either kind on
+  reviewer passes them (the author starts the review as soon as it
+  pushes, and a sweep every 4 hours catches any it missed); small ones merge straight away. GitHub merges either kind on
   its own once its checks are green. No person has to
   review anything. Reviews of 28 PRs found a defect in over half, mostly in
   the big ones.

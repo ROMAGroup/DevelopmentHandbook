@@ -5,8 +5,8 @@ PRs self-merge as before. All review is done by AI agents: no human review
 and no GitHub approval is ever required (studio lead, 2026-12-12).
 
 ## Why
-Independent review of 28 merged PRs found a defect in 15. At 300+ changed
-lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
+Review of 28 merged PRs found a defect in 15: 12 of 17 at 300+ changed
+lines, 3 of 11 under. CI caught almost none.
 
 ## The rule
 - A PR is **large** at 300 or more changed lines, not counting lock files,
@@ -18,6 +18,9 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
   other new commit, an edit inside a merge, or a conflict resolution needs
   another pass. `changes-requested` turns it red.
 - Never write an approval for your own PR, and never merge around the gate.
+- Authors and reviewers end every commit and PR description with
+  `Claude-Session: https://claude.ai/code/<session id>`: the gate tells
+  them apart.
 - The gate's job turning green is not a pass: the `review-gate` status is.
   Branch protection requires it, with every other check and an up-to-date
   branch, so auto-merge (code-review.md, Merging) waits for it.
@@ -29,16 +32,15 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
 - Split work into PRs under 300 lines that each build and pass on their
   own: data model, then logic, then UI, then docs. Small PRs skip the queue
   and had a quarter of the defect rate.
-- Don't split a change so that `main` breaks between PRs, and don't split
-  to dodge the gate: a feature that needs 900 lines at once gets reviewed.
+- Never split so that `main` breaks between PRs, or to dodge the gate.
 - Waiting on review: start the next task. Don't sit polling.
 
 ## For the reviewer
-- Queue: `python3 tools/review_gate.py waiting --repos <list>` (oldest first,
-  with hours waited).
-- Watches (studio lead, 2026-12-12): each reviewer session watches
-  `waiting --repos <list> --json` and starts a review as soon as a PR
-  appears.
+- Queue: `python3 tools/review_gate.py waiting --repos <list>`.
+- Starting a review (studio lead, 2026-12-16): after opening or pushing
+  to a PR whose gate is pending, the author fires the "ROMA review now"
+  routine with the PR link. No session watches the queue; a sweep every
+  4 hours catches any missed.
 - Approval: one file in AgentEvals
   `reviews/approvals/<owner>-<repo>-<pr>-<sha12>.json`, lower case:
   `{"schema": "roma.review-approval/1", "repo", "pr", "head_sha",
@@ -65,10 +67,8 @@ lines it was 12 of 17; under 300, 3 of 11. CI green caught almost none.
   mistakes, not an agent set on cheating. The fix is planned in
   [agent-identities.md](agent-identities.md): a pass becomes a GitHub
   review by the reviewer's App.
-- A review holds across merges of `main` while the PR's own added and
-  removed lines stay the same, hunk by hunk. Unchanged context lines that
-  `main` edited don't count. A hand-edited merge that moves an added line
-  within the same hunks is not seen.
+- When git can't replay the merge, the gate compares the PR's own lines
+  hunk by hunk; a merge that moves a line within its hunk is not seen.
 
 ## Open decisions
 - Threshold: 300 lines. Default: revisit when 50 more PRs are reviewed.

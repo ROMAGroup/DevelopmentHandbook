@@ -91,7 +91,8 @@ These apply everywhere. Pages above add detail; none of them relax these.
 7. **Agents merge their own PRs**, with no confirmation and no human review
    (About's AGENTS.md, 2026-12-12). **A PR of 300+ changed lines waits for
    the independent AI reviewer's pass first**, so keep PRs small
-   ([review-before-merge.md](standards/review-before-merge.md)). Self-review the branch's changes
+   ([review-before-merge.md](standards/review-before-merge.md)); put your
+   session id in every commit and PR. Self-review the branch's changes
    against the current `main` and fix any conflict or failing check; then
    **Squash and merge** (never a merge commit or rebase); then delete the
    branch. A repo's extra steps, such as SourceControl's red-team review,

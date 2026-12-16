@@ -22,6 +22,9 @@ Git until that replaces it.
 - Summary line in the imperative ("Add jump buffering"), under about 70
   characters, a blank line, then why, if not obvious.
 - Commit small, working steps. Each commit should build.
+- Agents end every commit message with
+  `Claude-Session: https://claude.ai/code/<session id>`
+  ([review-before-merge.md](review-before-merge.md)).
 - Never commit secrets, build output (`target/`, `node_modules/`, `dist/`),
   editor files, local machine paths or large generated files. Every repo
   has a `.gitignore`.

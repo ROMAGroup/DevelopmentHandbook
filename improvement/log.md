@@ -7,8 +7,10 @@ improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
 ## 2026-12-16 · DevelopmentHandbook · access check from a Duet task
-- A Claude Duet task session cloned every ROMA repo, pushed this branch
-  and opened this PR as a draft. Test only: not merged.
+- A Claude Duet task session cloned all 10 ROMA repos, pushed a branch,
+  opened and merged this PR (#56) and set up RivetWebsite (RivetWebsite #1).
+  Blocked there: org-wide API, GraphQL, Actions settings. Not yet known:
+  whether its usage comes from the free Duet credit.
 
 ## 2026-12-12 · DevelopmentHandbook · review gate: a merge of main keeps the pass
 - Request (the studio lead): fix the gate so that merging `main` into a PR

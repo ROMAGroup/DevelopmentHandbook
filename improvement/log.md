@@ -6,6 +6,10 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-16 · DevelopmentHandbook · access check from a Duet task
+- A Claude Duet task session cloned every ROMA repo, pushed this branch
+  and opened this PR as a draft. Test only: not merged.
+
 ## 2026-12-12 · DevelopmentHandbook · review gate: a merge of main keeps the pass
 - Request (the studio lead): fix the gate so that merging `main` into a PR
   no longer voids its review, without making the gate weaker.

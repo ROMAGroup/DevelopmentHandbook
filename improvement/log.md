@@ -6,6 +6,25 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-16 · SourceControl · #46: a damaged cache refuses a clean landing
+- Run: scheduled improvement run, session_01DUMY7s78n3qtbHNVhrbQdQ.
+- Before: with old commits planted high in the hub's `commit-graph`, the
+  fast range took an old agent commit as new; `agent-deny` refused a clean
+  `sc land` for good, and `sc evidence` voided a valid approval. Found by
+  #36's second review, left open while #43 and #45 were open.
+- Change: SourceControl #47. Every governance refusal in `check_merge` and
+  every approval problem in `sc evidence` is confirmed with the exact
+  range; a mismatch removes the cache. Only refusals pay.
+- Tests: the reviewer's test (failed on main) and a new evidence test pass;
+  removing either half of the fix fails one. `cargo xtask check` and
+  `redteam` pass. Bench not run: no speed claim.
+- Waiting: an independent pass on #47 (security code, under 300 lines).
+- Also: Handbook #57 (review-now routine, session id rule). Rivet #6 got
+  the second review's 2 tests (f7471a7); a third pass was requested.
+  Issues: no new ones; labelled the 5 open.
+- Next: once #47 merges, the rules-layer consolidation (plan above);
+  #43 and #45 have merged, so it can start.
+
 ## 2026-12-16 · DevelopmentHandbook · access check from a Duet task
 - A Claude Duet task session cloned all 10 ROMA repos, pushed a branch,
   opened and merged this PR (#56) and set up RivetWebsite (RivetWebsite #1).

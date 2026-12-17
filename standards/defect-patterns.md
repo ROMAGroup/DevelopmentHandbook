@@ -33,12 +33,9 @@ a test.
 - **Test the near misses too.** A comment that mentions a job is not the
   job; `Revert "Add a thing to the menu"` is not a revert of "Add a thing";
   another repo's `/pull/16` is not this repo's #16.
-- **Normalise, then match.** Turn the input into one standard form first
-  (expand every `{a,b}` alternative, drop spaces and line breaks the
-  language ignores, resolve absolute paths and `..`), then check it. Seen:
-  `{./secret,./keys}` passed a glob check; `#[ ignore ]` and a multi-line
-  `cfg_attr` hid a test; an absolute path read a private file as public.
-- Prefer parsing (YAML, `git -z`, structured APIs) to regexes on raw text.
+- **Parse or normalise, then match.** Expand `{a,b}`, drop ignored
+  spaces, resolve `..` and absolute paths. Seen: `{./a}`, `#[ ignore ]`.
+  Prefer parsers (YAML, `git -z`) to regex.
 - A deny list matches exact names: `github.com` didn't cover
   `www.github.com`. List every alias, or allow-list instead.
 

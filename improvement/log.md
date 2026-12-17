@@ -6,6 +6,25 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-17 · SourceControl · audits and red teams on any change
+- Run: user request ("run red teams and custom audits on whatever is
+  being developed"), session_01DUMY7qvptw45RHZwgVYkFW.
+- Change: SourceControl #51: `audit` lines in `.sc-governance` and
+  `sc audits <branch>`; built-ins `secrets` and `risky-code`, any command
+  as a custom audit (example `docs/audits/debug-leftovers.sh`). Audits
+  come from the target branch and run from its copy, the change as data.
+  Then `builtin:mutants`, a mutation red team of the change's tests.
+- Red teams (separate sessions): audits 17 findings, 12 confirmed, all
+  fixed; mutants 10 confirmed, 7 fixed, 3 left for the sandbox (T131).
+  Two independent reviews of #51 asked for more script spellings
+  (`bash -lc`, `timeout 300`, `cmd /c "..."`); fixed with their tests.
+- Tests: `cargo xtask check`, `redteam`, `audit` pass (cargo-audit and
+  cargo-deny not installed here; CI runs them).
+- Lesson: a reader of shell commands for protection must fail toward
+  protecting more: quoted strings and path-like words now count anywhere.
+- Next: mutants PR after #51; audits inside `sc verify` so blocking
+  findings need a person's approval on protected branches.
+
 ## 2026-12-17 · Rivet · #7: serve and worker opening one new database
 - Run: improvement run, session_01DUMY7pVw9t2WmmUXqm5xm2 (the 8:12 AM
   run, started by hand after it hit the usage limit).

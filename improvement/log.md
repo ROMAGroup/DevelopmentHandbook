@@ -6,6 +6,25 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-17 · SourceControl · a same-size copy that keeps the old time
+- Run: scheduled improvement run (4:12 PM), session_01DUMY7rgzyHpjmtJLY2JHQN.
+- Why: audit C2 (high, lost work) was the worst open item no other open
+  PR covers (#59 has A1/A3; A4 waits for #59, same file).
+- Before: `cp -p`, `rsync -t`, `tar` or `touch -r` over a tracked file
+  with the same size was invisible to `status` and `commit`, and `switch`
+  then replaced it. Change: SourceControl #64. On Unix the stat cache also
+  keeps change time and inode and trusts a file only once both times are
+  two seconds older than the listing's start. Windows keeps the old rule
+  (no ctime in stable Rust), stated in T60.
+- Result: the new test fails on main, passes with the fix; `cargo xtask
+  check` passes. Status with nothing changed, 2,000 files: 5.7-6.3 ms
+  before, 5.7-6.8 ms after (noise).
+- Red team (fresh session): 1 found and fixed (cache dated after hashing,
+  so one-second file times hid a same-second edit in a slow status); 6
+  refuted. Open: network-server clock skew.
+- Issues: SourceControl #60 and #61 labelled bug, linked to #59 and #51.
+- Next: A4 once #59 merges, #60 after it, #61 after #51; then B2.
+
 ## 2026-12-17 · SourceControl · tests hidden in comments, strings or by a NUL byte
 - Run: user request ("Run 1 full on improvement run"), full 4:12 AM kind,
   session_01DUMY7s5re5KsPtFecWwjd6.

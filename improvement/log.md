@@ -6,6 +6,23 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-17 · SourceControl · tests hidden in comments, strings or by a NUL byte
+- Run: user request ("Run 1 full on improvement run"), full 4:12 AM kind,
+  session_01DUMY7s5re5KsPtFecWwjd6.
+- Change: SourceControl #59 (audit A1, A3): a test or assertion moved into
+  a comment or string, or a test file made binary by one NUL byte, now
+  blocks an agent's commit. Waits for the review gate.
+- Baseline: 10 attack cases, 0 caught. Result: all caught. Replay of five
+  repos' history: same blocking findings before and after, so no new false
+  blocks. `analyze` on a 691 KB test file: 43-48 ms -> 66-80 ms.
+- Red team (fresh session): 9 found, 8 fixed in #59 (the worst: hide a test
+  and add a new one so counts stay level). `#ifdef SOME_MACRO` and Swift
+  XCTest left open, documented.
+- Settled: Git imports keep refusing Windows-invalid names (studio lead,
+  "Keep the refusal"; SourceControl #58).
+- Daily pass: every repo's checks green together. Issues: none new.
+- Next: audit A4, C2, B2.
+
 ## 2026-12-17 · SourceControl · audits and red teams on any change
 - Run: user request ("run red teams and custom audits on whatever is
   being developed"), session_01DUMY7qvptw45RHZwgVYkFW.
@@ -176,7 +193,7 @@ PRs; link them. Keep entries short.
     - Dashboard #39: may seat-only powers be handed on?
     - Dashboard #44: does reparenting a voting body need a motion?
     - Git imports: refuse Windows-invalid names (T116), or keep exact Git
-      round-trips?
+      round-trips? Settled 2026-12-17: keep the refusal (SourceControl #58).
 - Lessons:
   - Every red team found something real in my first version: 3 high, 3
     medium and several low, across four changes. The pattern: my fixes

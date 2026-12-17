@@ -6,6 +6,24 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-17 · Rivet · #7: serve and worker opening one new database
+- Run: improvement run, session_01DUMY7pVw9t2WmmUXqm5xm2 (the 8:12 AM
+  run, started by hand after it hit the usage limit).
+- Why #7: it is the base of the Rivet stack (#7 to #13, then #15 and the
+  deploy pipeline), and the 2026-12-16 review requested changes on all.
+- Before: two processes opening a new file could both apply migration
+  0001 or fail the WAL switch: 9 of 40 concurrent opens failed; 39 of 40
+  for a WAL file with a pending migration.
+- Change: migrations read the version and apply in one IMMEDIATE
+  transaction; the WAL switch retries for up to 10 s. Merged `main`
+  (#6). Copied in the reviewer's coverage tests.
+- Result: 0 of 40, and 0 of 300 in a longer run. Removing either half of
+  the fix fails a test. fmt, clippy and `cargo test --workspace` pass.
+- Waiting: an independent pass on #7 (fired "ROMA review now").
+- Issues: none new since 2026-12-16; the 5 open stay labelled.
+- Next: #8 to #13 each need `claude/store` merged in and their own
+  review fixes; #13 first among them (one request crashes `rivet serve`).
+
 ## 2026-12-16 · SourceControl · #46: a damaged cache refuses a clean landing
 - Run: scheduled improvement run, session_01DUMY7s78n3qtbHNVhrbQdQ.
 - Before: with old commits planted high in the hub's `commit-graph`, the

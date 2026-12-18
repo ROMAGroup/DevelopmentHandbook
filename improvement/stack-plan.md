@@ -30,8 +30,8 @@ Each step: parity script green, startup measured, tests ported, not cut.
 
 ## No Python in SourceControl and Dashboard
 1. [x] Dashboard: CI job fails on Python files (Dashboard #47, merged
-   2026-12-18). It blocks merges only once Dashboard #48 and this
-   handbook's #72 merge; until then a Python file can still merge green.
+   2026-12-18); it blocks merges since this handbook's #72. Dashboard #48
+   widens what it catches.
 2. [ ] SourceControl: `measure.py` ported to Rust (`ui/bench`), and the
    same CI job.
 3. [ ] Port the handbook's `tools/*.py` to Rust, so these repos' CI runs

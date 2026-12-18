@@ -5,6 +5,8 @@ Rules for any screen a person uses: web apps (Dashboard), HTML reports
 text or JSON; those just stay plain and stable.
 
 ## Before you build
+- Every screen is usable by agents as fully as by people:
+  [agent-operable-ui.md](../standards/agent-operable-ui.md).
 - Every repo with a UI keeps its own `PRODUCT.md` (who it is for, what
   they need) and `DESIGN.md` (colours, type, spacing, components). Read
   both first. They win over any skill or habit.

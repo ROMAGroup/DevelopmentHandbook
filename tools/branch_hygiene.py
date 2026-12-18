@@ -8,12 +8,16 @@ With --repo, branches with an open pull request are left out (asks GitHub
 through `gh api`, or GITHUB_TOKEN). Read-only: it deletes nothing.
 
 For each branch it prints one of:
-  in-main     every line it adds is in main already (squash-merged, even
-              if edited since): safe to delete
-  not-in-main some added lines are not in main, counted by file: carry them
-              over, or confirm main does the same another way, first
-Deleted lines and files are not compared; a branch that only deletes shows
-as in-main.
+  in-main     main has its commits: the branch is merged in, each commit
+              was cherry-picked, its whole change was squash-merged as one
+              commit, or merging it into main would change nothing
+  not-in-main none of those holds. Files listed with how many changed
+              lines main does not match (added lines main lacks, removed
+              lines main still has); a hint, not a proof
+  unknown     git or GitHub failed for it; the reason follows
+Only `in-main` is safe to delete. It compares commits and patch IDs, never
+how similar the text looks, so a fix that only removes or re-indents a line
+is never called merged.
 Exit 0 always; it reports, the person or agent acting decides.
 Standard library and git only.
 """
@@ -26,32 +30,65 @@ import sys
 import urllib.request
 
 
-def git(repo: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+def git(repo: str, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, input=stdin)
+
+
+def patch_ids(repo: str, diff: str) -> set[str]:
+    out = git(repo, "patch-id", "--stable", stdin=diff).stdout
+    return {line.split()[0] for line in out.splitlines() if line.strip()}
+
+
+def commit_patch_ids(repo: str, rev_range: str) -> set[str]:
+    log = git(repo, "log", "-p", "--no-merges", "--no-renames", "--format=commit %H", rev_range)
+    return patch_ids(repo, log.stdout)
+
+
+def in_main(repo: str, main: str, branch: str, base: str) -> bool:
+    if git(repo, "merge-base", "--is-ancestor", branch, main).returncode == 0:
+        return True
+    ours = commit_patch_ids(repo, f"{base}..{main}")
+    theirs = commit_patch_ids(repo, f"{base}..{branch}")
+    if theirs and theirs <= ours:
+        return True  # each commit cherry-picked
+    whole = git(repo, "diff", "--no-renames", base, branch).stdout
+    if whole and patch_ids(repo, f"commit {'0' * 40}\n{whole}") & ours:
+        return True  # squash-merged as one commit
+    merged = git(repo, "merge-tree", "--write-tree", main, branch)
+    tree = git(repo, "rev-parse", f"{main}^{{tree}}").stdout.strip()
+    return merged.returncode == 0 and merged.stdout.split("\n", 1)[0].strip() == tree
+
+
+def unmatched(repo: str, main: str, base: str, branch: str) -> dict[str, int]:
+    """Per file: lines the branch adds that main lacks, plus lines it removes
+    that main still has. Compared after trailing spaces only, so indentation
+    counts."""
+    names = git(repo, "diff", "--name-only", "--no-renames", base, branch).stdout.split("\n")
+    counts: dict[str, int] = {}
+    for path in [n for n in names if n]:
+        diff = git(repo, "diff", "--no-renames", "-U0", base, branch, "--", path).stdout
+        have = git(repo, "show", f"{main}:{path}")
+        held = {line.rstrip() for line in have.stdout.splitlines()} if have.returncode == 0 else set()
+        n = 0
+        for line in diff.splitlines():
+            if line.startswith(("+++", "---")):
+                continue
+            if line.startswith("+") and line[1:].rstrip() not in held:
+                n += 1
+            elif line.startswith("-") and line[1:].rstrip() in held:
+                n += 1
+        counts[path] = n
+    return {p: n for p, n in counts.items() if n} or counts
 
 
 def classify(repo: str, main: str, branch: str) -> tuple[str, dict[str, int]]:
-    """How `branch` stands against `main`: `in-main` when every line it adds
-    is already in main's copy of that file (a squash merge, even one edited
-    since), else `not-in-main` with how many added lines each file lacks."""
+    """`in-main` with no files, or `not-in-main` with per-file hints."""
     base = git(repo, "merge-base", main, branch).stdout.strip()
     if not base:
         raise RuntimeError(f"{branch} shares no history with {main}")
-    names = git(repo, "diff", "--name-only", "--no-renames", "--diff-filter=AM", base, branch)
-    missing: dict[str, int] = {}
-    for path in [n for n in names.stdout.splitlines() if n]:
-        added = git(repo, "diff", "--no-renames", "-U0", base, branch, "--", path).stdout
-        lines = {
-            line[1:].strip()
-            for line in added.splitlines()
-            if line.startswith("+") and not line.startswith("+++") and line[1:].strip()
-        }
-        have = git(repo, "show", f"{main}:{path}")
-        held = {line.strip() for line in have.stdout.splitlines()} if have.returncode == 0 else set()
-        lacking = len(lines - held)
-        if lacking:
-            missing[path] = lacking
-    return ("not-in-main", missing) if missing else ("in-main", {})
+    if in_main(repo, main, branch, base):
+        return ("in-main", {})
+    return ("not-in-main", unmatched(repo, main, base, branch))
 
 
 def remote_branches(repo: str, main: str) -> list[str]:
@@ -60,19 +97,32 @@ def remote_branches(repo: str, main: str) -> list[str]:
     return sorted(n for n in names if n not in ("HEAD", "origin", main.removeprefix("origin/")))
 
 
-def open_pr_heads(slug: str) -> set[str]:
-    path = f"repos/{slug}/pulls?state=open&per_page=100"
+def get_json(path: str):
     try:
         out = subprocess.run(["gh", "api", path], capture_output=True, text=True, check=True).stdout
-        pulls = json.loads(out)
+        return json.loads(out)
     except (OSError, subprocess.CalledProcessError):
-        token = os.environ.get("GITHUB_TOKEN", "")
         req = urllib.request.Request(f"https://api.github.com/{path}")
+        token = os.environ.get("GITHUB_TOKEN", "")
         if token:
             req.add_header("Authorization", f"Bearer {token}")
         with urllib.request.urlopen(req, timeout=30) as r:
-            pulls = json.load(r)
-    return {p["head"]["ref"] for p in pulls if p["head"]["repo"] and p["head"]["repo"]["full_name"].lower() == slug.lower()}
+            return json.load(r)
+
+
+def open_pr_heads(slug: str) -> set[str]:
+    """Head branches of open PRs from this repository itself; a fork's
+    branch of the same name is another branch."""
+    heads: set[str] = set()
+    for page in range(1, 51):
+        pulls = get_json(f"repos/{slug}/pulls?state=open&per_page=100&page={page}")
+        for p in pulls:
+            repo = p["head"]["repo"]
+            if repo and repo["full_name"].lower() == slug.lower():
+                heads.add(p["head"]["ref"])
+        if len(pulls) < 100:
+            break
+    return heads
 
 
 def main(argv: list[str]) -> int:
@@ -81,16 +131,28 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--repo", help="owner/repo, to leave out branches with an open PR")
     ap.add_argument("--main", default="main")
     a = ap.parse_args(argv)
-    git(a.git, "fetch", "--quiet", "--prune", "origin")
+    fetched = git(a.git, "fetch", "--quiet", "--prune", "origin")
+    if fetched.returncode != 0:
+        print(f"unknown      fetch failed: {fetched.stderr.strip()}")
+        return 0
     main_ref = f"origin/{a.main}"
-    skip = open_pr_heads(a.repo) if a.repo else set()
+    skip: set[str] = set()
+    if a.repo:
+        try:
+            skip = open_pr_heads(a.repo)
+        except Exception as e:  # noqa: BLE001 - report, never crash
+            print(f"unknown      open PRs not read ({e}); none left out, check them by hand")
     for b in remote_branches(a.git, main_ref):
         if b in skip:
             continue
-        status, missing = classify(a.git, main_ref, f"origin/{b}")
+        try:
+            status, files = classify(a.git, main_ref, f"origin/{b}")
+        except Exception as e:  # noqa: BLE001
+            print(f"{'unknown':12} {b}: {e}")
+            continue
         print(f"{status:12} {b}")
-        for path, n in list(missing.items())[:20]:
-            print(f"             {path}: {n} added lines not in main")
+        for path, n in list(files.items())[:20]:
+            print(f"             {path}: {n} changed lines main does not match")
     return 0
 
 

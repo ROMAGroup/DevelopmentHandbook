@@ -35,6 +35,13 @@ class Classify(unittest.TestCase):
         run(self.repo, "commit", "-qm", name)
         run(self.repo, "checkout", "-q", "main")
 
+    def two_commits(self, name):
+        run(self.repo, "checkout", "-q", "-b", name, "main")
+        for text in ("two\n", "three\n"):
+            Path(self.repo, "a.txt").write_text(text)
+            run(self.repo, "commit", "-qam", text)
+        run(self.repo, "checkout", "-q", "main")
+
     def test_squash_merged_branch_is_in_main(self):
         self.branch("done", "b.txt", "two\n")
         run(self.repo, "merge", "-q", "--squash", "done")
@@ -62,6 +69,124 @@ class Classify(unittest.TestCase):
         run(self.repo, "commit", "-qam", "change")
         self.assertEqual(bh.classify(self.repo, "main", "old"),
                          ("not-in-main", {"a.txt": 1}))
+
+    # Review of #68 (AgentEvals #168): text likeness called these merged.
+    def test_a_line_the_branch_removes_and_main_keeps_is_counted(self):
+        Path(self.repo, "a.txt").write_text("one\nguard\n")
+        run(self.repo, "commit", "-qam", "guard")
+        self.branch("fix", "a.txt", "one\n")
+        self.assertEqual(bh.classify(self.repo, "main", "fix"),
+                         ("not-in-main", {"a.txt": 1}))
+
+    def test_an_indentation_change_is_counted(self):
+        Path(self.repo, "f.py").write_text("if x:\n    a()\nb()\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "f")
+        self.branch("indent", "f.py", "if x:\n    a()\n    b()\n")
+        self.assertEqual(bh.classify(self.repo, "main", "indent"),
+                         ("not-in-main", {"f.py": 2}))
+
+    def test_added_lines_main_has_elsewhere_are_not_a_merge(self):
+        Path(self.repo, "a.txt").write_text("one\ntwo\n")
+        run(self.repo, "commit", "-qam", "two")
+        self.branch("dup", "b.txt", "one\ntwo\n")
+        self.assertEqual(bh.classify(self.repo, "main", "dup")[0], "not-in-main")
+
+    def test_a_file_main_deleted_is_counted(self):
+        self.branch("edit", "a.txt", "one\nmore\n")
+        run(self.repo, "rm", "-q", "a.txt")
+        run(self.repo, "commit", "-qm", "drop")
+        self.assertEqual(bh.classify(self.repo, "main", "edit"),
+                         ("not-in-main", {"a.txt": 1}))
+
+    def test_merged_and_cherry_picked_branches_are_in_main(self):
+        self.branch("merged", "m.txt", "m\n")
+        self.branch("picked", "p.txt", "p\n")
+        run(self.repo, "merge", "-q", "--no-ff", "-m", "merge", "merged")
+        run(self.repo, "cherry-pick", "picked")
+        self.assertEqual(bh.classify(self.repo, "main", "merged")[0], "in-main")
+        self.assertEqual(bh.classify(self.repo, "main", "picked")[0], "in-main")
+
+    def test_a_dedent_is_counted(self):
+        Path(self.repo, "f.py").write_text("if x:\n    b()\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "f")
+        self.branch("dedent", "f.py", "if x:\nb()\n")
+        self.assertEqual(bh.classify(self.repo, "main", "dedent"),
+                         ("not-in-main", {"f.py": 2}))
+
+    # Each way of being in main, where no other way sees it.
+    def test_squash_merged_then_its_lines_changed_is_in_main(self):
+        self.two_commits("done")
+        run(self.repo, "merge", "-q", "--squash", "done")
+        run(self.repo, "commit", "-qm", "squash")
+        Path(self.repo, "a.txt").write_text("four\n")
+        run(self.repo, "commit", "-qam", "later")
+        self.assertEqual(bh.classify(self.repo, "main", "done")[0], "in-main")
+
+    def test_commits_picked_one_by_one_then_changed_are_in_main(self):
+        self.two_commits("two")
+        Path(self.repo, "other.txt").write_text("o\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "other")
+        run(self.repo, "cherry-pick", "two~1", "two")
+        Path(self.repo, "a.txt").write_text("four\n")
+        run(self.repo, "commit", "-qam", "later")
+        self.assertEqual(bh.classify(self.repo, "main", "two")[0], "in-main")
+
+    def test_a_change_main_made_its_own_way_is_in_main(self):
+        self.branch("same", "b.txt", "x\ny\n")
+        for text in ("x\n", "x\ny\n"):
+            Path(self.repo, "b.txt").write_text(text)
+            run(self.repo, "add", "-A")
+            run(self.repo, "commit", "-qm", text)
+        self.assertEqual(bh.classify(self.repo, "main", "same")[0], "in-main")
+
+
+class Branches(unittest.TestCase):
+    def test_head_and_main_are_never_listed(self):
+        with tempfile.TemporaryDirectory() as t:
+            origin, clone = str(Path(t, "o")), str(Path(t, "c"))
+            run(t, "init", "-q", "-b", "main", origin)
+            run(origin, "-c", "user.email=a@studio.example", "-c", "user.name=a",
+                "commit", "-q", "--allow-empty", "-m", "s")
+            run(origin, "branch", "work")
+            run(t, "clone", "-q", origin, clone)
+            self.assertEqual(bh.remote_branches(clone, "origin/main"), ["work"])
+
+
+class OpenPulls(unittest.TestCase):
+    def setUp(self):
+        self.saved = bh.get_json
+
+    def tearDown(self):
+        bh.get_json = self.saved
+
+    def test_forks_are_left_out_and_every_page_is_read(self):
+        def pr(ref, full):
+            return {"head": {"ref": ref, "repo": {"full_name": full} if full else None}}
+        pages = {1: [pr(f"b{i}", "Org/Repo") for i in range(99)] + [pr("fix", "someone/Repo")],
+                 2: [pr("last", "org/repo"), pr("gone", None)]}
+        bh.get_json = lambda path: pages[int(path.rsplit("=", 1)[1])]
+        heads = bh.open_pr_heads("Org/Repo")
+        self.assertIn("last", heads)
+        self.assertNotIn("fix", heads)
+        self.assertEqual(len(heads), 100)
+
+    def test_main_never_raises(self):
+        def fail(path):
+            raise OSError("offline")
+        bh.get_json = fail
+        with tempfile.TemporaryDirectory() as t:
+            origin, clone = str(Path(t, "o")), str(Path(t, "c"))
+            run(t, "init", "-q", "-b", "main", origin)
+            run(origin, "-c", "user.email=a@studio.example", "-c", "user.name=a",
+                "commit", "-q", "--allow-empty", "-m", "s")
+            run(t, "clone", "-q", origin, clone)
+            run(origin, "checkout", "-q", "--orphan", "stray")
+            run(origin, "-c", "user.email=a@studio.example", "-c", "user.name=a",
+                "commit", "-q", "--allow-empty", "-m", "x")
+            self.assertEqual(bh.main(["--git", clone, "--repo", "Org/Repo"]), 0)
 
 
 if __name__ == "__main__":

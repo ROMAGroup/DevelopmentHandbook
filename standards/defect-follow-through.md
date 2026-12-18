@@ -21,15 +21,16 @@ no owner, or a PR said one thing and did another. Part of
 - **A warning nobody owns is noise.** A warning that a PR does not fix is
   fixed in the next PR, gets an issue with an owner and a date, or becomes
   a failure once its cause is known. Never merge past the same warning
-  twice without one of those. Seen: Driftlight's playtest warned that bots
+  twice without one of those: compare the head's warnings with `main`'s
+  last run and name each repeat in the PR. Seen: Driftlight's playtest warned that bots
   stalled in a third of matches for 14 merges; the cause was two bot
   deadlocks, fixed in an afternoon.
 - **When a warning becomes a failure, make it fail only when sure**
   (an interval wholly past the limit, not one unlucky sample), and keep
   the warning for small runs.
-- **Reviewer tests belong in the fix, not on a branch.** A reviewer hands
-  failing tests over in the review record, and the fix carries them into
-  `main`. Seen: of 91 ROMAGroup
+- **Reviewer tests belong in the fix, not on a branch.** A reviewer puts
+  failing tests in the `notes` of the review record, and the fix carries
+  them into `main`. Seen: of 91 ROMAGroup
   branches, 70 held nothing `main` lacked, mostly reviewer test branches,
   and some held tests that never landed ([git.md](git.md#branch-hygiene)).
 

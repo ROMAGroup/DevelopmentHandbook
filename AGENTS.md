@@ -24,7 +24,7 @@ This file is the single source of truth for agent instructions in this repo.
   wrong.
 
 ## How agents load context
-Load only what the task needs, in this order, and stop when you have it:
+Load only what the task needs, in this order; stop when you have it:
 1. [About/AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md):
    org context, current priorities, hard rules.
 2. This file: the rules for every repo and the task table below.
@@ -64,7 +64,7 @@ apart.
 | Studio records, About, or business work (team, money, press, sales) | [areas/studio.md](areas/studio.md) |
 | Building or changing any screen people use | [areas/ui.md](areas/ui.md) |
 | An AI agent, or running agents on ROMA work | [areas/agents.md](areas/agents.md) |
-| Running improvement cycles (re-read both at every session start and after compaction) | [improvement/directive.md](improvement/directive.md), [improvement/log.md](improvement/log.md) |
+| Running improvement cycles (re-read both each session and after compaction) | [improvement/directive.md](improvement/directive.md), [improvement/log.md](improvement/log.md) |
 | Touching more than one repo | [About/working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md) |
 | Creating or setting up a repo | [standards/repos.md](standards/repos.md), [templates/](templates/) |
 | Adding CI | [standards/ci.md](standards/ci.md) |
@@ -134,5 +134,5 @@ These apply everywhere. Pages above add detail; none of them relax these.
 - When a decision is made, replace its item with the rule and delete it.
 - When a rule changes, update every page that mentions it in the same PR.
 - Add a page only when a real rule needs a home; link it from the table.
-- Run `python3 tools/check.py` before every PR, and
-  `python3 -m unittest discover -s tools` after changing a tool. CI runs both.
+- Run `python3 tools/check.py` before every PR and
+  `python3 -m unittest discover -s tools` after a tool change; CI runs both.

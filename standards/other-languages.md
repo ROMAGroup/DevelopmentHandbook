@@ -19,7 +19,9 @@ Flutter for desktop UIs, and a short script where no build step fits.
 
 ## No Python in SourceControl or Dashboard
 - No `.py` files, Python shebangs, `pyproject.toml`, `requirements*.txt` or
-  other Python tooling in either repo. Each repo's CI fails on them.
+  other Python tooling in either repo. Dashboard's CI fails on them (the
+  `no-python` job); SourceControl's will
+  ([stack-plan.md](../improvement/stack-plan.md)).
 - The handbook's shared CI jobs still run Python from this repo until they
   are ported ([stack-plan.md](../improvement/stack-plan.md)).
 

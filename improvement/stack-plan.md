@@ -2,7 +2,8 @@
 
 Order of work for the studio lead's 2026-12-18 stack decision (About's
 decisions.md). Top priority for improvement runs until done. Tick a step
-by editing this page in the PR that finishes it.
+by editing this page in the PR that finishes it, or right after
+that PR merges; never before.
 
 ## Where it started (2026-12-18)
 - AgentEvals: the harness is Python (`harness/`, about 3,700 lines, 2,300
@@ -17,8 +18,8 @@ by editing this page in the PR that finishes it.
 - Shared CI: the handbook's `tools/*.py` run in every repo's CI.
 
 ## AgentEvals to Rust (`crates/harness/`)
-1. [x] `list`, `report`, `report --regressions`, byte-identical
-   (`parity.sh`): about 1 ms to start.
+1. [ ] `list`, `report`, `report --regressions`, byte-identical
+   (`parity.sh`): about 1 ms to start (AgentEvals #196, open).
 2. [ ] `selftest` and `check`, then switch CI to the binary.
 3. [ ] `run` and the runners, then `prs`, `defects`, `sessions`, `audit`.
 4. [ ] `system` with the probes, then `learn` and `frame`.
@@ -28,14 +29,17 @@ by editing this page in the PR that finishes it.
 Each step: parity script green, startup measured, tests ported, not cut.
 
 ## No Python in SourceControl and Dashboard
-1. [x] Dashboard: CI job fails on Python files.
+1. [x] Dashboard: CI job fails on Python files (Dashboard #47, merged
+   2026-12-18); it blocks merges since this handbook's #72. Dashboard #48
+   widens what it catches.
 2. [ ] SourceControl: `measure.py` ported to Rust (`ui/bench`), and the
    same CI job.
 3. [ ] Port the handbook's `tools/*.py` to Rust, so these repos' CI runs
    no Python at all.
 
 ## SourceControl UI in Dart (AOT) + Flutter
-1. [x] Decision recorded; scui frozen.
+1. [x] Decision recorded in About's decisions.md; scui frozen
+   (About #23, merged 2026-12-18).
 2. [ ] Get the Flutter SDK into the cloud workspace and CI (needs the
    studio lead's yes for the cloud install).
 3. [ ] Scaffold `app/` (Flutter desktop): one screen, the history list,

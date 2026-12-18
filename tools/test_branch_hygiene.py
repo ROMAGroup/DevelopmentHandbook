@@ -208,13 +208,45 @@ class Classify(unittest.TestCase):
         run(self.repo, "commit", "-qam", "later")
         self.assertEqual(bh.classify(self.repo, "main", "two")[0], "in-main")
 
-    def test_a_change_main_made_its_own_way_is_in_main(self):
+    def test_a_change_main_made_its_own_way_keeps_the_branch(self):
+        # Main reached the same file in other steps. Only an exact change
+        # counts as merged, so the branch is kept: a person decides.
         self.branch("same", "b.txt", "x\ny\n")
         for text in ("x\n", "x\ny\n"):
             Path(self.repo, "b.txt").write_text(text)
             run(self.repo, "add", "-A")
             run(self.repo, "commit", "-qm", text)
-        self.assertEqual(bh.classify(self.repo, "main", "same")[0], "in-main")
+        self.assertEqual(bh.classify(self.repo, "main", "same")[0], "not-in-main")
+
+    # From the review of #68 (AgentEvals #181), re-committed by the author.
+    def test_the_same_edit_after_main_reorders_blocks_is_not_a_merge(self):
+        def block(name):
+            return f"[fighter.{name}]\nspeed = 1\njump = 2\nweight = 3\nreach = 4\nhp = 5\nend = 6\n\n"
+
+        def fixed(name):
+            return block(name).replace("weight = 3\n", "weight = 3\nguard = 1\n")
+
+        Path(self.repo, "t.toml").write_text(block("a") + block("b"))
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "t")
+        self.branch("fix", "t.toml", fixed("a") + block("b"))
+        Path(self.repo, "t.toml").write_text(block("b") + block("a"))
+        run(self.repo, "commit", "-qam", "b first")
+        Path(self.repo, "t.toml").write_text(fixed("b") + block("a"))
+        run(self.repo, "commit", "-qam", "guard b")
+        self.assertEqual(bh.classify(self.repo, "main", "fix")[0], "not-in-main")
+
+    def test_two_different_non_utf8_edits_are_not_a_merge(self):
+        Path(self.repo, "l.txt").write_bytes(b"caf\xe9\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "l")
+        run(self.repo, "checkout", "-q", "-b", "fix", "main")
+        Path(self.repo, "l.txt").write_bytes(b"caf\xe8\n")
+        run(self.repo, "commit", "-qam", "fix")
+        run(self.repo, "checkout", "-q", "main")
+        Path(self.repo, "l.txt").write_bytes(b"caf\xe0\n")
+        run(self.repo, "commit", "-qam", "m")
+        self.assertEqual(bh.classify(self.repo, "main", "fix")[0], "not-in-main")
 
 
 class Branches(unittest.TestCase):

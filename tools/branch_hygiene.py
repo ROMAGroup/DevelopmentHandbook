@@ -8,17 +8,18 @@ With --repo, branches with an open pull request are left out (asks GitHub
 through `gh api`, or GITHUB_TOKEN). Read-only: it deletes nothing.
 
 For each branch it prints one of:
-  in-main     main has its commits: the branch is merged in, each commit
-              was cherry-picked, its whole change was squash-merged as one
-              commit, or merging it into main would change nothing
+  in-main     main has its exact changes: the branch is merged in, each
+              commit was cherry-picked, or its whole change was
+              squash-merged as one commit
   not-in-main none of those holds. Files listed with how many changed
               lines main does not match (added lines main lacks, removed
               lines main still has); a hint, not a proof
   unknown     git or GitHub failed for it; the reason follows
-Only `in-main` is safe to delete. It compares commits by exact patch ID
-(spaces count) and where each change sits, never by how similar the text
-looks. When unsure it says not-in-main or unknown: it keeps a branch
-rather than lose one.
+Only `in-main` is safe to delete. A change counts as in main only when a
+main commit turned the same file contents into the same new contents
+(same blobs before and after), never because the text looks alike. When
+unsure it says not-in-main or unknown: it keeps a branch rather than lose
+one.
 Exit 0 always; it reports, the person or agent acting decides.
 Standard library and git only.
 """
@@ -38,46 +39,37 @@ def git(repo: str, *args: str, stdin: str | None = None) -> subprocess.Completed
                           encoding="utf-8", errors="surrogateescape", input=stdin)
 
 
-def patch_ids(repo: str, log: str) -> set[str]:
-    """One key per commit in `git log -p --format='commit %H'` output: its
-    exact patch ID (spaces count) and where each hunk sits. Patch IDs alone
-    ignore line numbers, so the same edit to another copy of a repeated
-    block would match. A pick onto lines main has since moved then reads
-    as not merged, which only keeps a branch."""
-    ids = {}
-    for line in git(repo, "patch-id", "--verbatim", stdin=log).stdout.splitlines():
-        if line.strip():
-            pid, commit = line.split()
-            ids[commit] = pid
-    where: dict[str, list[str]] = {}
-    commit = None
-    for line in log.splitlines():
+def changes(repo: str, *args: str) -> set[str]:
+    """One key per commit in `git log --raw` output (or one for a `git diff
+    --raw`): every file it touches, with the exact blob before and after and
+    the modes. Two keys match only when the same file states became the same
+    new states, so an edit to another copy of a block, or to a file main has
+    since changed, never matches."""
+    out = git(repo, *args, "--raw", "--no-abbrev", "--no-renames").stdout
+    keys, files = set(), []
+    for line in out.splitlines() + ["commit end"]:
         if line.startswith("commit "):
-            commit = line.split()[1]
-            where[commit] = []
-        elif commit and line.startswith("@@ "):
-            where[commit].append(line.split(" @@", 1)[0])
-    return {pid + "|" + ";".join(where.get(c, [])) for c, pid in ids.items()}
-
-
-def commit_patch_ids(repo: str, rev_range: str) -> set[str]:
-    log = git(repo, "log", "-p", "--no-merges", "--no-renames", "--format=commit %H", rev_range)
-    return patch_ids(repo, log.stdout)
+            if files:
+                keys.add("\n".join(sorted(files)))
+            files = []
+        elif line.startswith(":"):
+            files.append(line)
+    return keys
 
 
 def in_main(repo: str, main: str, branch: str, base: str) -> bool:
+    """True only when main holds the branch's exact changes: the branch is
+    an ancestor of main, each of its commits made the same file change in a
+    main commit, or its whole change is one main commit (a squash). Nothing
+    looser counts: when in doubt the branch is kept."""
     if git(repo, "merge-base", "--is-ancestor", branch, main).returncode == 0:
         return True
-    ours = commit_patch_ids(repo, f"{base}..{main}")
-    theirs = commit_patch_ids(repo, f"{base}..{branch}")
+    ours = changes(repo, "log", "--no-merges", "--format=commit %H", f"{base}..{main}")
+    theirs = changes(repo, "log", "--no-merges", "--format=commit %H", f"{base}..{branch}")
     if theirs and theirs <= ours:
         return True  # each commit cherry-picked
-    whole = git(repo, "diff", "--no-renames", base, branch).stdout
-    if whole and patch_ids(repo, f"commit {'0' * 40}\n{whole}") & ours:
-        return True  # squash-merged as one commit
-    merged = git(repo, "merge-tree", "--write-tree", main, branch)
-    tree = git(repo, "rev-parse", f"{main}^{{tree}}").stdout.strip()
-    return merged.returncode == 0 and merged.stdout.split("\n", 1)[0].strip() == tree
+    whole = changes(repo, "diff", base, branch)
+    return bool(whole & ours)  # squash-merged as one commit
 
 
 def unmatched(repo: str, main: str, base: str, branch: str) -> dict[str, int]:

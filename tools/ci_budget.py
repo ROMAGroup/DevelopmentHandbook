@@ -101,6 +101,24 @@ def busy_seconds(spans: list[tuple[str, str]]) -> float:
     return max(0.0, total)
 
 
+def this_attempt(jobs: list[dict], attempt: int | None) -> list[dict]:
+    """Every job but this one, leaving out jobs carried over from an earlier
+    attempt of the run (that attempt already checked them)."""
+    return [
+        j for j in jobs
+        if not is_self(j) and (attempt is None or j.get("run_attempt") in (None, attempt))
+    ]
+
+
+def failed(jobs: list[dict], attempt: int | None = None) -> list[tuple[str, str]]:
+    """(name, conclusion) of each finished job that failed, timed out or was
+    cancelled, timed or not: a job that never got a start time still fails."""
+    return [
+        (j.get("name", "?"), j["conclusion"]) for j in this_attempt(jobs, attempt)
+        if j.get("status") == "completed" and j.get("conclusion") in FAILED
+    ]
+
+
 def measure(jobs: list[dict], attempt: int | None = None) -> tuple[list[dict], list[str]]:
     """Returns (finished jobs with their seconds, names of jobs still running).
 
@@ -108,11 +126,7 @@ def measure(jobs: list[dict], attempt: int | None = None) -> tuple[list[dict], l
     left out: that attempt already measured them.
     """
     done, running = [], []
-    for job in jobs:
-        if is_self(job):
-            continue
-        if attempt is not None and job.get("run_attempt") not in (None, attempt):
-            continue
+    for job in this_attempt(jobs, attempt):
         if job.get("status") != "completed":
             running.append(job.get("name", "?"))
             continue
@@ -127,7 +141,6 @@ def measure(jobs: list[dict], attempt: int | None = None) -> tuple[list[dict], l
         ]
         done.append({
             "name": job.get("name", "?"),
-            "conclusion": job.get("conclusion"),
             "seconds": secs,
             "start": job["started_at"],
             "end": job["completed_at"],
@@ -166,10 +179,10 @@ def evaluate(jobs, baseline, max_job: float, max_run: float, attempt: int | None
             f"job '{name}' was still running, so it was not measured. "
             f"Add it to the budget job's `needs`."
         )
+    for name, conclusion in failed(jobs, attempt):
+        errors.append(f"job '{name}' ended {conclusion}; fix it before merging.")
     for job in sorted(done, key=lambda j: -j["seconds"]):
         secs, name, base = job["seconds"], job["name"], usual.get(job["name"])
-        if job.get("conclusion") in FAILED:
-            errors.append(f"job '{name}' ended {job['conclusion']}; fix it before merging.")
         if secs > max_job:
             errors.append(
                 f"job '{name}' took {secs:.0f}s, over the {max_job:.0f}s budget. "

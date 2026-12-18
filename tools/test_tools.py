@@ -56,6 +56,16 @@ class CiBudget(unittest.TestCase):
         for ok in ("success", "skipped", "neutral"):
             self.assertEqual(self.run_it([job("lint", 0, 5, conclusion=ok), SELF])[0], [], ok)
 
+    def test_failed_job_without_times_still_fails(self):
+        # A needed job that failed or was cancelled before GitHub stamped its
+        # start or end time is not measured, but must still fail the run.
+        for bad in ("failure", "cancelled"):
+            for missing in ("started_at", "completed_at"):
+                j = job("no-python", 0, 5, conclusion=bad)
+                j[missing] = None
+                errors = self.run_it([j, SELF])[0]
+                self.assertEqual(errors, [f"job 'no-python' ended {bad}; fix it before merging."], (bad, missing))
+
     def test_job_exactly_at_budget_passes(self):
         self.assertEqual(self.run_it([job("check", 0, 300), SELF])[0], [])
 

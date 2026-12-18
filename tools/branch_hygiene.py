@@ -60,14 +60,16 @@ def changes(repo: str, *args: str) -> set[str]:
 def in_main(repo: str, main: str, branch: str, base: str) -> bool:
     """True only when main holds the branch's exact changes: the branch is
     an ancestor of main, each of its commits made the same file change in a
-    main commit, or its whole change is one main commit (a squash). Nothing
+    main commit (only when the branch has no merge commits), or its whole
+    change is one main commit (a squash). Nothing
     looser counts: when in doubt the branch is kept."""
     if git(repo, "merge-base", "--is-ancestor", branch, main).returncode == 0:
         return True
     ours = changes(repo, "log", "--no-merges", "--format=commit %H", f"{base}..{main}")
     theirs = changes(repo, "log", "--no-merges", "--format=commit %H", f"{base}..{branch}")
-    if theirs and theirs <= ours:
-        return True  # each commit cherry-picked
+    merges = git(repo, "rev-list", "--merges", f"{base}..{branch}").stdout.strip()
+    if theirs and not merges and theirs <= ours:
+        return True  # each commit cherry-picked; a merge's own edits have no key
     whole = changes(repo, "diff", base, branch)
     return bool(whole & ours)  # squash-merged as one commit
 

@@ -218,6 +218,25 @@ class Classify(unittest.TestCase):
             run(self.repo, "commit", "-qm", text)
         self.assertEqual(bh.classify(self.repo, "main", "same")[0], "not-in-main")
 
+    # From the review of #68 (AgentEvals #183), re-committed by the author.
+    def test_a_change_in_a_merge_beside_picked_commits_is_counted(self):
+        run(self.repo, "checkout", "-q", "-b", "side", "main")
+        Path(self.repo, "s.txt").write_text("s\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "side")
+        run(self.repo, "checkout", "-q", "-b", "fix", "main")
+        Path(self.repo, "f.txt").write_text("f\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "f")
+        run(self.repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+        Path(self.repo, "a.txt").write_text("changed in the merge\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "merge with a change")
+        run(self.repo, "checkout", "-q", "main")
+        run(self.repo, "merge", "-q", "--no-ff", "-m", "side", "side")
+        run(self.repo, "cherry-pick", "fix~1")
+        self.assertEqual(bh.classify(self.repo, "main", "fix")[0], "not-in-main")
+
     # From the review of #68 (AgentEvals #181), re-committed by the author.
     def test_the_same_edit_after_main_reorders_blocks_is_not_a_merge(self):
         def block(name):

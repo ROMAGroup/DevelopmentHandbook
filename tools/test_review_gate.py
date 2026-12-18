@@ -148,6 +148,43 @@ class IdentityMode(unittest.TestCase):
         self.assertEqual(g.guarded([{"filename": "src/deploy.rs"}], identity=False), [])
 
 
+class DeployGuardHoles(unittest.TestCase):
+    """Independent review of DevelopmentHandbook #66 (session_01DUMY7roQC735gDg4FgVwvg)."""
+
+    def test_renaming_a_deploy_file_away_still_needs_a_pass(self):
+        # GitHub lists a rename under its new name, with the old one in
+        # previous_filename: moving the deploy workflow to cd.yml and editing
+        # it to print the token must not skip review in ledger mode.
+        for old, new in [(".github/workflows/deploy.yml", ".github/workflows/cd.yml"),
+                         ("deploy/fly/pipeline.sh", "scripts/pipeline.sh")]:
+            files = [{"filename": new, "previous_filename": old, "status": "renamed",
+                      "additions": 2, "deletions": 1}]
+            self.assertEqual(g.guarded(files, identity=False), [new], old)
+
+    def test_the_providers_deploy_config_needs_a_pass(self):
+        # Rivet's pipeline deploys with fly.toml at the repo root: machine
+        # size and volumes there cost money and ship on merge.
+        self.assertEqual(g.guarded([{"filename": "fly.toml"}], identity=False), ["fly.toml"])
+
+    def test_check_holds_a_small_deploy_change_in_ledger_mode(self):
+        # The wiring in check(), not only guarded(): a 3-line change to the
+        # deploy script with no REVIEWER_LOGIN and no pass waits.
+        from unittest import mock
+        calls = {
+            "/repos/ROMAGroup/X/pulls/5": {"head": {"sha": HEAD}, "base": {"ref": "main"},
+                                           "body": "https://claude.ai/code/session_author"},
+            "/repos/ROMAGroup/X/pulls/5/files": [
+                {"filename": "deploy/fly/pipeline.sh", "status": "modified",
+                 "additions": 2, "deletions": 1}],
+            "/repos/ROMAGroup/X/pulls/5/commits": [],
+            f"/repos/{g.LEDGER}/contents/{g.APPROVALS}": [],
+        }
+        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": ""}), \
+                mock.patch.object(g, "api", lambda path, method="GET", body=None:
+                                  calls.get(path.split("?")[0])):
+            self.assertEqual(g.check("ROMAGroup/X", 5, quiet=True)[0], "pending")
+
+
 class Records(unittest.TestCase):
     def test_valid(self):
         self.assertEqual(g.valid_approval(appr(), "ROMAGroup/X", 5), [])

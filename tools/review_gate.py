@@ -1,4 +1,4 @@
-"""Review gate: a large PR merges only after an independent reviewer passes it.
+"""Review gate: every PR merges only after an independent reviewer passes it.
 See standards/review-before-merge.md.
 
     python3 tools/review_gate.py check --repo ROMAGroup/X --pr 12 [--post]
@@ -8,13 +8,15 @@ See standards/review-before-merge.md.
 `check` decides one PR; `sweep` decides every open, non-draft PR in a repo (run on a
 schedule, because a review landing in AgentEvals can't trigger a run here);
 `--post` sets the commit status `review-gate` on the PR's head, which branch
-protection requires. `waiting` is the reviewer's queue: large open PRs with
-no pass for their head, oldest first, and how long each has waited.
+protection requires. `waiting` is the reviewer's queue: open PRs with no
+pass for their head, oldest first, and how long each has waited.
 
-A PR is large when it changes LARGE_LINES or more lines, not counting
-LARGE_SKIP files (lock files, recorded data, pictures). Chosen from the
-review ledger, 2026-12-12: 12 of 17 reviewed PRs at or over 300 lines had a
-defect, against 3 of 11 under it.
+Every PR needs a pass, whatever its size (studio lead, 2026-12-18: "Wait for
+review", after Driftlight #21 self-merged a regression under 300 lines). The
+one exception is a PR to the ledger that only adds review records
+(records_only): it is the review itself, and asking a review of it would
+never end. LARGE_LINES still sizes a PR for the description and the queue:
+LARGE_SKIP files (lock files, recorded data, pictures) don't count.
 
 An approval is a file in AgentEvals `reviews/approvals/`, named
 `<owner>-<repo>-<pr>-<sha12>.json` (lower case), schema
@@ -22,17 +24,16 @@ An approval is a file in AgentEvals `reviews/approvals/`, named
 head that is exactly that head with main merged in: replayed with git when
 the workflow provides a clone (GATE_GIT), otherwise judged by comparing
 patches.
-It never counts when its reviewer is the PR's own session.
+It never counts when its reviewer is the PR's own session. A
+`changes-requested` record keeps the gate red until a later pass.
 
 Identity mode (standards/agent-identities.md): when REVIEWER_LOGIN is set, the
 ledger files are ignored. Only GitHub reviews submitted by that login (the
 reviewer's GitHub App, `<slug>[bot]`) count, never one by the PR's author or
-a commit's author, and a PR that changes GUARDED paths (the gate and CI
-themselves) needs a pass whatever its size. In both modes a PR that changes
-DEPLOYS paths (a deploy workflow, deploy script or the host's config, which
-use production credentials or cost money) needs a pass whatever its size
-(standards/deploys.md). That covers those files only: any other workflow
-merged to main can still name the production environment.
+a commit's author. GUARDED paths (the gate and CI themselves, identity mode
+only) and DEPLOYS paths (a deploy workflow, deploy script or the host's
+config: standards/deploys.md) are named in the description of a small PR
+that changes them, and never count as review records.
 Standard library only.
 """
 
@@ -138,14 +139,24 @@ def valid_approval(a, repo, pr):
 
 
 def guarded(files, identity=True):
-    """Changed files that need a pass at any size: deploy files always, and in
-    identity mode also the files that control the gate or CI."""
+    """Changed files the description names: deploy files always, and in
+    identity mode also the files that control the gate or CI. Every PR needs
+    a pass; these are never review records."""
     def hit(name):
         return DEPLOYS.search(name) or (identity and GUARDED.search(name))
     # A rename is listed under its new name; the old one counts too, or a
     # deploy workflow moved to another name would skip review.
     return sorted(f["filename"] for f in files
                   if hit(f["filename"]) or hit(f.get("previous_filename") or ""))
+
+
+def records_only(repo, files):
+    """True for a PR to the ledger repo that only adds new files under
+    reviews/: verdicts and defect records, which are themselves the review.
+    Any edit, removal, rename or other file needs a pass like every PR."""
+    return bool(files) and repo.lower() == LEDGER.lower() and all(
+        f.get("status") == "added" and f["filename"].startswith("reviews/")
+        and not f.get("previous_filename") for f in files)
 
 
 def from_reviews(reviews, reviewer_login):
@@ -179,14 +190,16 @@ def reviewer_id(reviewer):
     return m.group(0) if m else reviewer.strip()
 
 
-def decide(lines, head, approvals, authors, merges_only_since, guards=()):
-    """(state, description). approvals: records for this PR. authors: the PR's
-    sessions, or its GitHub logins in identity mode. merges_only_since(sha):
-    True when the PR changes the same as it did at sha (only main merged in).
-    guards: changed GUARDED files, which need a pass at any size."""
-    if lines < LARGE_LINES and not guards:
-        return "success", f"{lines} lines: under {LARGE_LINES}, self-merge allowed"
-    what = f"{lines} lines" if lines >= LARGE_LINES else f"changes {guards[0]}"
+def decide(lines, head, approvals, authors, merges_only_since, guards=(), records=False):
+    """(state, description). Every PR needs a pass on its head, whatever its
+    size. approvals: records for this PR. authors: the PR's sessions, or its
+    GitHub logins in identity mode. merges_only_since(sha): True when the PR
+    changes the same as it did at sha (only main merged in). guards: changed
+    GUARDED or DEPLOYS files, named in a small PR's description. records: the
+    PR only adds review records to the ledger (records_only)."""
+    if records and not guards:
+        return "success", "only adds review records: they are the review"
+    what = f"changes {guards[0]}" if guards and lines < LARGE_LINES else f"{lines} lines"
     usable = [a for a in approvals if reviewer_id(a["reviewer"]) not in authors]
     if not usable and approvals:
         return "pending", "only the PR's own session or account reviewed it; needs an independent review"
@@ -339,19 +352,24 @@ def check(repo, n, post=False, quiet=False):
     commits = pages(f"/repos/{repo}/pulls/{n}/commits")
     reviewer = os.environ.get("REVIEWER_LOGIN", "").strip()
     guards = guarded(files, identity=bool(reviewer))
-    needs = lines >= LARGE_LINES or guards
+    # Ledger mode only: in identity mode a pass is a GitHub review, so no
+    # record PR loops. And only when the listing is whole: GitHub lists at
+    # most 3000 files, so a longer PR could hide a code change after 3000
+    # added records. An unknown count is not whole either.
+    records = (not reviewer and records_only(repo, files)
+               and pr.get("changed_files") == len(files))
     if reviewer:
         authors = logins_of(pr, commits)
-        apps = from_reviews(pages(f"/repos/{repo}/pulls/{n}/reviews"), reviewer) if needs else []
+        apps = [] if records else from_reviews(pages(f"/repos/{repo}/pulls/{n}/reviews"), reviewer)
     else:
         authors = sessions_of(pr, commits)
-        apps = approvals_for(repo, n) if needs else []
+        apps = [] if records else approvals_for(repo, n)
     state, desc = decide(lines, head, apps, authors,
                          lambda s: merges_only_since(repo, n, pr["base"]["ref"],
                                                      ((pr["base"].get("repo") or {})
                                                       .get("default_branch") or "main"),
                                                      s, head, files),
-                         guards)
+                         guards, records)
     print(f"{repo}#{n} {head[:7]}: {state}: {desc}", file=sys.stderr if quiet else sys.stdout)
     if post:
         api(f"/repos/{repo}/statuses/{head}", "POST",

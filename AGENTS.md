@@ -5,10 +5,9 @@ development: tools, web, engine, the game and the studio's other work.
 Read this before changing any ROMA repo. Rules name roles ("the studio
 lead", "the author", "the owner"), never one person or one machine.
 
-> **This handbook applies in every ROMA repo, not only this one.** Whatever
-> repo you are working in, follow these rules. A repo's own `AGENTS.md` can add
-> rules or override one for that repo, with the reason; if it says nothing on a
-> topic, the handbook rule applies.
+> **This handbook applies in every ROMA repo, not only this one.** A repo's
+> own `AGENTS.md` can add rules or override one for that repo, with the
+> reason; if it says nothing on a topic, the handbook rule applies.
 
 This file is the single source of truth for agent instructions in this repo.
 `CLAUDE.md` and `GEMINI.md` only import it. Edit this file, never those two.
@@ -24,7 +23,7 @@ This file is the single source of truth for agent instructions in this repo.
   wrong.
 
 ## How agents load context
-Load only what the task needs, in this order; stop when you have it:
+Load only what the task needs, in order; stop when you have it:
 1. [About/AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md):
    org context, current priorities, hard rules.
 2. This file: the rules for every repo and the task table below.
@@ -62,9 +61,9 @@ apart.
 | Working on the development system: SourceControl, Dashboard, AgentEvals, shared tooling | [areas/tools.md](areas/tools.md) |
 | Web work: the Website, Dashboard's web app, HTML reports | [areas/web.md](areas/web.md), [areas/ui.md](areas/ui.md) |
 | Studio records, About, or business work (team, money, press, sales) | [areas/studio.md](areas/studio.md) |
-| Building or changing any screen people use | [areas/ui.md](areas/ui.md) |
+| Building or changing any screen people use | [areas/ui.md](areas/ui.md), [agent-operable-ui.md](standards/agent-operable-ui.md) |
 | An AI agent, or running agents on ROMA work | [areas/agents.md](areas/agents.md) |
-| Running improvement cycles (re-read both each session and after compaction) | [improvement/directive.md](improvement/directive.md), [improvement/log.md](improvement/log.md) |
+| Running improvement cycles (re-read each session and after compaction) | [improvement/directive.md](improvement/directive.md), [log.md](improvement/log.md), [stack-plan.md](improvement/stack-plan.md) |
 | Touching more than one repo | [About/working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md) |
 | Creating or setting up a repo | [standards/repos.md](standards/repos.md), [templates/](templates/) |
 | Adding CI | [standards/ci.md](standards/ci.md) |
@@ -113,7 +112,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `areas/` | Extra rules for one kind of work: tools, web, UI, engine, game, studio, agents. |
 | `humans/` | The same rules for people. Agents maintain it and never read it for guidance. |
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`, and `game/` for a new game repo. |
-| `improvement/` | The standing improvement directive and the running log of cycles. |
+| `improvement/` | The improvement directive, its log of cycles, and plans. |
 | `tools/check.py` | Checks this handbook: links resolve, pages are reachable and within budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
 | `tools/review_gate.py` | Sets the `review-gate` status: every PR waits for the independent AI reviewer ([review-before-merge.md](standards/review-before-merge.md)). Repos run it via `review-gate.yml`. |
@@ -134,5 +133,5 @@ These apply everywhere. Pages above add detail; none of them relax these.
 - When a decision is made, replace its item with the rule and delete it.
 - When a rule changes, update every page that mentions it in the same PR.
 - Add a page only when a real rule needs a home; link it from the table.
-- Run `python3 tools/check.py` before every PR and
-  `python3 -m unittest discover -s tools` after a tool change; CI runs both.
+- Run `python3 tools/check.py` before every PR and the `tools` unit tests
+  after a tool change; CI runs both.

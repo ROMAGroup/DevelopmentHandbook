@@ -1,0 +1,50 @@
+# Stack migration plan
+
+Order of work for the studio lead's 2026-12-18 stack decision (About's
+decisions.md). Top priority for improvement runs until done. Tick a step
+by editing this page in the PR that finishes it.
+
+## Where it started (2026-12-18)
+- AgentEvals: the harness is Python (`harness/`, about 3,700 lines, 2,300
+  of tests), plus `systems/*/probes.py` and two research graders
+  (`tests/test_report.py`). Baseline on a 4-core cloud Xeon, median of 20:
+  `python3 -m harness --help` and `list` 81 ms, `report` 90 ms; 190 unit
+  tests in 11.7 s.
+- SourceControl: one Python file, `ui/bench/measure.py`. Its UI work is
+  scui in `ui/` (Rust engine, prototype). Flutter replaces it: no new work
+  on scui; its code stays where it is for reference and benchmarks.
+- Dashboard: no Python files.
+- Shared CI: the handbook's `tools/*.py` run in every repo's CI.
+
+## AgentEvals to Rust (`crates/harness/`)
+1. [x] `list`, `report`, `report --regressions`, byte-identical
+   (`parity.sh`): about 1 ms to start.
+2. [ ] `selftest` and `check`, then switch CI to the binary.
+3. [ ] `run` and the runners, then `prs`, `defects`, `sessions`, `audit`.
+4. [ ] `system` with the probes, then `learn` and `frame`.
+5. [ ] Research graders in Rust; bump each eval's version.
+6. [ ] Delete the Python harness once every command passes parity; the
+   docs then say `harness <cmd>`.
+Each step: parity script green, startup measured, tests ported, not cut.
+
+## No Python in SourceControl and Dashboard
+1. [x] Dashboard: CI job fails on Python files.
+2. [ ] SourceControl: `measure.py` ported to Rust (`ui/bench`), and the
+   same CI job.
+3. [ ] Port the handbook's `tools/*.py` to Rust, so these repos' CI runs
+   no Python at all.
+
+## SourceControl UI in Dart (AOT) + Flutter
+1. [x] Decision recorded; scui frozen.
+2. [ ] Get the Flutter SDK into the cloud workspace and CI (needs the
+   studio lead's yes for the cloud install).
+3. [ ] Scaffold `app/` (Flutter desktop): one screen, the history list,
+   fed by `sc` JSON, with every hook in
+   [agent-operable-ui.md](../standards/agent-operable-ui.md).
+4. [ ] Measure it against scui's budgets (docs/ui/engine.md); report any
+   budget it misses to the studio lead.
+5. [ ] Then the screens BUILD.md section 5 asks for.
+
+## Open decisions
+- Whether `sc`'s tests that call `python3` to check other people's repos
+  count as Python use. Default: they stay; they test input, not our code.

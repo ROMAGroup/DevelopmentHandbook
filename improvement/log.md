@@ -6,6 +6,14 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-18 · All · stack decision recorded, migration planned
+- Run: studio lead's request, session_01DUMY7oR3vtF3B8JBBaAkCs.
+- Change: [stack-plan.md](stack-plan.md) and
+  [agent-operable-ui.md](../standards/agent-operable-ui.md); About #23.
+- Baseline: AgentEvals `python3 -m harness list` 81 ms, `report` 90 ms
+  (median of 20). First Rust commands start in about 1 ms.
+- Next: the plan's unticked steps, in order.
+
 ## 2026-12-18 · Rivet · deploy pipeline: on merge, checked, rolled back
 - Run: improvement run (8:12 PM), session_01DUMY7pveCVcerRngDhu2Xt.
 - Why: top priority since Rivet #6 to #13 and #15 merged; approved by the

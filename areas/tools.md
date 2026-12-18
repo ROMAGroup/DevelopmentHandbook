@@ -45,7 +45,8 @@ Measures how well agents make games. Priority 3.
 
 ## Shared tooling (this handbook, CI)
 - `tools/` here is standard-library Python that every repo's CI runs; a
-  change to it needs a unit test and must keep every repo green.
+  change to it needs a unit test and must keep every repo green. A Rust
+  port is planned ([stack-plan.md](../improvement/stack-plan.md)).
 - CI rules: [ci.md](../standards/ci.md); budgets: [speed.md](../standards/speed.md).
 
 ## Apps and servers

@@ -222,7 +222,7 @@ class DeployGuardHoles(unittest.TestCase):
                 {"filename": "deploy/fly/pipeline.sh", "status": "modified",
                  "additions": 2, "deletions": 1}],
             "/repos/ROMAGroup/X/pulls/5/commits": [],
-            f"/repos/{g.LEDGER}/contents/{g.APPROVALS}": [],
+            f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}": {"tree": [], "truncated": False},
         }
         with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": ""}), \
                 mock.patch.object(g, "api", lambda path, method="GET", body=None:
@@ -322,8 +322,9 @@ class FakeGitHub:
                 {"filename": "src/a.rs", "status": "modified", "additions": 400,
                  "deletions": 0, "sha": "1" * 40, "patch": head_patch}],
             "/repos/ROMAGroup/X/pulls/5/commits": [],
-            f"/repos/{g.LEDGER}/contents/{g.APPROVALS}": [
-                {"name": f"romagroup-x-5-{OLD[:12]}.json", "download_url": "approval"}],
+            f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}": {"truncated": False, "tree": [
+                {"path": f"romagroup-x-5-{OLD[:12]}.json", "type": "blob", "sha": "approval"}]},
+            f"/repos/{g.LEDGER}/git/blobs/approval": blob(appr(sha=OLD)),
             f"/repos/ROMAGroup/X/compare/{OLD}...{HEAD}": {"status": "ahead",
                                                           "commits": new_commits},
             f"/repos/ROMAGroup/X/compare/main...{OLD}": {"status": "ahead", "files": [
@@ -334,17 +335,81 @@ class FakeGitHub:
     def api(self, path, method="GET", body=None):
         return self.calls.get(path.split("?")[0])
 
-    def urlopen(self, url, timeout=None):
-        import io
-        import json
-        return io.BytesIO(json.dumps(appr(sha=OLD)).encode())
+
+def blob(approval):
+    import base64
+    import json
+    return {"encoding": "base64", "content": base64.b64encode(json.dumps(approval).encode()).decode()}
 
 
 def run_check(fake):
     from unittest import mock
-    with mock.patch.object(g, "api", fake.api), \
-            mock.patch.object(g.urllib.request, "urlopen", fake.urlopen):
+    with mock.patch.object(g, "api", fake.api):
         return g.check("ROMAGroup/X", 5)[0]
+
+
+class LedgerListing(unittest.TestCase):
+    """The ledger holds more than the 1,000 files GitHub's contents API lists
+    (reviewer of DevelopmentHandbook #69). A verdict past that must count, and
+    a list GitHub cut short must hold the PR rather than read as no verdict."""
+
+    def ledger(self, names, truncated=False):
+        fake = FakeGitHub("@@ -1,0 +1,1 @@\n+fn good() {}", "", [])
+        fake.calls.pop(f"/repos/{g.LEDGER}/git/blobs/approval")
+        fake.calls[f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}"] = {
+            "truncated": truncated,
+            "tree": [{"path": n, "type": "blob", "sha": f"s{i}"} for i, n in enumerate(names)]}
+        return fake
+
+    def test_a_verdict_past_the_first_thousand_files_counts(self):
+        names = [f"romagroup-y-{i}-{'c' * 12}.json" for i in range(1500)]
+        names.insert(1400, f"romagroup-x-5-{HEAD[:12]}.json")
+        fake = self.ledger(names)
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s1400"] = blob(appr(result="changes-requested"))
+        self.assertEqual([a["result"] for a in self.read(fake)], ["changes-requested"])
+        self.assertEqual(run_check(fake), "failure")
+
+    def test_a_listed_verdict_that_cannot_be_read_holds_the_pr(self):
+        # A pass and a second record for the same head; the second's blob is
+        # gone (the API answers 404). It may be changes-requested, so the
+        # pass alone must not turn the gate green.
+        fake = self.ledger([f"romagroup-x-5-{HEAD[:12]}.json",
+                            f"romagroup-x-5-{HEAD[:12]}-later.json"])
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s0"] = blob(appr())
+        self.assertEqual(run_check(fake), "pending")
+        with self.assertRaises(g.LedgerIncomplete):
+            self.read(fake)
+
+    def test_a_subfolder_in_the_ledger_is_not_a_record(self):
+        # Only files are records: a folder that shares the PR's prefix is
+        # skipped, and does not hold the PR as an unreadable record would.
+        fake = self.ledger([f"romagroup-x-5-{HEAD[:12]}.json",
+                            f"romagroup-x-5-{HEAD[:12]}-old.json"])
+        fake.calls[f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}"]["tree"][1]["type"] = "tree"
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s0"] = blob(appr())
+        self.assertEqual(run_check(fake), "success")
+
+    def read(self, fake):
+        from unittest import mock
+        with mock.patch.object(g, "api", fake.api):
+            return g.approvals_for("ROMAGroup/X", 5)
+
+    def test_a_cut_short_listing_holds_the_pr_even_with_a_pass_in_it(self):
+        from unittest import mock
+        fake = self.ledger([f"romagroup-x-5-{HEAD[:12]}.json"], truncated=True)
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s0"] = blob(appr())
+        posted = []
+        real = fake.api
+
+        def api(path, method="GET", body=None):
+            if method == "POST":
+                posted.append(body)
+            return real(path, method, body)
+        with mock.patch.object(g, "api", api):
+            state, _, _ = g.check("ROMAGroup/X", 5, post=True, quiet=True)
+        self.assertEqual(state, "pending")
+        self.assertEqual([p["state"] for p in posted], ["pending"])
+        self.assertIn("can't read every review record", posted[0]["description"])
 
 
 MERGE = {"parents": [{"sha": OLD}, {"sha": "c" * 40}]}

@@ -38,6 +38,7 @@ Standard library only.
 """
 
 import argparse
+import base64
 import datetime as dt
 import http.client
 import json
@@ -227,20 +228,33 @@ def sessions_of(pr, commits):
 
 # ---------- GitHub ----------
 
+class LedgerIncomplete(Exception):
+    """GitHub cut the ledger's file list short, so a verdict may be missing."""
+
+
 def approvals_for(repo, pr):
-    listing = api(f"/repos/{LEDGER}/contents/{APPROVALS}") or []
+    # The git trees API lists a directory whole up to 100,000 entries and says
+    # when it cut the list; the contents API stops at 1,000 without saying so.
+    # A cut list could hide a changes-requested verdict, so it fails closed.
+    tree = api(f"/repos/{LEDGER}/git/trees/HEAD:{APPROVALS}") or {}
+    if tree.get("truncated"):
+        raise LedgerIncomplete(f"{LEDGER} {APPROVALS} listing was cut short")
     out = []
-    for f in listing:
-        if f["name"].startswith(prefix(repo, pr)) and f["name"].endswith(".json"):
-            raw = urllib.request.urlopen(f["download_url"], timeout=20).read()
+    for f in tree.get("tree", []):
+        name = f["path"]
+        if f.get("type") == "blob" and name.startswith(prefix(repo, pr)) and name.endswith(".json"):
+            blob = api(f"/repos/{LEDGER}/git/blobs/{f['sha']}")
+            if blob is None:
+                # Listed but unreadable: it may be the changes-requested verdict.
+                raise LedgerIncomplete(f"{LEDGER} {APPROVALS}/{name} is listed but can't be read")
             try:
-                a = json.loads(raw)
+                a = json.loads(base64.b64decode(blob.get("content", "")))
             except ValueError:
-                print(f"::warning::{f['name']}: not JSON, ignored")
+                print(f"::warning::{name}: not JSON, ignored")
                 continue
             errs = valid_approval(a, repo, pr)
             if errs:
-                print(f"::warning::{f['name']}: ignored: {'; '.join(errs)}")
+                print(f"::warning::{name}: ignored: {'; '.join(errs)}")
             else:
                 out.append(a)
     return out
@@ -358,18 +372,24 @@ def check(repo, n, post=False, quiet=False):
     # added records. An unknown count is not whole either.
     records = (not reviewer and records_only(repo, files)
                and pr.get("changed_files") == len(files))
+    state = None
     if reviewer:
         authors = logins_of(pr, commits)
         apps = [] if records else from_reviews(pages(f"/repos/{repo}/pulls/{n}/reviews"), reviewer)
     else:
         authors = sessions_of(pr, commits)
-        apps = [] if records else approvals_for(repo, n)
-    state, desc = decide(lines, head, apps, authors,
-                         lambda s: merges_only_since(repo, n, pr["base"]["ref"],
-                                                     ((pr["base"].get("repo") or {})
-                                                      .get("default_branch") or "main"),
-                                                     s, head, files),
-                         guards, records)
+        try:
+            apps = [] if records else approvals_for(repo, n)
+        except LedgerIncomplete:
+            # Posted, not raised: an error would leave the head with no fresh status.
+            state, desc = "pending", "can't read every review record: the ledger listing was cut short"
+    if state is None:
+        state, desc = decide(lines, head, apps, authors,
+                             lambda s: merges_only_since(repo, n, pr["base"]["ref"],
+                                                         ((pr["base"].get("repo") or {})
+                                                          .get("default_branch") or "main"),
+                                                         s, head, files),
+                             guards, records)
     print(f"{repo}#{n} {head[:7]}: {state}: {desc}", file=sys.stderr if quiet else sys.stdout)
     if post:
         api(f"/repos/{repo}/statuses/{head}", "POST",

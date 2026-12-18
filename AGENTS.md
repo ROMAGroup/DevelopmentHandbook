@@ -54,8 +54,8 @@ apart.
 | Unsure who decides, or meeting a `TODO(...)` | [standards/decisions.md](standards/decisions.md) |
 | Adding or changing a check, CI job, or agent instructions | [standards/speed.md](standards/speed.md) |
 | Storing people, teams, roles, permissions, projects or other records | [standards/data-models.md](standards/data-models.md) |
-| Writing Rust | [standards/rust.md](standards/rust.md), [standards/testing.md](standards/testing.md) |
-| Writing another language | [standards/other-languages.md](standards/other-languages.md), [standards/testing.md](standards/testing.md) |
+| Writing Rust | [standards/rust.md](standards/rust.md), [standards/testing.md](standards/testing.md), [rivet.md](standards/rivet.md) |
+| Writing another language | [standards/other-languages.md](standards/other-languages.md), [standards/testing.md](standards/testing.md), [rivet.md](standards/rivet.md) |
 | Working on the engine | [areas/engine.md](areas/engine.md) |
 | Working on any game: starting one, code, assets, shipping, system hookups | [areas/game.md](areas/game.md), then [game-start.md](areas/game-start.md), [game-code.md](areas/game-code.md), [game-assets.md](areas/game-assets.md), [game-ship.md](areas/game-ship.md) or [game-system.md](areas/game-system.md) as the task needs |
 | Working on the development system: SourceControl, Dashboard, AgentEvals, shared tooling | [areas/tools.md](areas/tools.md) |
@@ -113,10 +113,10 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `humans/` | The same rules for people. Agents maintain it and never read it for guidance. |
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`, and `game/` for a new game repo. |
 | `improvement/` | The improvement directive, its log of cycles, and plans. |
-| `tools/check.py` | Checks this handbook: links resolve, pages are reachable and within budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
+| `tools/check.py` | Checks this handbook: links, reachability, budgets, agent files, no names, no agent links to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
 | `tools/review_gate.py` | Sets the `review-gate` status: every PR waits for the independent AI reviewer ([review-before-merge.md](standards/review-before-merge.md)). Repos run it via `review-gate.yml`. |
-| `tools/ci_budget.py` | Fails a slow CI run ([speed.md](standards/speed.md)) or one with a failed job. Repos run it via `.github/workflows/ci-budget.yml`. |
+| `tools/ci_budget.py` | Fails a slow CI run ([speed.md](standards/speed.md)) or one with a failed job. Repos run it via `ci-budget.yml`. |
 
 ## Keeping this handbook updated
 - A rule belongs here if it applies to more than one repo. One-repo rules go in

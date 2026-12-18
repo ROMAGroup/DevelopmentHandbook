@@ -5,10 +5,10 @@ agent, reviews and merges its own change once checks are green.
 
 ## Opening a PR
 - One task per PR, in one repo. Small enough to review in one sitting.
-- Use the [PR template](../templates/pull_request_template.md): what changed,
-  why, how it was tested (with output), what it affects, open questions.
-  Write it as [reporting.md](reporting.md) says.
+- Use the [PR template](../templates/pull_request_template.md), written as
+  [reporting.md](reporting.md) says.
 - List open questions instead of guessing.
+- Run Rivet's change passport and the tests it lists ([rivet.md](rivet.md)).
 - A PR with failing checks is not ready: open it as a draft.
 - If it affects another repo, write `Affects: <Repo>` and follow
   [About/working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md).
@@ -20,7 +20,7 @@ Review your own diff, or anyone's, in this order:
    ([defect-follow-through.md](defect-follow-through.md))? Does a
    listed priority need it?
 2. Correctness: edge cases, errors, the tests. Do the tests fail without
-   the change?
+   the change? Run the passport on the head ([rivet.md](rivet.md)).
 3. Security: secrets, untrusted input, new dependencies, permissions.
 4. The rules in this handbook and the repo's `AGENTS.md`.
 5. Speed: new checks inside the budgets ([speed.md](speed.md)).
@@ -48,8 +48,8 @@ its own diff. Then:
    shared branch); fix what breaks and re-run the checks.
 3. Do the repo's own extra steps first, such as SourceControl's red-team
    review by a separate session for security work.
-4. Merge only when required checks are green on the final head,
-   conversations are resolved and there is no conflict.
+4. Merge only when required checks are green on the final head, with no
+   open conversation or conflict.
 5. On opening the PR, turn on **auto-merge (squash)**:
    `gh api -X PUT repos/<o>/<r>/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
    Branch protection requires every check (`review-gate` too) and an
@@ -73,5 +73,4 @@ agent work, so record them in the one format the scoreboard reads:
 - `python3 -m harness check` in AgentEvals must pass on the ledger PR.
 
 ## Open decisions
-- None. Approvals before merging: none; the author self-reviews and merges
-  (decided 2026-12-12).
+- None.

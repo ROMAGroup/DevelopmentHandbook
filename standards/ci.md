@@ -10,8 +10,9 @@ pushes to `main`. CI is the gate every change passes before it merges.
   warnings`, `cargo test` ([rust.md](rust.md)).
 - CI stays fast: every workflow that runs its own jobs on pull requests ends
   with the shared `ci-budget` job (`budget` below), which fails a run that
-  breaks the budgets in [speed.md](speed.md). Its `needs` lists every other
-  job. The repo-standard check fails a workflow that lacks it.
+  breaks the budgets in [speed.md](speed.md) or where a job it needs
+  failed. Its `needs` lists every other job, so a job branch protection
+  doesn't require still blocks the merge. The repo-standard check fails a workflow that lacks it.
 - Red CI on `main` is fixed (or the cause reverted) before anything else
   merges. Whoever's change broke it owns the fix.
 - A failing job gets one re-run at most. "Flaky" is not a root cause: fix

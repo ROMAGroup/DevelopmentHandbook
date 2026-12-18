@@ -15,9 +15,10 @@ For each branch it prints one of:
               lines main does not match (added lines main lacks, removed
               lines main still has); a hint, not a proof
   unknown     git or GitHub failed for it; the reason follows
-Only `in-main` is safe to delete. It compares commits and exact patch IDs
-(spaces count), never how similar the text looks, so a fix that only
-removes or re-indents a line is never called merged.
+Only `in-main` is safe to delete. It compares commits by exact patch ID
+(spaces count) and where each change sits, never by how similar the text
+looks. When unsure it says not-in-main or unknown: it keeps a branch
+rather than lose one.
 Exit 0 always; it reports, the person or agent acting decides.
 Standard library and git only.
 """
@@ -31,12 +32,32 @@ import urllib.request
 
 
 def git(repo: str, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, input=stdin)
+    # surrogateescape keeps any bytes (Latin-1 text, a picture) exactly as
+    # they are, so patch IDs see the real change and nothing fails to decode.
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
+                          encoding="utf-8", errors="surrogateescape", input=stdin)
 
 
-def patch_ids(repo: str, diff: str) -> set[str]:
-    out = git(repo, "patch-id", "--verbatim", stdin=diff).stdout
-    return {line.split()[0] for line in out.splitlines() if line.strip()}
+def patch_ids(repo: str, log: str) -> set[str]:
+    """One key per commit in `git log -p --format='commit %H'` output: its
+    exact patch ID (spaces count) and where each hunk sits. Patch IDs alone
+    ignore line numbers, so the same edit to another copy of a repeated
+    block would match. A pick onto lines main has since moved then reads
+    as not merged, which only keeps a branch."""
+    ids = {}
+    for line in git(repo, "patch-id", "--verbatim", stdin=log).stdout.splitlines():
+        if line.strip():
+            pid, commit = line.split()
+            ids[commit] = pid
+    where: dict[str, list[str]] = {}
+    commit = None
+    for line in log.splitlines():
+        if line.startswith("commit "):
+            commit = line.split()[1]
+            where[commit] = []
+        elif commit and line.startswith("@@ "):
+            where[commit].append(line.split(" @@", 1)[0])
+    return {pid + "|" + ";".join(where.get(c, [])) for c, pid in ids.items()}
 
 
 def commit_patch_ids(repo: str, rev_range: str) -> set[str]:

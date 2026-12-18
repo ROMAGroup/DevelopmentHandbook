@@ -113,6 +113,53 @@ class Classify(unittest.TestCase):
         run(self.repo, "checkout", "-q", "main")
         self.assertEqual(bh.classify(self.repo, "main", "evil")[0], "not-in-main")
 
+    # Review of #68 at 6acca3e (AgentEvals #178): patch IDs ignore where a
+    # hunk sits, and text decoding failed on bytes that are not UTF-8.
+    def test_the_same_edit_in_a_repeated_block_elsewhere_is_not_a_merge(self):
+        block = "[fighter]\nspeed = 1\njump = 2\nweight = 3\nreach = 4\nhp = 5\n"
+        Path(self.repo, "t.toml").write_text(block * 3)
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "t")
+        fixed = block.replace("weight = 3\n", "weight = 3\nguard = 1\n")
+        self.branch("fix", "t.toml", block + fixed + block)
+        Path(self.repo, "t.toml").write_text(fixed + block + block)
+        run(self.repo, "commit", "-qam", "same line, first fighter")
+        self.assertEqual(bh.classify(self.repo, "main", "fix")[0], "not-in-main")
+
+    def test_the_same_edit_squash_merged_elsewhere_is_not_a_merge(self):
+        block = "[fighter]\nspeed = 1\njump = 2\nweight = 3\nreach = 4\nhp = 5\n"
+        Path(self.repo, "t.toml").write_text(block * 3)
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "t")
+        fixed = block.replace("weight = 3\n", "weight = 3\nguard = 1\n")
+        run(self.repo, "checkout", "-q", "-b", "fix", "main")
+        for text in (block + fixed + block, block + fixed + block + "# end\n"):
+            Path(self.repo, "t.toml").write_text(text)
+            run(self.repo, "commit", "-qam", "step")
+        run(self.repo, "checkout", "-q", "main")
+        Path(self.repo, "t.toml").write_text(fixed + block + block + "# end\n")
+        run(self.repo, "commit", "-qam", "same edit, first fighter")
+        self.assertEqual(bh.classify(self.repo, "main", "fix")[0], "not-in-main")
+
+    def test_a_non_utf8_file_in_main_does_not_hide_a_branch(self):
+        Path(self.repo, "l.txt").write_bytes("caf\xe9\n".encode("latin-1"))
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "l")
+        self.branch("fix", "a.txt", "two\n")
+        Path(self.repo, "l.txt").write_bytes("caf\xe9 au lait\n".encode("latin-1"))
+        run(self.repo, "commit", "-qam", "m")
+        self.assertEqual(bh.classify(self.repo, "main", "fix"), ("not-in-main", {"a.txt": 2}))
+
+    def test_a_branch_that_changes_a_binary_main_holds_is_classified(self):
+        Path(self.repo, "s.png").write_bytes(b"\x89PNG\x00one")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "s")
+        run(self.repo, "checkout", "-q", "-b", "fix", "main")
+        Path(self.repo, "s.png").write_bytes(b"\x89PNG\x00two")
+        run(self.repo, "commit", "-qam", "fix")
+        run(self.repo, "checkout", "-q", "main")
+        self.assertEqual(bh.classify(self.repo, "main", "fix")[0], "not-in-main")
+
     def test_added_lines_main_has_elsewhere_are_not_a_merge(self):
         Path(self.repo, "a.txt").write_text("one\ntwo\n")
         run(self.repo, "commit", "-qam", "two")

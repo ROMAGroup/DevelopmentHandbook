@@ -12,8 +12,8 @@
 | Studio work | Team, money, compliance, press, sales, marketing, run through the system. | Records live in Dashboard; business features come later. |
 
 Languages (studio lead, 2026-12-18): Rust first. AgentEvals is moving from
-Python to Rust so it starts almost instantly. SourceControl and Dashboard use
-no Python. Dashboard's screens are TypeScript; SourceControl's will be Flutter.
+Python to Rust so it starts almost instantly. SourceControl and Dashboard are
+dropping Python. Dashboard's screens are TypeScript; SourceControl's will be Flutter.
 Every screen can be read and driven by agents as well as people.
 
 Each area has an agent page with its exact rules. You don't need to read

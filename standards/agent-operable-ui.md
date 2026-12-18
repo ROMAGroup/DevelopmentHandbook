@@ -20,7 +20,8 @@ each stack meets it. Applies to Dashboard (web) and SourceControl
 - Logic lives below the UI. The screen only shows state and sends
   actions; the same actions exist without it (API or CLI).
 - A new control or screen without an id, a label and its place in the
-  state dump is not done. CI fails when any control lacks one.
+  state dump is not done. Each repo's CI is to fail when any
+  control lacks one; no repo has that check yet.
 - Each screen has at least one agent-driven test that changes something
   through the driver and checks the state dump, not pixels.
 - The state dump and event log are versioned (`roma.ui-state/1`) and

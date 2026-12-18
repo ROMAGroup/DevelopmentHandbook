@@ -184,6 +184,14 @@ def logins_of(pr, commits):
     return {p for p in people if p and p != "web-flow"}
 
 
+def bots_only(pr, commits):
+    """True when a bot opened the PR and wrote and committed every commit, so
+    no agent session could have written any of it."""
+    who = logins_of(pr, commits)
+    return bool(who) and all(w.endswith("[bot]") for w in who) and all(
+        (c.get("author") or {}).get("login") for c in commits)
+
+
 def reviewer_id(reviewer):
     """The session id in a `reviewer` field however it is written (bare id,
     link or trailer); a GitHub login as it is."""
@@ -200,6 +208,10 @@ def decide(lines, head, approvals, authors, merges_only_since, guards=(), record
     PR only adds review records to the ledger (records_only)."""
     if records and not guards:
         return "success", "only adds review records: they are the review"
+    if not authors:
+        # Nothing to tell the author's own pass from a reviewer's, so no pass
+        # can count (DevelopmentHandbook #76: an empty set let any pass in).
+        return "pending", "no author session: add a Claude-Session line to the commits and description"
     what = f"changes {guards[0]}" if guards and lines < LARGE_LINES else f"{lines} lines"
     usable = [a for a in approvals if reviewer_id(a["reviewer"]) not in authors]
     if not usable and approvals:
@@ -378,6 +390,9 @@ def check(repo, n, post=False, quiet=False):
         apps = [] if records else from_reviews(pages(f"/repos/{repo}/pulls/{n}/reviews"), reviewer)
     else:
         authors = sessions_of(pr, commits)
+        if not authors and bots_only(pr, commits):
+            # A bot's PR (Dependabot) has no session; its accounts stand in.
+            authors = logins_of(pr, commits)
         try:
             apps = [] if records else approvals_for(repo, n)
         except LedgerIncomplete:

@@ -17,6 +17,7 @@ def appr(sha=HEAD, reviewer="session_rev", result="pass", at="2026-12-12T10:00:0
             "reviewer": reviewer, "reviewed_at": at, "result": result, "notes": ""}
 
 
+AUTH = {"session_author"}
 never = lambda sha: False
 always = lambda sha: True
 
@@ -49,25 +50,25 @@ class Decide(unittest.TestCase):
     # after Driftlight #21 self-merged a regression at under 300 lines).
     def test_small_pr_with_no_verdict_waits(self):
         for lines in (0, 3, 299):
-            state, desc = g.decide(lines, HEAD, [], set(), never)
+            state, desc = g.decide(lines, HEAD, [], AUTH, never)
             self.assertEqual(state, "pending", lines)
             self.assertIn("waiting for independent review", desc)
 
     def test_small_pr_with_changes_requested_is_blocked(self):
-        state, desc = g.decide(52, HEAD, [appr(result="changes-requested")], set(), never)
+        state, desc = g.decide(52, HEAD, [appr(result="changes-requested")], AUTH, never)
         self.assertEqual(state, "failure")
         self.assertIn("changes requested", desc)
         # Merging main in afterwards does not clear it.
         self.assertEqual(g.decide(52, HEAD, [appr(sha=OLD, result="changes-requested")],
-                                  set(), always)[0], "failure")
+                                  AUTH, always)[0], "failure")
 
     def test_small_pr_with_a_pass_on_its_head_is_green(self):
-        state, desc = g.decide(52, HEAD, [appr()], set(), never)
+        state, desc = g.decide(52, HEAD, [appr()], AUTH, never)
         self.assertEqual(state, "success")
         self.assertIn("passed by session_rev", desc)
 
     def test_small_pr_with_a_pass_on_an_older_head_waits(self):
-        state, desc = g.decide(52, HEAD, [appr(sha=OLD)], set(), never)
+        state, desc = g.decide(52, HEAD, [appr(sha=OLD)], AUTH, never)
         self.assertEqual(state, "pending")
         self.assertIn("needs another pass", desc)
 
@@ -80,7 +81,7 @@ class Decide(unittest.TestCase):
                   "status": "added"}, {"filename": "reviews/2026-12-18-x-5.md", "status": "added"}]
         self.assertTrue(g.records_only(g.LEDGER, added))
         self.assertTrue(g.records_only(g.LEDGER.lower(), added))
-        self.assertEqual(g.decide(20, HEAD, [], set(), never, records=True)[0], "success")
+        self.assertEqual(g.decide(20, HEAD, [], AUTH, never, records=True)[0], "success")
         # Anything else in the ledger, or the same files elsewhere, waits.
         for files in ([dict(added[0], status="modified")], [dict(added[0], status="removed")],
                       [dict(added[0], status="renamed", previous_filename="harness/x.py")],
@@ -92,22 +93,22 @@ class Decide(unittest.TestCase):
         self.assertFalse(g.records_only("ROMAGroup/SourceControl", added))
 
     def test_large_pr_waits(self):
-        state, desc = g.decide(300, HEAD, [], set(), never)
+        state, desc = g.decide(300, HEAD, [], AUTH, never)
         self.assertEqual(state, "pending")
         self.assertIn("waiting for independent review", desc)
 
     def test_pass_on_head(self):
-        self.assertEqual(g.decide(900, HEAD, [appr()], set(), never)[0], "success")
+        self.assertEqual(g.decide(900, HEAD, [appr()], AUTH, never)[0], "success")
 
     def test_changes_requested_fails(self):
-        self.assertEqual(g.decide(900, HEAD, [appr(result="changes-requested")], set(), never)[0],
+        self.assertEqual(g.decide(900, HEAD, [appr(result="changes-requested")], AUTH, never)[0],
                          "failure")
 
     def test_latest_review_on_head_wins(self):
         apps = [appr(result="changes-requested", at="2026-12-12T09:00:00Z"), appr()]
-        self.assertEqual(g.decide(900, HEAD, apps, set(), never)[0], "success")
+        self.assertEqual(g.decide(900, HEAD, apps, AUTH, never)[0], "success")
         apps = [appr(at="2026-12-12T09:00:00Z"), appr(result="changes-requested")]
-        self.assertEqual(g.decide(900, HEAD, apps, set(), never)[0], "failure")
+        self.assertEqual(g.decide(900, HEAD, apps, AUTH, never)[0], "failure")
 
     def test_own_session_cannot_approve(self):
         state, desc = g.decide(900, HEAD, [appr(reviewer="session_me")], {"session_me"}, never)
@@ -123,8 +124,8 @@ class Decide(unittest.TestCase):
             self.assertEqual(state, "pending", written)
 
     def test_old_pass_holds_only_through_merges(self):
-        self.assertEqual(g.decide(900, HEAD, [appr(sha=OLD)], set(), always)[0], "success")
-        state, desc = g.decide(900, HEAD, [appr(sha=OLD)], set(), never)
+        self.assertEqual(g.decide(900, HEAD, [appr(sha=OLD)], AUTH, always)[0], "success")
+        state, desc = g.decide(900, HEAD, [appr(sha=OLD)], AUTH, never)
         self.assertEqual(state, "pending")
         self.assertIn("new commits", desc)
 
@@ -133,10 +134,10 @@ class Decide(unittest.TestCase):
         # that only merged main). Merging main again must not revive the pass.
         apps = [appr(sha=OLD, at="2026-12-12T09:00:00Z"),
                 appr(sha=OLD, result="changes-requested", at="2026-12-12T10:00:00Z")]
-        self.assertNotEqual(g.decide(900, HEAD, apps, set(), always)[0], "success")
+        self.assertNotEqual(g.decide(900, HEAD, apps, AUTH, always)[0], "success")
         apps = [appr(sha=OLD, at="2026-12-12T09:00:00Z"),
                 appr(sha="c" * 40, result="changes-requested", at="2026-12-12T10:00:00Z")]
-        self.assertNotEqual(g.decide(900, HEAD, apps, set(), always)[0], "success")
+        self.assertNotEqual(g.decide(900, HEAD, apps, AUTH, always)[0], "success")
 
 
 BOT = "roma-reviewer[bot]"
@@ -146,6 +147,42 @@ def review(login=BOT, state="APPROVED", sha=HEAD, at="2026-12-12T10:00:00Z"):
     return {"user": {"login": login}, "state": state, "commit_id": sha, "submitted_at": at}
 
 
+class NoAuthorSession(unittest.TestCase):
+    # DevelopmentHandbook #76: with no Claude-Session line the author set was
+    # empty, so the author's own pass counted as independent.
+    def test_an_empty_author_set_never_succeeds(self):
+        for apps in ([], [appr()], [appr(sha=OLD)], [appr(reviewer="session_author")]):
+            for merged in (never, always):
+                state, desc = g.decide(5, HEAD, apps, set(), merged)
+                self.assertEqual(state, "pending", apps)
+                self.assertIn("no author session", desc)
+
+    def test_record_only_prs_still_need_no_session(self):
+        self.assertEqual(g.decide(5, HEAD, [], set(), never, records=True)[0], "success")
+
+    def test_a_pr_with_no_session_line_finds_none(self):
+        pr = {"body": "Fixes a typo.", "user": {"login": "roma-agent"}}
+        commits = [{"commit": {"message": "Fix typo"}, "author": {"login": "roma-agent"}}]
+        self.assertEqual(g.sessions_of(pr, commits), set())
+        self.assertFalse(g.bots_only(pr, commits))
+
+    def test_a_bot_only_pr_uses_its_accounts(self):
+        pr = {"user": {"login": "dependabot[bot]"}}
+        commits = [{"author": {"login": "dependabot[bot]"}, "committer": {"login": "web-flow"}}]
+        self.assertTrue(g.bots_only(pr, commits))
+        authors = g.logins_of(pr, commits)
+        self.assertEqual(g.decide(5, HEAD, [appr()], authors, never)[0], "success")
+
+    def test_an_agent_commit_on_a_bot_pr_is_not_bot_only(self):
+        pr = {"user": {"login": "dependabot[bot]"}}
+        for extra in ({"author": {"login": "roma-agent"}, "committer": {"login": "web-flow"}},
+                      {"author": None, "committer": {"login": "web-flow"}},
+                      {"author": {"login": "dependabot[bot]"}, "committer": {"login": "roma-agent"}}):
+            commits = [{"author": {"login": "dependabot[bot]"}, "committer": {"login": "web-flow"}},
+                       extra]
+            self.assertFalse(g.bots_only(pr, commits), extra)
+
+
 class IdentityMode(unittest.TestCase):
     def test_only_the_reviewer_identity_counts(self):
         reviews = [review(login="PranavDharanipathy"), review(login="roma-agent"),
@@ -153,7 +190,7 @@ class IdentityMode(unittest.TestCase):
                    review(state="DISMISSED"), review(state="CHANGES_REQUESTED", at="2026-12-12T09:00:00Z")]
         got = g.from_reviews(reviews, BOT)
         self.assertEqual([a["result"] for a in got], ["changes-requested"])
-        self.assertEqual(g.decide(900, HEAD, g.from_reviews([review()], BOT), set(), never)[0],
+        self.assertEqual(g.decide(900, HEAD, g.from_reviews([review()], BOT), AUTH, never)[0],
                          "success")
 
     def test_a_review_by_an_author_never_counts(self):
@@ -170,10 +207,10 @@ class IdentityMode(unittest.TestCase):
                  {"filename": "docs/.github/x.md"}]
         guards = g.guarded(files)
         self.assertEqual(guards, [".github/workflows/review-gate.yml", "tools/review_gate.py"])
-        state, desc = g.decide(3, HEAD, [], set(), never, guards)
+        state, desc = g.decide(3, HEAD, [], AUTH, never, guards)
         self.assertEqual(state, "pending")
         self.assertIn("changes .github/workflows/review-gate.yml", desc)
-        self.assertEqual(g.decide(3, HEAD, g.from_reviews([review()], BOT), set(), never,
+        self.assertEqual(g.decide(3, HEAD, g.from_reviews([review()], BOT), AUTH, never,
                                   guards)[0], "success")
 
     def test_small_pr_that_changes_deploy_files_needs_a_pass_in_both_modes(self):
@@ -185,7 +222,7 @@ class IdentityMode(unittest.TestCase):
         self.assertEqual(g.guarded(files), [".github/workflows/ci.yml", ".github/workflows/deploy.yml",
                                             ".github/workflows/deploy/x.yml", "deploy/fly/pipeline.sh"])
         guards = g.guarded(files, identity=False)
-        state, desc = g.decide(3, HEAD, [], set(), never, guards)
+        state, desc = g.decide(3, HEAD, [], AUTH, never, guards)
         self.assertEqual(state, "pending")
         self.assertIn("changes .github/workflows/deploy.yml", desc)
         self.assertEqual(g.guarded([{"filename": "src/deploy.rs"}], identity=False), [])

@@ -20,7 +20,8 @@ small PR self-merged a regression before its review finished (Driftlight
 - Never write an approval for your own PR, and never merge around the gate.
 - Authors and reviewers end every commit and PR description with
   `Claude-Session: https://claude.ai/code/<session id>`: the gate tells
-  them apart.
+  them apart. No line: pending (a bot-only PR, like Dependabot's, uses
+  its accounts).
 - The gate's job turning green is not a pass: the `review-gate` status is.
   Branch protection requires it, with every other check and an up-to-date
   branch, so auto-merge (code-review.md, Merging) waits for it.
@@ -31,7 +32,7 @@ small PR self-merged a regression before its review finished (Driftlight
 ## Keep PRs small
 - Split work into PRs under 300 lines (lock files, `results/`, `reviews/`
   and pictures don't count) that each build and pass on their own: data
-  model, then logic, then UI, then docs. Small PRs are reviewed faster.
+  model, then logic, then UI, then docs. Small PRs review faster.
 - Never split so that `main` breaks between PRs, or to dodge the gate.
 - Waiting on review? Start the next task.
 

@@ -18,7 +18,8 @@ rule in this handbook changes.
 Ask the studio lead before you:
 - add a repo, a shared library or anything used by more than one repo,
 - change scope beyond About's listed priorities,
-- deploy, publish, spend money or contact anyone outside the studio,
+- deploy by hand, add a service or deploy pipeline, publish, spend money
+  or contact anyone outside the studio ([deploys.md](deploys.md)),
 - make a breaking change to an interface another repo reads,
 - change a rule in this handbook or raise a budget in [speed.md](speed.md),
 - choose anything listed under "Open decisions" on any page.

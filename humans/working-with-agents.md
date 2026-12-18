@@ -18,8 +18,17 @@ Agents (Claude Code, Codex CLI, Gemini CLI) write most of ROMA's code.
 - Updates these human pages when it changes a rule you need to know.
 
 ## What it won't do without the studio lead
-Deploy or publish anything, spend money, contact anyone outside the studio,
-make a decision marked `TODO(<owner>)`, or create a new repo.
+Deploy by hand or set up a new service, publish anything, spend money,
+contact anyone outside the studio, make a decision marked
+`TODO(<owner>)`, or create a new repo.
+
+## Deploys
+A service with a deploy pipeline (Rivet) deploys itself when a change
+lands on `main` and CI passes: it checks its health and rolls itself back
+if something is wrong. You own the switch: set the repository variable
+`RIVET_DEPLOY` to `off` and nothing new deploys. You also own its token,
+its `production` environment and the first deploy. Agents never deploy by
+hand. A change to deploy files always waits for the independent reviewer.
 
 ## Reviewing what agents did
 - Read the pull request's "How it was tested". No output means not proven.

@@ -52,8 +52,8 @@ Measures how well agents make games. Priority 3.
 - Anything not meant to be public requires login
   ([security.md](../standards/security.md)).
 - Store no more personal data than the feature needs.
-- Deploys are repeatable from the repo's docs, not from memory.
+- Deploys are repeatable from the repo's docs, not from memory, and run
+  only through the repo's pipeline ([deploys.md](../standards/deploys.md)).
 
 ## Open decisions
 - Hosting for Dashboard and Website. No default; never in a repo.
-- Who can deploy, and where. Default: only with the studio lead's go-ahead.

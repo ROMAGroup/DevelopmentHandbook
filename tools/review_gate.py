@@ -28,7 +28,9 @@ Identity mode (standards/agent-identities.md): when REVIEWER_LOGIN is set, the
 ledger files are ignored. Only GitHub reviews submitted by that login (the
 reviewer's GitHub App, `<slug>[bot]`) count, never one by the PR's author or
 a commit's author, and a PR that changes GUARDED paths (the gate and CI
-themselves) needs a pass whatever its size.
+themselves) needs a pass whatever its size. In both modes a PR that changes
+DEPLOYS paths (a deploy workflow or deploy script, which hold production
+credentials) needs a pass whatever its size (standards/deploys.md).
 Standard library only.
 """
 
@@ -52,6 +54,7 @@ APPROVALS = "reviews/approvals"
 SCHEMA = "roma.review-approval/1"
 CONTEXT = "review-gate"
 GUARDED = re.compile(r"^\.github/|^tools/review_gate\.py$")
+DEPLOYS = re.compile(r"^deploy/|^\.github/workflows/deploy[^/]*\.ya?ml$")
 REVIEW_STATES = {"APPROVED": "pass", "CHANGES_REQUESTED": "changes-requested"}
 SESSION = re.compile(r"claude\.ai/code/(session_\w+)|Claude-Session:\s*\S*?(session_\w+)")
 API_TRIES = 3
@@ -132,9 +135,11 @@ def valid_approval(a, repo, pr):
     return errs
 
 
-def guarded(files):
-    """Changed files that control the gate or CI: these need a pass at any size."""
-    return sorted(f["filename"] for f in files if GUARDED.search(f["filename"]))
+def guarded(files, identity=True):
+    """Changed files that need a pass at any size: deploy files always, and in
+    identity mode also the files that control the gate or CI."""
+    return sorted(f["filename"] for f in files
+                  if DEPLOYS.search(f["filename"]) or (identity and GUARDED.search(f["filename"])))
 
 
 def from_reviews(reviews, reviewer_login):
@@ -327,7 +332,7 @@ def check(repo, n, post=False, quiet=False):
     lines = counted_lines(files)
     commits = pages(f"/repos/{repo}/pulls/{n}/commits")
     reviewer = os.environ.get("REVIEWER_LOGIN", "").strip()
-    guards = guarded(files) if reviewer else []
+    guards = guarded(files, identity=bool(reviewer))
     needs = lines >= LARGE_LINES or guards
     if reviewer:
         authors = logins_of(pr, commits)

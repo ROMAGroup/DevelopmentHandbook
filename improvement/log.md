@@ -630,7 +630,8 @@ PRs; link them. Keep entries short.
   and it has no open PRs or issues. RivetGA started posting "Rivet:
   Change Passport" check runs on Rivet and handbook PRs today; automatic
   deploys wait on the studio lead's GitHub setup (Rivet docs/fly.md).
-  `rivet passport --help` failed with "needs a value" (fixed, Rivet #27).
+  `rivet passport --help` failed with "needs a value" (fix in Rivet
+  #27, not merged when this was written).
 - Measured: the passport on each ROMA repo's last merge takes 0.15 to
   0.21 s; `cargo install` from GitHub takes about a minute.
 - Change: [rivet.md](../standards/rivet.md): agents run the passport

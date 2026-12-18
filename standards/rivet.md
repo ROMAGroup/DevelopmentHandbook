@@ -17,7 +17,7 @@ About a minute; then `rivet --help`. Update by running it again.
   the tests you ran under "How it was tested".
 - Read "Downstream consumers": code that uses what you changed. A changed
   function with consumers needs a test through one of them, or a reason.
-- "Unknowns" are what Rivet could not see. Check them by hand.
+- "What Rivet could not determine": check each item by hand.
 - The passport adds to the repo's own check command; it never replaces
   it. Run that command as the repo's `AGENTS.md` says.
 

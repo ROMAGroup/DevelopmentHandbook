@@ -16,9 +16,8 @@ For each branch it prints one of:
               lines main still has); a hint, not a proof
   unknown     git or GitHub failed for it; the reason follows
 Only `in-main` is safe to delete. It compares commits and exact patch IDs
-(spaces count), never
-how similar the text looks, so a fix that only removes or re-indents a line
-is never called merged.
+(spaces count), never how similar the text looks, so a fix that only
+removes or re-indents a line is never called merged.
 Exit 0 always; it reports, the person or agent acting decides.
 Standard library and git only.
 """

@@ -46,7 +46,10 @@ Git until that replaces it.
 - Reviewers never push a branch of failing tests. The tests go in the
   `notes` of their changes-requested record in AgentEvals
   ([review-before-merge.md](review-before-merge.md)); the fix's author
-  copies them from there into the fix PR so they land in `main`.
+  copies them from there into the fix PR so they land in `main`, in a
+  commit under the author's own session id. Never cherry-pick a
+  reviewer's commit: its `Claude-Session:` line makes the reviewer a
+  co-author, who then can't pass the PR (SourceControl #68).
 - Delete your own branch once it merges or is abandoned, where your
   session can; where it can't, the repo's "Automatically delete head
   branches" setting does. The first improvement run of each day runs the

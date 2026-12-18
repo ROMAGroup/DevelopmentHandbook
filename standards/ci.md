@@ -27,8 +27,8 @@ pushes to `main`. CI is the gate every change passes before it merges.
   every user's job.
 - **macOS testing is paused** (studio lead, 2026-12-18) until a Mac tester
   is hooked up: no workflow runs a macOS test job, and no rule waits on a
-  macOS run. Turn a paused job off, don't delete it, and keep macOS code and
-  tests. A PR whose change differs on macOS says "macOS: not tested
+  macOS run. Turn a paused job off with a note on how to turn it back on,
+  don't delete it, and keep macOS code and tests. A PR whose change differs on macOS says "macOS: not tested
   (paused)". Windows and Linux runs stay as they are.
 - Pin actions to a major version (`actions/checkout@v7`). Give workflows the
   least `permissions` they need. Never print secrets in logs.

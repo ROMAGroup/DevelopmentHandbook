@@ -30,13 +30,17 @@ pipeline, never by hand (studio lead, 2026-12-14). Example:
   with a case for every decision it makes.
 
 ## Changing a pipeline
-- A PR that changes `deploy/` or `.github/workflows/deploy*.yml` waits for
-  the independent reviewer whatever its size (`tools/review_gate.py`), so
-  no self-merged change can misuse the token.
+- A PR that changes `deploy/`, `.github/workflows/deploy*.yml` or the
+  host's config (`fly.toml`, which sets what the service costs) waits for
+  the independent reviewer whatever its size, renames included
+  (`tools/review_gate.py`).
+- That covers those files only. Any workflow on `main` can name the
+  `production` environment, so never add one that does outside them; only
+  a required reviewer on the environment stops it outright.
 - A new pipeline is a new deploy path: the studio lead sets up its token,
   environment and kill switch before it does anything.
 
 ## Open decisions
 - Required reviewer on `production` environments. Default: the studio
-  lead's choice per repo; without one, the rule above is all that stops a
-  hand-started deploy.
+  lead's choice per repo; without one, the rules above are all that stop a
+  hand-started deploy or another workflow using the token.

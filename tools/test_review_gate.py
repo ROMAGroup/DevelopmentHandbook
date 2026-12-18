@@ -146,6 +146,8 @@ class IdentityMode(unittest.TestCase):
         self.assertEqual(state, "pending")
         self.assertIn("changes .github/workflows/deploy.yml", desc)
         self.assertEqual(g.guarded([{"filename": "src/deploy.rs"}], identity=False), [])
+        self.assertEqual(g.guarded([{"filename": ".github/workflows/deploy-preview.yml"}],
+                                   identity=False), [".github/workflows/deploy-preview.yml"])
 
 
 class DeployGuardHoles(unittest.TestCase):

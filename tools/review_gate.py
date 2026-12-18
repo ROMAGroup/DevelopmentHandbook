@@ -139,8 +139,9 @@ def valid_approval(a, repo, pr):
 
 
 def guarded(files, identity=True):
-    """Changed files that need a pass at any size: deploy files always, and in
-    identity mode also the files that control the gate or CI."""
+    """Changed files the description names: deploy files always, and in
+    identity mode also the files that control the gate or CI. Every PR needs
+    a pass; these are never review records."""
     def hit(name):
         return DEPLOYS.search(name) or (identity and GUARDED.search(name))
     # A rename is listed under its new name; the old one counts too, or a
@@ -351,7 +352,12 @@ def check(repo, n, post=False, quiet=False):
     commits = pages(f"/repos/{repo}/pulls/{n}/commits")
     reviewer = os.environ.get("REVIEWER_LOGIN", "").strip()
     guards = guarded(files, identity=bool(reviewer))
-    records = records_only(repo, files)
+    # Ledger mode only: in identity mode a pass is a GitHub review, so no
+    # record PR loops. And only when the listing is whole: GitHub lists at
+    # most 3000 files, so a longer PR could hide a code change after 3000
+    # added records. An unknown count is not whole either.
+    records = (not reviewer and records_only(repo, files)
+               and pr.get("changed_files") == len(files))
     if reviewer:
         authors = logins_of(pr, commits)
         apps = [] if records else from_reviews(pages(f"/repos/{repo}/pulls/{n}/reviews"), reviewer)

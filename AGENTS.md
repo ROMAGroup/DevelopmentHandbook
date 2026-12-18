@@ -89,10 +89,9 @@ These apply everywhere. Pages above add detail; none of them relax these.
    pull the latest locally, test and edit there, then push. The repo is the
    only hand-off ([where-work-runs.md](standards/where-work-runs.md)).
 7. **Agents merge their own PRs**, with no confirmation and no human review
-   (About's AGENTS.md, 2026-12-12). **Every PR, any size, waits for the
-   independent AI reviewer's pass on its head first** (studio lead,
-   2026-12-18), so keep PRs small and start the review as soon as you push
-   ([review-before-merge.md](standards/review-before-merge.md)); put your
+   (About's AGENTS.md, 2026-12-12). **Every PR, any size, first waits for
+   the independent AI reviewer's pass**: keep PRs small and start the
+   review on push ([review-before-merge.md](standards/review-before-merge.md)); put your
    session id in every commit and PR. Self-review the branch's changes
    against the current `main` and fix any conflict or failing check; then
    **Squash and merge** (never a merge commit or rebase); then delete the
@@ -117,7 +116,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `improvement/` | The standing improvement directive and the running log of cycles. |
 | `tools/check.py` | Checks this handbook: links resolve, pages are reachable and within budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
-| `tools/review_gate.py` | Sets the `review-gate` status: large PRs wait for the independent AI reviewer ([review-before-merge.md](standards/review-before-merge.md)). Repos run it through `.github/workflows/review-gate.yml`. |
+| `tools/review_gate.py` | Sets the `review-gate` status: every PR waits for the independent AI reviewer ([review-before-merge.md](standards/review-before-merge.md)). Repos run it via `review-gate.yml`. |
 | `tools/ci_budget.py` | Fails a CI run whose jobs got too slow ([speed.md](standards/speed.md)). Repos run it through `.github/workflows/ci-budget.yml`. |
 
 ## Keeping this handbook updated

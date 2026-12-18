@@ -85,7 +85,9 @@ class Decide(unittest.TestCase):
         for files in ([dict(added[0], status="modified")], [dict(added[0], status="removed")],
                       [dict(added[0], status="renamed", previous_filename="harness/x.py")],
                       added + [{"filename": "harness/gate.py", "status": "added"}],
-                      [{"filename": "results/x.json", "status": "added"}], []):
+                      [{"filename": "results/x.json", "status": "added"}],
+                      [{"filename": "reviewsx/tool.py", "status": "added"}],
+                      [{"filename": "reviews", "status": "added"}], []):
             self.assertFalse(g.records_only(g.LEDGER, files), files)
         self.assertFalse(g.records_only("ROMAGroup/SourceControl", added))
 
@@ -231,11 +233,18 @@ class DeployGuardHoles(unittest.TestCase):
 class EveryPrWaits(unittest.TestCase):
     """The wiring in check(): a small PR fetches its verdicts and waits."""
 
-    def run_check(self, repo, files, ledger):
+    RECORD = {"filename": "reviews/approvals/romagroup-x-5-aaaaaaaaaaaa.json",
+              "status": "added", "additions": 9, "deletions": 0}
+
+    def run_check(self, repo, files, ledger, changed=None, reviewer=""):
         from unittest import mock
+        pr = {"head": {"sha": HEAD}, "base": {"ref": "main"},
+              "body": "https://claude.ai/code/session_author"}
+        if changed != "absent":
+            pr["changed_files"] = len(files) if changed is None else changed
         calls = {
-            f"/repos/{repo}/pulls/5": {"head": {"sha": HEAD}, "base": {"ref": "main"},
-                                       "body": "https://claude.ai/code/session_author"},
+            f"/repos/{repo}/pulls/5": pr,
+            f"/repos/{repo}/pulls/5/reviews": [],
             f"/repos/{repo}/pulls/5/files": files,
             f"/repos/{repo}/pulls/5/commits": [],
         }
@@ -244,7 +253,7 @@ class EveryPrWaits(unittest.TestCase):
         def approvals(r, n):
             fetched.append((r, n))
             return ledger
-        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": ""}), \
+        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": reviewer}), \
                 mock.patch.object(g, "approvals_for", approvals), \
                 mock.patch.object(g, "api", lambda path, method="GET", body=None:
                                   calls.get(path.split("?")[0])):
@@ -259,9 +268,21 @@ class EveryPrWaits(unittest.TestCase):
                                         [appr(result="changes-requested")])[0], "failure")
 
     def test_a_records_only_ledger_pr_goes_green_without_a_verdict(self):
-        files = [{"filename": "reviews/approvals/romagroup-x-5-aaaaaaaaaaaa.json",
-                  "status": "added", "additions": 9, "deletions": 0}]
-        self.assertEqual(self.run_check(g.LEDGER, files, []), ("success", []))
+        self.assertEqual(self.run_check(g.LEDGER, [self.RECORD], []), ("success", []))
+
+    def test_a_cut_short_file_list_is_never_records_only(self):
+        # Review of #69 (AgentEvals #194): GitHub lists at most 3000 files of
+        # a PR, so 3000 added records could hide a code change listed after
+        # them. The PR's own count must match the listing, and a missing
+        # count is not a match.
+        self.assertEqual(self.run_check(g.LEDGER, [self.RECORD], [], changed=3001)[0], "pending")
+        self.assertEqual(self.run_check(g.LEDGER, [self.RECORD], [], changed="absent")[0],
+                         "pending")
+
+    def test_identity_mode_has_no_records_exemption(self):
+        # There a pass is a GitHub review, so a record PR needs no loop break.
+        self.assertEqual(self.run_check(g.LEDGER, [self.RECORD], [], reviewer="rev[bot]")[0],
+                         "pending")
 
 
 class Records(unittest.TestCase):

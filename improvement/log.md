@@ -30,7 +30,11 @@ PRs; link them. Keep entries short.
   session_01DUMY7s5re5KsPtFecWwjd6.
 - Change: SourceControl #59 (audit A1, A3): a test or assertion moved into
   a comment or string, or a test file made binary by one NUL byte, now
-  blocks an agent's commit. Waits for the review gate.
+  blocks an agent's commit. Merged 2026-12-18 (squash 8f107cd) after
+  eight independent review rounds; the reviews found more ways to hide a
+  test (comment prefixes, nested and spliced comments, Kotlin templates),
+  each fixed with a pinned test. Left open: SourceControl #65 (a test
+  renamed and weakened in a source file only warns).
 - Baseline: 10 attack cases, 0 caught. Result: all caught. Replay of five
   repos' history: same blocking findings before and after, so no new false
   blocks. `analyze` on a 691 KB test file: 43-48 ms -> 66-80 ms.

@@ -25,6 +25,11 @@ pushes to `main`. CI is the gate every change passes before it merges.
   until the first repo used it. GitHub loads every action in a job before
   it starts, even one whose step is skipped, so a broken action fails
   every user's job.
+- **macOS testing is paused** (studio lead, 2026-12-18) until a Mac tester
+  is hooked up: no workflow runs a macOS test job, and no rule waits on a
+  macOS run. Turn a paused job off, don't delete it, and keep macOS code and
+  tests. A PR whose change differs on macOS says "macOS: not tested
+  (paused)". Windows and Linux runs stay as they are.
 - Pin actions to a major version (`actions/checkout@v7`). Give workflows the
   least `permissions` they need. Never print secrets in logs.
 - Every repo, code or not, runs the shared repo-standard check: the files

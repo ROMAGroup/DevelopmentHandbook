@@ -1,6 +1,7 @@
 name: ci-budget
 
-# Reusable job that fails a CI run whose jobs got too slow (standards/speed.md).
+# Reusable job that fails a CI run whose jobs got too slow (standards/speed.md)
+# or where a job it needs failed, so its `needs` are binding.
 # Add it as the last job of a repo's workflow, needing every other job:
 #
 #   jobs:

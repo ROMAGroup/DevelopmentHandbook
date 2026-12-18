@@ -9,6 +9,8 @@ this run's jobs from the GitHub API and:
   time when at least one job was running,
 - fails if a job other than this one is still running, because a job that is
   not in this job's `needs` would escape the budget,
+- fails if a job it needs failed, timed out or was cancelled, because this
+  job is the required check that makes the others binding,
 - warns (never fails) when a job took more than twice its usual time on the
   default branch, since shared runners are too noisy to fail on that.
 
@@ -36,6 +38,7 @@ BASELINE_RUNS = 5
 SLOWER_RATIO = 2.0  # warn when a job takes this many times its usual time...
 SLOWER_SECONDS = 30  # ...and at least this many seconds more
 API_TRIES = 3
+FAILED = ("failure", "timed_out", "cancelled")  # job conclusions that fail the run
 # What a flaky connection raises (URLError and timeouts are OSErrors).
 API_ERRORS = (OSError, http.client.HTTPException)
 
@@ -124,6 +127,7 @@ def measure(jobs: list[dict], attempt: int | None = None) -> tuple[list[dict], l
         ]
         done.append({
             "name": job.get("name", "?"),
+            "conclusion": job.get("conclusion"),
             "seconds": secs,
             "start": job["started_at"],
             "end": job["completed_at"],
@@ -164,6 +168,8 @@ def evaluate(jobs, baseline, max_job: float, max_run: float, attempt: int | None
         )
     for job in sorted(done, key=lambda j: -j["seconds"]):
         secs, name, base = job["seconds"], job["name"], usual.get(job["name"])
+        if job.get("conclusion") in FAILED:
+            errors.append(f"job '{name}' ended {job['conclusion']}; fix it before merging.")
         if secs > max_job:
             errors.append(
                 f"job '{name}' took {secs:.0f}s, over the {max_job:.0f}s budget. "

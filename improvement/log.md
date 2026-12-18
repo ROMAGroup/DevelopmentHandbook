@@ -624,3 +624,18 @@ PRs; link them. Keep entries short.
   branch hygiene in [git.md](../standards/git.md#branch-hygiene) with
   `tools/branch_hygiene.py`, playtest rules in
   [game-ship.md](../areas/game-ship.md).
+
+## 2026-12-18 · Rivet and handbook · put Rivet to use before it is hosted
+- Found: Rivet builds, its 50 test groups and deploy-pipeline tests pass,
+  and it has no open PRs or issues. RivetGA started posting "Rivet:
+  Change Passport" check runs on Rivet and handbook PRs today; automatic
+  deploys wait on the studio lead's GitHub setup (Rivet docs/fly.md).
+  `rivet passport --help` failed with "needs a value" (fix in Rivet
+  #27, not merged when this was written).
+- Measured: the passport on each ROMA repo's last merge takes 0.15 to
+  0.21 s; `cargo install` from GitHub takes about a minute.
+- Change: [rivet.md](../standards/rivet.md): agents run the passport
+  before every PR and in review, and run the tests it lists.
+  [code-review.md](../standards/code-review.md) points to it.
+- Not done: a passport CI job. It would only print, which
+  [speed.md](../standards/speed.md) rules out; open decision in rivet.md.

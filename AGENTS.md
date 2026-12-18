@@ -64,13 +64,12 @@ apart.
 | Studio records, About, or business work (team, money, press, sales) | [areas/studio.md](areas/studio.md) |
 | Building or changing any screen people use | [areas/ui.md](areas/ui.md) |
 | An AI agent, or running agents on ROMA work | [areas/agents.md](areas/agents.md) |
-| Running continuous improvement cycles (re-read both at the start of every session and after context compaction) | [improvement/directive.md](improvement/directive.md), [improvement/log.md](improvement/log.md) |
+| Running improvement cycles (re-read both at every session start and after compaction) | [improvement/directive.md](improvement/directive.md), [improvement/log.md](improvement/log.md) |
 | Touching more than one repo | [About/working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md) |
 | Creating or setting up a repo | [standards/repos.md](standards/repos.md), [templates/](templates/) |
 | Adding CI | [standards/ci.md](standards/ci.md) |
 | Writing docs | [standards/documentation.md](standards/documentation.md) |
-| Cutting a release or versioning an interface | [standards/releases.md](standards/releases.md) |
-| Deploying a service, or changing a deploy pipeline | [standards/deploys.md](standards/deploys.md) |
+| Cutting a release, versioning an interface, or deploying | [standards/releases.md](standards/releases.md), [deploys.md](standards/deploys.md) |
 
 ## Rules for every ROMA repo
 These apply everywhere. Pages above add detail; none of them relax these.
@@ -134,6 +133,6 @@ These apply everywhere. Pages above add detail; none of them relax these.
   split detail into a linked page rather than growing one.
 - When a decision is made, replace its item with the rule and delete it.
 - When a rule changes, update every page that mentions it in the same PR.
-- Add a page only when a real rule needs a home. Link it from the table above.
+- Add a page only when a real rule needs a home; link it from the table.
 - Run `python3 tools/check.py` before every PR, and
   `python3 -m unittest discover -s tools` after changing a tool. CI runs both.

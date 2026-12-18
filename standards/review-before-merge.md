@@ -1,23 +1,22 @@
 # Review before merge
 
-Large PRs merge only after an independent AI reviewer passes them; small
-PRs self-merge as before. All review is done by AI agents: no human review
-and no GitHub approval is ever required (studio lead, 2026-12-12).
+Every PR, any size, merges only after an independent AI reviewer passes
+it. Review is by AI agents only: no human review or GitHub approval
+(studio lead, 2026-12-12; all sizes 2026-12-18).
 
 ## Why
-Review of 28 merged PRs found a defect in 15: 12 of 17 at 300+ changed
-lines, 3 of 11 under. CI caught almost none.
+Review of 28 merged PRs found a defect in 15. CI caught almost none. A
+small PR self-merged a regression before its review finished (Driftlight
+#21), so small PRs wait too.
 
 ## The rule
-- A PR is **large** at 300 or more changed lines, not counting lock files,
-  `results/`, `reviews/` and pictures (`tools/review_gate.py`), or if it
-  changes deploy files ([deploys.md](deploys.md)).
-- A large PR merges only when the `review-gate` status is green: a reviewer
+- A PR merges only when the `review-gate` status is green: a reviewer
   session that is not the PR's author has written a `pass` record for its
-  head commit. Merging `main` in afterwards keeps the pass: the gate replays
-  the reviewed head merged with that `main` and needs the same tree. Any
-  other new commit, an edit inside a merge, or a conflict resolution needs
-  another pass. `changes-requested` turns it red.
+  head. No record: pending. Merging `main` in keeps the pass (the gate
+  replays it and needs the same tree); any other new commit, merge edit or
+  conflict fix needs another. `changes-requested` turns it red.
+- Exception: an AgentEvals PR that only adds files under `reviews/` is
+  the review itself and needs none. Editing or removing a record does.
 - Never write an approval for your own PR, and never merge around the gate.
 - Authors and reviewers end every commit and PR description with
   `Claude-Session: https://claude.ai/code/<session id>`: the gate tells
@@ -30,9 +29,9 @@ lines, 3 of 11 under. CI caught almost none.
   ([template](../templates/workflows/review-gate.yml)).
 
 ## Keep PRs small
-- Split work into PRs under 300 lines that each build and pass on their
-  own: data model, then logic, then UI, then docs. Small PRs skip the queue
-  and had a quarter of the defect rate.
+- Split work into PRs under 300 lines (lock files, `results/`, `reviews/`
+  and pictures don't count) that each build and pass on their own: data
+  model, then logic, then UI, then docs. Small PRs are reviewed faster.
 - Never split so that `main` breaks between PRs, or to dodge the gate.
 - Waiting on review? Start the next task.
 
@@ -71,4 +70,4 @@ lines, 3 of 11 under. CI caught almost none.
   hunk by hunk; a merge that moves a line within its hunk is not seen.
 
 ## Open decisions
-- Threshold: 300 lines. Default: revisit when 50 more PRs are reviewed.
+- Size guide: 300 lines. Default: revisit when 50 more PRs are reviewed.

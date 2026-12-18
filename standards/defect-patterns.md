@@ -33,8 +33,9 @@ a test.
 - **Test the near misses too.** A comment that mentions a job is not the
   job; `Revert "Add a thing to the menu"` is not a revert of "Add a thing";
   another repo's `/pull/16` is not this repo's #16.
-- **Parse or normalise, then match.** Expand `{a,b}`, drop ignored
-  spaces, resolve `..` and absolute paths. Seen: `{./a}`, `#[ ignore ]`.
+- **Parse or normalise, then match.** Expand `{a,b}` and `[x]` classes,
+  drop ignored spaces, resolve `..` and absolute paths. Seen: `{./a}`,
+  `[.]/a`, `#[ ignore ]`.
   Prefer parsers (YAML, `git -z`) to regex.
 - A deny list matches exact names: `github.com` didn't cover
   `www.github.com`. List every alias, or allow-list instead.
@@ -44,6 +45,9 @@ a test.
   or invert the line the test is about; if the test still passes, it tests
   nothing. Say in the PR that you did this. Seen: a hold-to-repeat test
   that passed with the rule removed; a draw test that counted HUD pixels.
+- **A probe must fail when the thing is missing.** If the fallback
+  happens anyway on the test machine, check the attempt, not the end
+  state. Seen: "stays on the CPU" passed with no GPU to move to.
 - A test that writes to a child process must allow it to exit first.
 - **Feed tests the real format.** Made-up rows hid a reader that crashed
   on every real result file. Use a real file or one written by the code.
@@ -51,19 +55,15 @@ a test.
   maximum, set the rule just above it, and add a planted cheat that must
   still fail.
 
+## Caches and skip-if-done
+- **A cache key holds every input to the result.** Seen: a passport
+  reused after its pull request moved to another base (keyed on head
+  only); a stat cache trusting size and time that `cp -p` sets back.
+- **Keep what lets the next run skip work.** A mirror that fetched by id
+  and kept no refs re-downloaded all history on every push.
+
 ## Edges
-- Floats: never require an exact `==` after snapping; compare with a
-  tolerance or snap in integer space.
-- Unicode names: compare with full case folding, not `to_lowercase`
-  (`ς`/`σ`, `ſ`/`s`, `µ`/`μ`). Byte length is not character count.
-- Shell: a step that pipes (`cmd | tee`) needs `set -o pipefail`
-  (`shell: bash` in GitHub Actions), or a crash goes green.
-- Ranges: a negative size or empty range must be a no-op, not a panic.
-- Isolation: code that runs real tools (probes, evals) clears the user's
-  settings for them (`SC_VAULT_*`), or it writes into their real data.
-- Threads: a barrier or join without a timeout hangs the run when one
-  worker fails first.
-- Order: timestamps tie; break ties with an id that only grows.
+Number, text, shell and thread edges: [defect-edges.md](defect-edges.md).
 
 ## Open decisions
 - Whether a second session reviews security PRs before merge in every

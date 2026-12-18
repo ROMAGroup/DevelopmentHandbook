@@ -29,15 +29,16 @@ that PR merges; never before.
 Each step: parity script green, startup measured, tests ported, not cut.
 
 ## No Python in SourceControl and Dashboard
-1. [ ] Dashboard: CI job fails on Python files (Dashboard #47, open).
+1. [x] Dashboard: CI job fails on Python files (Dashboard #47, merged
+   2026-12-18).
 2. [ ] SourceControl: `measure.py` ported to Rust (`ui/bench`), and the
    same CI job.
 3. [ ] Port the handbook's `tools/*.py` to Rust, so these repos' CI runs
    no Python at all.
 
 ## SourceControl UI in Dart (AOT) + Flutter
-1. [ ] Decision recorded in About's decisions.md; scui frozen
-   (About #23, open).
+1. [x] Decision recorded in About's decisions.md; scui frozen
+   (About #23, merged 2026-12-18).
 2. [ ] Get the Flutter SDK into the cloud workspace and CI (needs the
    studio lead's yes for the cloud install).
 3. [ ] Scaffold `app/` (Flutter desktop): one screen, the history list,

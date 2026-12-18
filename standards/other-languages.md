@@ -19,7 +19,8 @@ Flutter for desktop UIs, and a short script where no build step fits.
 
 ## No Python in SourceControl or Dashboard
 - No `.py` files, Python shebangs, `pyproject.toml`, `requirements*.txt` or
-  other Python tooling in either repo. Each repo's CI will fail on them
+  other Python tooling in either repo. Dashboard's CI fails on them (the
+  `no-python` job); SourceControl's will
   ([stack-plan.md](../improvement/stack-plan.md)).
 - The handbook's shared CI jobs still run Python from this repo until they
   are ported ([stack-plan.md](../improvement/stack-plan.md)).
@@ -29,7 +30,7 @@ Flutter for desktop UIs, and a short script where no build step fits.
 |------|----------|-----|
 | AgentEvals | Rust; the Python 3.11+ harness until the port is done | Starts in about 1 ms against 81 ms. |
 | Dashboard | TypeScript + React for the UI (Node 20+); Rust server | The browser is the platform. No Python. |
-| SourceControl | Rust; Dart (AOT) + Flutter for the UI | Flutter replaces scui (studio lead, 2026-12-18). No Python. |
+| SourceControl | Rust; Dart (AOT) + Flutter for the UI | Flutter replaces scui (About's decisions.md, 2026-12-18). No Python. |
 | DevelopmentHandbook | Python 3.11+, standard library only | Small checks every repo's CI runs; port planned. |
 
 ## Open decisions

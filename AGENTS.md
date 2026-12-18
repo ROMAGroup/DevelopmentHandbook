@@ -49,7 +49,7 @@ apart.
 |---------------|------|
 | Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md), [standards/review-before-merge.md](standards/review-before-merge.md), [standards/where-work-runs.md](standards/where-work-runs.md) |
 | Starting a session | [standards/onboarding.md](standards/onboarding.md) |
-| Writing a check, a permission or governance rule, or a test | [standards/defect-patterns.md](standards/defect-patterns.md): bugs agents here keep shipping, with [defect-edges.md](standards/defect-edges.md) |
+| Writing a check, a permission or governance rule, or a test | [defect-patterns.md](standards/defect-patterns.md), [defect-edges.md](standards/defect-edges.md), [defect-follow-through.md](standards/defect-follow-through.md) |
 | Agent accounts, GitHub Apps, keys or what an agent may do on GitHub | [standards/agent-identities.md](standards/agent-identities.md) |
 | Writing a PR description, status update or result | [standards/reporting.md](standards/reporting.md) |
 | Unsure who decides, or meeting a `TODO(...)` | [standards/decisions.md](standards/decisions.md) |
@@ -114,7 +114,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `humans/` | The same rules for people. Agents maintain it and never read it for guidance. |
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`, and `game/` for a new game repo. |
 | `improvement/` | The standing improvement directive and the running log of cycles. |
-| `tools/check.py` | Checks this handbook: links resolve, every page is reachable and under its size budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
+| `tools/check.py` | Checks this handbook: links resolve, pages are reachable and within budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
 | `tools/review_gate.py` | Sets the `review-gate` status: large PRs wait for the independent AI reviewer ([review-before-merge.md](standards/review-before-merge.md)). Repos run it through `.github/workflows/review-gate.yml`. |
 | `tools/ci_budget.py` | Fails a CI run whose jobs got too slow ([speed.md](standards/speed.md)). Repos run it through `.github/workflows/ci-budget.yml`. |

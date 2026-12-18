@@ -4,8 +4,7 @@ Bugs agents in this org actually shipped, found by independent review
 after self-merge, as rules that stop them coming back. Each rule names the
 pattern; the review ledger in
 [AgentEvals reviews.md](https://github.com/ROMAGroup/AgentEvals/blob/main/docs/reviews.md)
-holds every case. Read this before writing a check, a permission rule or
-a test.
+holds every case.
 
 ## Guarded state: every path, trusted rules
 - **A rule guards the state, not one command.** List every way the guarded
@@ -62,8 +61,9 @@ a test.
 - **Keep what lets the next run skip work.** A mirror that fetched by id
   and kept no refs re-downloaded all history on every push.
 
-## Edges
-Number, text, shell and thread edges: [defect-edges.md](defect-edges.md).
+## More
+Number, text, shell, thread edges: [defect-edges.md](defect-edges.md).
+Coverage, warnings, PR claims: [defect-follow-through.md](defect-follow-through.md).
 
 ## Open decisions
 - Whether a second session reviews security PRs before merge in every

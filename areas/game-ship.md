@@ -15,6 +15,11 @@
   state. They catch broken determinism and gameplay regressions.
 - Smoke test: the game boots, loads its first level and runs a few seconds
   without errors, in CI.
+- Automated playtest: bots play many matches with every invariant check
+  on (no lost material, no tunnelling, replays match). Bots alone miss
+  what they never do, so a random-input player presses every button too.
+  Its checks fail CI; a warning follows
+  [defect-follow-through.md](../standards/defect-follow-through.md).
 - Performance: benchmarks against the game's frame-time budget.
 - Feel, visuals, audio and controls: people, locally
   ([where-work-runs.md](../standards/where-work-runs.md)).
@@ -26,6 +31,8 @@
 - Playtesters outside the studio need the studio lead's go-ahead, and see
   only builds meant for them.
 - Fix or log every bug a playtest finds before the next one.
+- No report calls a build playable, fun or done until a person has played
+  that build locally; until then say "not playtested by a person".
 
 ## Release
 - Versions and changelog per [releases.md](../standards/releases.md).

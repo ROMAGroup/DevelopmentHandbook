@@ -603,3 +603,16 @@ PRs; link them. Keep entries short.
 - Failed experiment: none; the first fix (waiting lock alone) worked but
   only reached 5 to 7.5 landings/s because of retry storms, which led to
   `sc land`.
+
+## 2026-12-18 · Driftlight and handbook · process review after "Driftlight is buggy"
+- Found: Driftlight #11's description said blocks can't go on a spawn; the
+  code deleted them on respawn instead, so blocks vanished (fixed, #18).
+  The material check missed it for 14 merges because bots never place;
+  random-button matches now press every button (#19). Bots stalled in 63
+  of 200 matches, a warning nobody acted on; fixed and made a failure (#20).
+- Found: 51 SourceControl and 28 Rivet branches, most squash-merged and
+  never deleted; 8 reviewer branches hold tests that never reached `main`.
+- Change: [defect-follow-through.md](../standards/defect-follow-through.md),
+  branch hygiene in [git.md](../standards/git.md#branch-hygiene) with
+  `tools/branch_hygiene.py`, playtest rules in
+  [game-ship.md](../areas/game-ship.md).

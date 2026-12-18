@@ -34,14 +34,13 @@ lines, 3 of 11 under. CI caught almost none.
   own: data model, then logic, then UI, then docs. Small PRs skip the queue
   and had a quarter of the defect rate.
 - Never split so that `main` breaks between PRs, or to dodge the gate.
-- Waiting on review: start the next task.
+- Waiting on review? Start the next task.
 
 ## For the reviewer
 - Queue: `python3 tools/review_gate.py waiting --repos <list>`.
 - Starting a review (studio lead, 2026-12-16): after opening or pushing
   to a PR whose gate is pending, the author fires the "ROMA review now"
-  routine with the PR link. No session watches the queue; a sweep every
-  4 hours catches any missed.
+  routine with the PR link.
 - Approval: one file in AgentEvals
   `reviews/approvals/<owner>-<repo>-<pr>-<sha12>.json`, lower case:
   `{"schema": "roma.review-approval/1", "repo", "pr", "head_sha",
@@ -54,8 +53,9 @@ lines, 3 of 11 under. CI caught almost none.
   changes-requested record on the PR; they must pass before you pass. A
   head that only merges `main` keeps the last verdict (SourceControl #36
   merged a known defect otherwise).
-- Hand failing tests over on a separate branch: a commit of yours on the
-  PR branch makes you an author, and your pass stops counting.
+- Failing tests go in your record's `notes`, never on a branch: a fenced
+  block per file, path on its opening line (` ```rust tests/review.rs`).
+  Your PR comment names the record; the author copies tests from it.
 - Sabotage runs, every review (studio lead, 2026-12-12): break each fix
   and key new line in turn, confirm a test fails, restore it. A break no
   test catches is a finding. Your own tests must fail on the head and pass

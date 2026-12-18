@@ -40,7 +40,7 @@ costs) always waits for the independent reviewer.
   in the handbook, not just the code.
 - Big agent PRs (300+ changed lines) wait until an independent AI
   reviewer passes them (the author starts the review as soon as it
-  pushes, and a sweep every 4 hours catches any it missed); small ones merge straight away. GitHub merges either kind on
+  pushes); small ones merge straight away. GitHub merges either kind on
   its own once its checks are green. No person has to
   review anything. Reviews of 28 PRs found a defect in over half, mostly in
   the big ones.

@@ -45,6 +45,17 @@ class CiBudget(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("'check' took 301s", errors[0])
 
+    def test_failed_needed_job_fails_the_budget(self):
+        # A job only `needs` makes binding, like Dashboard's no-python, must
+        # not pass because ci-budget is the required check (Review-Finding:
+        # 2026-12-18-dashboard-47-no-python-not-binding).
+        for bad in ("failure", "timed_out", "cancelled"):
+            errors, _, _, _ = self.run_it([job("no-python", 0, 5, conclusion=bad), job("web", 0, 20), SELF])
+            self.assertEqual(len(errors), 1, bad)
+            self.assertIn(f"job 'no-python' ended {bad}", errors[0])
+        for ok in ("success", "skipped", "neutral"):
+            self.assertEqual(self.run_it([job("lint", 0, 5, conclusion=ok), SELF])[0], [], ok)
+
     def test_job_exactly_at_budget_passes(self):
         self.assertEqual(self.run_it([job("check", 0, 300), SELF])[0], [])
 
@@ -92,7 +103,9 @@ class CiBudget(unittest.TestCase):
     def test_failed_jobs_are_still_measured(self):
         errors, _, rows, _ = self.run_it([job("check", 0, 400, conclusion="failure"), SELF])
         self.assertEqual(len(rows), 1)
-        self.assertEqual(len(errors), 1)
+        # Both problems are reported: it failed, and it was over budget.
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(any("'check' took 400s" in e for e in errors))
 
     def test_much_slower_than_usual_warns_but_passes(self):
         baseline = [[job("check", 0, s)] for s in (40, 50, 60)]

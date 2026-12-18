@@ -38,12 +38,12 @@ costs) always waits for the independent reviewer.
   those.
 - If an agent keeps making the same mistake, ask for the rule to be fixed
   in the handbook, not just the code.
-- Big agent PRs (300+ changed lines) wait until an independent AI
-  reviewer passes them (the author starts the review as soon as it
-  pushes); small ones merge straight away. GitHub merges either kind on
-  its own once its checks are green. No person has to
-  review anything. Reviews of 28 PRs found a defect in over half, mostly in
-  the big ones.
+- Every agent PR, big or small, waits until an independent AI reviewer
+  passes it (the author starts the review as soon as it pushes). GitHub
+  merges it on its own once that pass and its checks are green. No person
+  has to review anything. Reviews of 28 PRs found a defect in over half,
+  and a small PR once merged a regression before its review finished, so
+  since 2026-12-18 small PRs wait too.
 - Today agents work through the studio lead's GitHub account, so that
   check rests on trust. The planned fix gives agents their own limited
   accounts: [agent-identities.md](agent-identities.md).

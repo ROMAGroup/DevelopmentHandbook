@@ -89,8 +89,9 @@ These apply everywhere. Pages above add detail; none of them relax these.
    pull the latest locally, test and edit there, then push. The repo is the
    only hand-off ([where-work-runs.md](standards/where-work-runs.md)).
 7. **Agents merge their own PRs**, with no confirmation and no human review
-   (About's AGENTS.md, 2026-12-12). **A PR of 300+ changed lines waits for
-   the independent AI reviewer's pass first**, so keep PRs small
+   (About's AGENTS.md, 2026-12-12). **Every PR, any size, waits for the
+   independent AI reviewer's pass on its head first** (studio lead,
+   2026-12-18), so keep PRs small and start the review as soon as you push
    ([review-before-merge.md](standards/review-before-merge.md)); put your
    session id in every commit and PR. Self-review the branch's changes
    against the current `main` and fix any conflict or failing check; then

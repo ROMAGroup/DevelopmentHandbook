@@ -27,8 +27,8 @@ any check, and the gate and scoreboard trust session ids agents write.
   `review-gate` counts nothing else, and never a review by the PR's author.
 - `review-gate` is required with the gate App as its only allowed source,
   with no bypass, admins included.
-- A PR that changes `.github/` or the gate needs a pass at any size, so no
-  small PR can weaken the gate or reach a key.
+- Every PR needs a pass, so no small PR can weaken the gate or reach a
+  key, `.github/` and the gate included.
 - App keys live only in an environment limited to `main` (`review-gate`
   in each repo, `reviewer` in AgentEvals), read only by workflows that run
   from `main` and never check out PR code.
@@ -40,8 +40,8 @@ any check, and the gate and scoreboard trust session ids agents write.
    in the human section, "agent identities").
 2. Pilot on Website: copy
    [templates/workflows/review-gate-app.yml](../templates/workflows/review-gate-app.yml)
-   over its `review-gate.yml`, then show with test PRs: a small PR passes;
-   a large or `.github/` PR waits; a review by `roma-agent` is ignored; a
+   over its `review-gate.yml`, then show with test PRs: a PR of any size
+   waits; a review by `roma-agent` is ignored; a
    pass by the reviewer App turns it green; a branch workflow can't read
    the key; `roma-agent` can't merge a red PR or change settings.
 3. Each other repo switches in its own PR, AgentEvals and the handbook

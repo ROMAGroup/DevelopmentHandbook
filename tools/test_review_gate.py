@@ -45,8 +45,49 @@ class Size(unittest.TestCase):
 
 
 class Decide(unittest.TestCase):
-    def test_small_pr_passes_without_review(self):
-        self.assertEqual(g.decide(299, HEAD, [], set(), never)[0], "success")
+    # Every PR waits for review, whatever its size (studio lead, 2026-12-18,
+    # after Driftlight #21 self-merged a regression at under 300 lines).
+    def test_small_pr_with_no_verdict_waits(self):
+        for lines in (0, 3, 299):
+            state, desc = g.decide(lines, HEAD, [], set(), never)
+            self.assertEqual(state, "pending", lines)
+            self.assertIn("waiting for independent review", desc)
+
+    def test_small_pr_with_changes_requested_is_blocked(self):
+        state, desc = g.decide(52, HEAD, [appr(result="changes-requested")], set(), never)
+        self.assertEqual(state, "failure")
+        self.assertIn("changes requested", desc)
+        # Merging main in afterwards does not clear it.
+        self.assertEqual(g.decide(52, HEAD, [appr(sha=OLD, result="changes-requested")],
+                                  set(), always)[0], "failure")
+
+    def test_small_pr_with_a_pass_on_its_head_is_green(self):
+        state, desc = g.decide(52, HEAD, [appr()], set(), never)
+        self.assertEqual(state, "success")
+        self.assertIn("passed by session_rev", desc)
+
+    def test_small_pr_with_a_pass_on_an_older_head_waits(self):
+        state, desc = g.decide(52, HEAD, [appr(sha=OLD)], set(), never)
+        self.assertEqual(state, "pending")
+        self.assertIn("needs another pass", desc)
+
+    def test_small_pr_reviewed_only_by_its_own_session_waits(self):
+        state, _ = g.decide(52, HEAD, [appr(reviewer="session_me")], {"session_me"}, never)
+        self.assertEqual(state, "pending")
+
+    def test_a_pr_that_only_adds_review_records_needs_no_review(self):
+        added = [{"filename": "reviews/approvals/romagroup-x-5-aaaaaaaaaaaa.json",
+                  "status": "added"}, {"filename": "reviews/2026-12-18-x-5.md", "status": "added"}]
+        self.assertTrue(g.records_only(g.LEDGER, added))
+        self.assertTrue(g.records_only(g.LEDGER.lower(), added))
+        self.assertEqual(g.decide(20, HEAD, [], set(), never, records=True)[0], "success")
+        # Anything else in the ledger, or the same files elsewhere, waits.
+        for files in ([dict(added[0], status="modified")], [dict(added[0], status="removed")],
+                      [dict(added[0], status="renamed", previous_filename="harness/x.py")],
+                      added + [{"filename": "harness/gate.py", "status": "added"}],
+                      [{"filename": "results/x.json", "status": "added"}], []):
+            self.assertFalse(g.records_only(g.LEDGER, files), files)
+        self.assertFalse(g.records_only("ROMAGroup/SourceControl", added))
 
     def test_large_pr_waits(self):
         state, desc = g.decide(300, HEAD, [], set(), never)
@@ -185,6 +226,42 @@ class DeployGuardHoles(unittest.TestCase):
                 mock.patch.object(g, "api", lambda path, method="GET", body=None:
                                   calls.get(path.split("?")[0])):
             self.assertEqual(g.check("ROMAGroup/X", 5, quiet=True)[0], "pending")
+
+
+class EveryPrWaits(unittest.TestCase):
+    """The wiring in check(): a small PR fetches its verdicts and waits."""
+
+    def run_check(self, repo, files, ledger):
+        from unittest import mock
+        calls = {
+            f"/repos/{repo}/pulls/5": {"head": {"sha": HEAD}, "base": {"ref": "main"},
+                                       "body": "https://claude.ai/code/session_author"},
+            f"/repos/{repo}/pulls/5/files": files,
+            f"/repos/{repo}/pulls/5/commits": [],
+        }
+        fetched = []
+
+        def approvals(r, n):
+            fetched.append((r, n))
+            return ledger
+        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": ""}), \
+                mock.patch.object(g, "approvals_for", approvals), \
+                mock.patch.object(g, "api", lambda path, method="GET", body=None:
+                                  calls.get(path.split("?")[0])):
+            return g.check(repo, 5, quiet=True)[0], fetched
+
+    def test_a_small_pr_waits_then_follows_its_verdict(self):
+        files = [{"filename": "src/a.rs", "status": "modified", "additions": 2, "deletions": 1}]
+        self.assertEqual(self.run_check("ROMAGroup/X", files, []),
+                         ("pending", [("ROMAGroup/X", 5)]))
+        self.assertEqual(self.run_check("ROMAGroup/X", files, [appr()])[0], "success")
+        self.assertEqual(self.run_check("ROMAGroup/X", files,
+                                        [appr(result="changes-requested")])[0], "failure")
+
+    def test_a_records_only_ledger_pr_goes_green_without_a_verdict(self):
+        files = [{"filename": "reviews/approvals/romagroup-x-5-aaaaaaaaaaaa.json",
+                  "status": "added", "additions": 9, "deletions": 0}]
+        self.assertEqual(self.run_check(g.LEDGER, files, []), ("success", []))
 
 
 class Records(unittest.TestCase):

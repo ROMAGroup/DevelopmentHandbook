@@ -267,6 +267,42 @@ class DeployGuardHoles(unittest.TestCase):
             self.assertEqual(g.check("ROMAGroup/X", 5, quiet=True)[0], "pending")
 
 
+class CheckWithNoSession(unittest.TestCase):
+    """check()'s wiring for #76: only a bot-only PR stands in its accounts."""
+
+    def run_check(self, opener, commit_logins, body="No session line here."):
+        from unittest import mock
+        repo = "ROMAGroup/X"
+        pr = {"head": {"sha": HEAD}, "base": {"ref": "main"}, "body": body,
+              "user": {"login": opener}, "changed_files": 1}
+        commits = [{"commit": {"message": "Change a"}, "author": {"login": a},
+                    "committer": {"login": "web-flow"}} for a in commit_logins]
+        calls = {f"/repos/{repo}/pulls/5": pr, f"/repos/{repo}/pulls/5/reviews": [],
+                 f"/repos/{repo}/pulls/5/files": [{"filename": "src/a.rs", "status": "modified",
+                                                    "additions": 2, "deletions": 1}],
+                 f"/repos/{repo}/pulls/5/commits": commits}
+        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": ""}), \
+                mock.patch.object(g, "approvals_for", lambda r, n: [appr()]), \
+                mock.patch.object(g, "api", lambda path, method="GET", body=None:
+                                  calls.get(path.split("?")[0])):
+            return g.check(repo, 5, quiet=True)
+
+    def test_an_agent_pr_with_no_session_line_waits_even_with_a_pass(self):
+        # Its accounts must not stand in: the pass could be its own session's.
+        for opener, logins in (("roma-agent", ["roma-agent"]),
+                               ("roma-agent", ["dependabot[bot]"]),
+                               ("dependabot[bot]", ["roma-agent"])):
+            state, desc = self.run_check(opener, logins)[:2]
+            self.assertEqual(state, "pending", (opener, logins))
+
+    def test_a_dependabot_pr_counts_a_pass(self):
+        self.assertEqual(self.run_check("dependabot[bot]", ["dependabot[bot]"])[0], "success")
+
+    def test_a_session_line_still_decides(self):
+        body = "Claude-Session: https://claude.ai/code/session_author"
+        self.assertEqual(self.run_check("roma-agent", ["roma-agent"], body)[0], "success")
+
+
 class EveryPrWaits(unittest.TestCase):
     """The wiring in check(): a small PR fetches its verdicts and waits."""
 

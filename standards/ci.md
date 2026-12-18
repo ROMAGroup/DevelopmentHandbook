@@ -10,8 +10,10 @@ pushes to `main`. CI is the gate every change passes before it merges.
   warnings`, `cargo test` ([rust.md](rust.md)).
 - CI stays fast: every workflow that runs its own jobs on pull requests ends
   with the shared `ci-budget` job (`budget` below), which fails a run that
-  breaks the budgets in [speed.md](speed.md). Its `needs` lists every other
-  job. The repo-standard check fails a workflow that lacks it.
+  breaks the budgets in [speed.md](speed.md) or where a job it needs
+  failed. Its `needs` lists every other job, so a job branch protection
+  doesn't require still blocks the merge. The repo-standard check fails a
+  workflow that lacks it.
 - Red CI on `main` is fixed (or the cause reverted) before anything else
   merges. Whoever's change broke it owns the fix.
 - A failing job gets one re-run at most. "Flaky" is not a root cause: fix
@@ -23,6 +25,11 @@ pushes to `main`. CI is the gate every change passes before it merges.
   until the first repo used it. GitHub loads every action in a job before
   it starts, even one whose step is skipped, so a broken action fails
   every user's job.
+- **macOS testing is paused** (studio lead, 2026-12-18) until a Mac tester
+  is hooked up: no workflow runs a macOS test job, and no rule waits on a
+  macOS run. Turn a paused job off with a note on how to turn it back on,
+  don't delete it, and keep macOS code and tests. A PR whose change differs on macOS says "macOS: not tested
+  (paused)". Windows and Linux runs stay as they are.
 - Pin actions to a major version (`actions/checkout@v7`). Give workflows the
   least `permissions` they need. Never print secrets in logs.
 - Every repo, code or not, runs the shared repo-standard check: the files

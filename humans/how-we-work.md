@@ -37,6 +37,7 @@ The handbook's rules, in short. The full versions are in the agent pages.
 
 ## Speed
 Checks must stay fast: a CI job over 5 minutes or a run over 10 fails.
+Any CI job that fails blocks the merge, even one GitHub doesn't require.
 Slow checks move to after the merge instead of being dropped.
 
 ## Decisions

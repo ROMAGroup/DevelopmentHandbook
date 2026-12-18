@@ -116,7 +116,7 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `tools/check.py` | Checks this handbook: links resolve, pages are reachable and within budget, agent files are correct, no page names a person, agent pages never link to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
 | `tools/review_gate.py` | Sets the `review-gate` status: every PR waits for the independent AI reviewer ([review-before-merge.md](standards/review-before-merge.md)). Repos run it via `review-gate.yml`. |
-| `tools/ci_budget.py` | Fails a CI run whose jobs got too slow ([speed.md](standards/speed.md)). Repos run it through `.github/workflows/ci-budget.yml`. |
+| `tools/ci_budget.py` | Fails a slow CI run ([speed.md](standards/speed.md)) or one with a failed job. Repos run it via `.github/workflows/ci-budget.yml`. |
 
 ## Keeping this handbook updated
 - A rule belongs here if it applies to more than one repo. One-repo rules go in

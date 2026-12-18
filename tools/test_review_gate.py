@@ -133,6 +133,20 @@ class IdentityMode(unittest.TestCase):
         self.assertEqual(g.decide(3, HEAD, g.from_reviews([review()], BOT), set(), never,
                                   guards)[0], "success")
 
+    def test_small_pr_that_changes_deploy_files_needs_a_pass_in_both_modes(self):
+        files = [{"filename": "deploy/fly/pipeline.sh"}, {"filename": ".github/workflows/deploy.yml"},
+                 {"filename": ".github/workflows/ci.yml"}, {"filename": "docs/deploy/x.md"},
+                 {"filename": ".github/workflows/deploy/x.yml"}]
+        self.assertEqual(g.guarded(files, identity=False),
+                         [".github/workflows/deploy.yml", "deploy/fly/pipeline.sh"])
+        self.assertEqual(g.guarded(files), [".github/workflows/ci.yml", ".github/workflows/deploy.yml",
+                                            ".github/workflows/deploy/x.yml", "deploy/fly/pipeline.sh"])
+        guards = g.guarded(files, identity=False)
+        state, desc = g.decide(3, HEAD, [], set(), never, guards)
+        self.assertEqual(state, "pending")
+        self.assertIn("changes .github/workflows/deploy.yml", desc)
+        self.assertEqual(g.guarded([{"filename": "src/deploy.rs"}], identity=False), [])
+
 
 class Records(unittest.TestCase):
     def test_valid(self):

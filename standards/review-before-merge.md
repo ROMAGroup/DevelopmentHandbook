@@ -10,7 +10,8 @@ lines, 3 of 11 under. CI caught almost none.
 
 ## The rule
 - A PR is **large** at 300 or more changed lines, not counting lock files,
-  `results/`, `reviews/` and pictures (`tools/review_gate.py`).
+  `results/`, `reviews/` and pictures (`tools/review_gate.py`), or if it
+  changes deploy files ([deploys.md](deploys.md)).
 - A large PR merges only when the `review-gate` status is green: a reviewer
   session that is not the PR's author has written a `pass` record for its
   head commit. Merging `main` in afterwards keeps the pass: the gate replays
@@ -33,7 +34,7 @@ lines, 3 of 11 under. CI caught almost none.
   own: data model, then logic, then UI, then docs. Small PRs skip the queue
   and had a quarter of the defect rate.
 - Never split so that `main` breaks between PRs, or to dodge the gate.
-- Waiting on review: start the next task. Don't sit polling.
+- Waiting on review: start the next task.
 
 ## For the reviewer
 - Queue: `python3 tools/review_gate.py waiting --repos <list>`.
@@ -62,9 +63,8 @@ lines, 3 of 11 under. CI caught almost none.
   `change -> failing test`.
 
 ## Limits
-- All agents commit as the same GitHub account, so GitHub can't tell the
-  reviewer from the author. The gate checks session ids; it stops honest
-  mistakes, not an agent set on cheating. The fix is planned in
+- All agents commit as one GitHub account, so GitHub can't tell reviewer
+  from author. The gate checks session ids: it stops mistakes, not cheats. The fix is planned in
   [agent-identities.md](agent-identities.md): a pass becomes a GitHub
   review by the reviewer's App.
 - When git can't replay the merge, the gate compares the PR's own lines

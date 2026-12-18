@@ -24,8 +24,9 @@ release rules when there is something to release.
 ## Shipping
 - A release is built by CI from a tagged commit, never from someone's
   machine, so anyone can rebuild it.
-- Deploying, publishing or anything players or outsiders can see needs the
-  studio lead's go-ahead ([decisions.md](decisions.md)).
+- Publishing or anything players or outsiders can see needs the studio
+  lead's go-ahead ([decisions.md](decisions.md)). Services deploy only
+  through their pipeline ([deploys.md](deploys.md)).
 
 ## Open decisions
 - How game builds are made, numbered and distributed (store, itch.io,

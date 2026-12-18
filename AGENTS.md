@@ -70,6 +70,7 @@ apart.
 | Adding CI | [standards/ci.md](standards/ci.md) |
 | Writing docs | [standards/documentation.md](standards/documentation.md) |
 | Cutting a release or versioning an interface | [standards/releases.md](standards/releases.md) |
+| Deploying a service, or changing a deploy pipeline | [standards/deploys.md](standards/deploys.md) |
 
 ## Rules for every ROMA repo
 These apply everywhere. Pages above add detail; none of them relax these.

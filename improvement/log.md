@@ -6,6 +6,27 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-18 · Rivet · deploy pipeline: on merge, checked, rolled back
+- Run: improvement run (8:12 PM), session_01DUMY7pveCVcerRngDhu2Xt.
+- Why: top priority since Rivet #6 to #13 and #15 merged; approved by the
+  studio lead 2026-12-14. No open PR or branch had started it.
+- Change: Rivet #24. `deploy.yml` runs after CI on `main` and calls
+  `deploy/fly/pipeline.sh`: kill switch `RIVET_DEPLOY` (off until the
+  studio lead sets it), CI passed on the commit, tip of `main` only, one
+  Machine, schema changes by hand only, health checked twice, automatic
+  rollback with the previous `fly.toml`. Rules: this PR,
+  [standards/deploys.md](../standards/deploys.md); deploy files now need
+  the independent reviewer at any size (`review_gate.py`).
+- Before: no pipeline. Result: 30 checks against a pretend Fly pass; each
+  of 12 guards removed in turn fails a test. Not run against Fly.
+- Red team (fresh session): 6 found, all fixed. Worst: a schema change
+  with inline SQL passed as unchanged and would have been rolled back onto
+  a database the old build refuses.
+- Issues: SourceControl #65, #66, #67, #70, #71 labelled bug.
+- Waiting on the studio lead: deploy token, `production` environment,
+  `RIVET_DEPLOY=on` (Rivet docs/fly.md). Next: a schema check that reads
+  the highest migration number instead of comparing text.
+
 ## 2026-12-17 · SourceControl · a same-size copy that keeps the old time
 - Run: scheduled improvement run (4:12 PM), session_01DUMY7rgzyHpjmtJLY2JHQN.
 - Why: audit C2 (high, lost work) was the worst open item no other open

@@ -18,6 +18,10 @@ for any of them.
 - Agents write most of the code and tests. Rules, saving and loading are
   tested automatically; tuning numbers live in data files so anyone can
   change them without rebuilding.
+- An automated playtest plays many matches with bots and with random
+  button presses, checking that nothing is lost, stuck or out of sync. It
+  can show the game works; only a person can say it is fun, and nothing is
+  called playable until a person has played it.
 - Feel, visuals and audio need people. Changes come with a clip or
   screenshot. Try them on a real machine and say what you think.
 - Art and audio: put game-ready exports in the repo, keep source files

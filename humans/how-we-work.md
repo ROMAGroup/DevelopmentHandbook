@@ -17,6 +17,11 @@ The handbook's rules, in short. The full versions are in the agent pages.
   the moment every required check passes and the branch is up to date.
   No one waits for a human review.
 
+- Every branch ends merged or deleted. Tests a reviewer writes go into
+  the fix, so they land in `main` instead of on a forgotten branch.
+- A warning a check prints is fixed, owned or made a failure; it is never
+  left to repeat on every merge.
+
 ## Where work happens
 - In the cloud by default.
 - When something has to be tried on a real computer (clicking through an

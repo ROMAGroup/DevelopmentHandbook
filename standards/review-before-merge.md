@@ -54,8 +54,8 @@ lines, 3 of 11 under. CI caught almost none.
   changes-requested record on the PR; they must pass before you pass. A
   head that only merges `main` keeps the last verdict (SourceControl #36
   merged a known defect otherwise).
-- Hand failing tests over on a separate branch: a commit of yours on the
-  PR branch makes you an author, and your pass stops counting.
+- Hand failing tests over in the review record, never on a branch: a
+  commit on the PR makes you its author; a branch outlives its use.
 - Sabotage runs, every review (studio lead, 2026-12-12): break each fix
   and key new line in turn, confirm a test fails, restore it. A break no
   test catches is a finding. Your own tests must fail on the head and pass

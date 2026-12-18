@@ -38,6 +38,22 @@ Git until that replaces it.
   "Automatically delete head branches" setting on; until it is, whoever
   merges deletes the branch by hand.
 
+## Branch hygiene
+- Make as few branches as you can: cloud sessions can push but may not
+  delete a branch, so every extra branch can outlive its use. One branch
+  per task, reused for that task's follow-ups.
+- Reviewers never push a branch of failing tests. The tests go in the
+  review record in AgentEvals
+  ([review-before-merge.md](review-before-merge.md)); the fix's author
+  copies them into the fix PR so they land in `main`.
+- Delete your own branch once it merges or is abandoned, where your
+  session can; where it can't, the repo's "Automatically delete head
+  branches" setting does, and the daily pass lists the rest.
+- `python3 tools/branch_hygiene.py --git <clone> --repo <owner/repo>`
+  lists branches with no open PR and the lines each adds that `main`
+  lacks. Before deleting a branch, carry those over or confirm `main`
+  does the same another way.
+
 ## Cloud and local copies
 - Pull before you start, in the cloud or locally; never work from a stale
   copy. The repo is the only hand-off between machines

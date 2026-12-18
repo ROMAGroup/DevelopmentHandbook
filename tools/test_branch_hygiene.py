@@ -1,3 +1,5 @@
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
@@ -85,6 +87,31 @@ class Classify(unittest.TestCase):
         self.branch("indent", "f.py", "if x:\n    a()\n    b()\n")
         self.assertEqual(bh.classify(self.repo, "main", "indent"),
                          ("not-in-main", {"f.py": 2}))
+
+    # Review of #68 at ebf032b (AgentEvals #174): patch IDs ignored spaces.
+    def test_a_whitespace_cleanup_in_main_does_not_hide_an_indent_fix(self):
+        Path(self.repo, "f.py").write_text("if x:\n    a()\nb() \nc()\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "f")
+        self.branch("fix", "f.py", "if x:\n    a()\n    b() \nc()\n")
+        Path(self.repo, "f.py").write_text("if x:\n    a()\nb()\nc()\n")
+        run(self.repo, "commit", "-qam", "strip trailing space")
+        self.assertEqual(bh.classify(self.repo, "main", "fix")[0], "not-in-main")
+
+    def test_a_change_made_only_in_a_merge_commit_is_counted(self):
+        run(self.repo, "checkout", "-q", "-b", "side", "main")
+        Path(self.repo, "s.txt").write_text("s\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "side")
+        run(self.repo, "checkout", "-q", "main")
+        run(self.repo, "merge", "-q", "--no-ff", "-m", "side", "side")
+        run(self.repo, "checkout", "-q", "-b", "evil", "main~1")
+        run(self.repo, "merge", "-q", "--no-ff", "--no-commit", "side")
+        Path(self.repo, "a.txt").write_text("changed in the merge\n")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-qm", "merge with a change")
+        run(self.repo, "checkout", "-q", "main")
+        self.assertEqual(bh.classify(self.repo, "main", "evil")[0], "not-in-main")
 
     def test_added_lines_main_has_elsewhere_are_not_a_merge(self):
         Path(self.repo, "a.txt").write_text("one\ntwo\n")
@@ -187,6 +214,15 @@ class OpenPulls(unittest.TestCase):
             run(origin, "-c", "user.email=a@studio.example", "-c", "user.name=a",
                 "commit", "-q", "--allow-empty", "-m", "x")
             self.assertEqual(bh.main(["--git", clone, "--repo", "Org/Repo"]), 0)
+
+    def test_a_failed_fetch_is_reported_not_raised(self):
+        with tempfile.TemporaryDirectory() as t:
+            run(t, "init", "-q", "-b", "main")
+            run(t, "remote", "add", "origin", str(Path(t, "missing")))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(bh.main(["--git", t]), 0)
+            self.assertTrue(out.getvalue().startswith("unknown      fetch failed"))
 
 
 if __name__ == "__main__":

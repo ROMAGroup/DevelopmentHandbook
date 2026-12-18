@@ -15,7 +15,8 @@ For each branch it prints one of:
               lines main does not match (added lines main lacks, removed
               lines main still has); a hint, not a proof
   unknown     git or GitHub failed for it; the reason follows
-Only `in-main` is safe to delete. It compares commits and patch IDs, never
+Only `in-main` is safe to delete. It compares commits and exact patch IDs
+(spaces count), never
 how similar the text looks, so a fix that only removes or re-indents a line
 is never called merged.
 Exit 0 always; it reports, the person or agent acting decides.
@@ -35,7 +36,7 @@ def git(repo: str, *args: str, stdin: str | None = None) -> subprocess.Completed
 
 
 def patch_ids(repo: str, diff: str) -> set[str]:
-    out = git(repo, "patch-id", "--stable", stdin=diff).stdout
+    out = git(repo, "patch-id", "--verbatim", stdin=diff).stdout
     return {line.split()[0] for line in out.splitlines() if line.strip()}
 
 

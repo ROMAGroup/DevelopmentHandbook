@@ -243,7 +243,10 @@ def approvals_for(repo, pr):
     for f in tree.get("tree", []):
         name = f["path"]
         if f.get("type") == "blob" and name.startswith(prefix(repo, pr)) and name.endswith(".json"):
-            blob = api(f"/repos/{LEDGER}/git/blobs/{f['sha']}") or {}
+            blob = api(f"/repos/{LEDGER}/git/blobs/{f['sha']}")
+            if blob is None:
+                # Listed but unreadable: it may be the changes-requested verdict.
+                raise LedgerIncomplete(f"{LEDGER} {APPROVALS}/{name} is listed but can't be read")
             try:
                 a = json.loads(base64.b64decode(blob.get("content", "")))
             except ValueError:

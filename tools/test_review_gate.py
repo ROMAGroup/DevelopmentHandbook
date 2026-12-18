@@ -336,7 +336,6 @@ class FakeGitHub:
         return self.calls.get(path.split("?")[0])
 
 
-
 def blob(approval):
     import base64
     import json
@@ -369,6 +368,26 @@ class LedgerListing(unittest.TestCase):
         fake.calls[f"/repos/{g.LEDGER}/git/blobs/s1400"] = blob(appr(result="changes-requested"))
         self.assertEqual([a["result"] for a in self.read(fake)], ["changes-requested"])
         self.assertEqual(run_check(fake), "failure")
+
+    def test_a_listed_verdict_that_cannot_be_read_holds_the_pr(self):
+        # A pass and a second record for the same head; the second's blob is
+        # gone (the API answers 404). It may be changes-requested, so the
+        # pass alone must not turn the gate green.
+        fake = self.ledger([f"romagroup-x-5-{HEAD[:12]}.json",
+                            f"romagroup-x-5-{HEAD[:12]}-later.json"])
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s0"] = blob(appr())
+        self.assertEqual(run_check(fake), "pending")
+        with self.assertRaises(g.LedgerIncomplete):
+            self.read(fake)
+
+    def test_a_subfolder_in_the_ledger_is_not_a_record(self):
+        # Only files are records: a folder that shares the PR's prefix is
+        # skipped, and does not hold the PR as an unreadable record would.
+        fake = self.ledger([f"romagroup-x-5-{HEAD[:12]}.json",
+                            f"romagroup-x-5-{HEAD[:12]}-old.json"])
+        fake.calls[f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}"]["tree"][1]["type"] = "tree"
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s0"] = blob(appr())
+        self.assertEqual(run_check(fake), "success")
 
     def read(self, fake):
         from unittest import mock

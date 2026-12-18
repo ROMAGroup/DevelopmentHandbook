@@ -37,10 +37,11 @@ About a minute; then `rivet --help`. Update by running it again.
 - Rivet looks wrong? Open an issue in ROMAGroup/Rivet with the passport
   and what it should have said.
 
-## Once Rivet is hosted
-The RivetGA App posts the same passport as a "Change Passport" check run
-on every PR in the repos it is installed on. Read that instead of
-running it locally. It informs; it is not a required check.
+## Where RivetGA is installed
+The RivetGA App posts the same passport as the "Rivet: Change Passport"
+check run on every PR in the repos it is installed on (Rivet and this
+handbook since 2026-12-18). Read that instead of running it locally. It
+informs; it is not a required check.
 
 ## Open decisions
 - Make the passport a failing CI check? Default: no. A check that only

@@ -627,8 +627,9 @@ PRs; link them. Keep entries short.
 
 ## 2026-12-18 · Rivet and handbook · put Rivet to use before it is hosted
 - Found: Rivet builds, its 50 test groups and deploy-pipeline tests pass,
-  and it has no open PRs or issues. Hosting and automatic deploys wait
-  only on the studio lead's Fly and GitHub setup (Rivet docs/fly.md).
+  and it has no open PRs or issues. RivetGA started posting "Rivet:
+  Change Passport" check runs on Rivet and handbook PRs today; automatic
+  deploys wait on the studio lead's GitHub setup (Rivet docs/fly.md).
   `rivet passport --help` failed with "needs a value" (fixed, Rivet #27).
 - Measured: the passport on each ROMA repo's last merge takes 0.15 to
   0.21 s; `cargo install` from GitHub takes about a minute.

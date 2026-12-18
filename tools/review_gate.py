@@ -29,8 +29,10 @@ ledger files are ignored. Only GitHub reviews submitted by that login (the
 reviewer's GitHub App, `<slug>[bot]`) count, never one by the PR's author or
 a commit's author, and a PR that changes GUARDED paths (the gate and CI
 themselves) needs a pass whatever its size. In both modes a PR that changes
-DEPLOYS paths (a deploy workflow or deploy script, which hold production
-credentials) needs a pass whatever its size (standards/deploys.md).
+DEPLOYS paths (a deploy workflow, deploy script or the host's config, which
+use production credentials or cost money) needs a pass whatever its size
+(standards/deploys.md). That covers those files only: any other workflow
+merged to main can still name the production environment.
 Standard library only.
 """
 
@@ -54,7 +56,7 @@ APPROVALS = "reviews/approvals"
 SCHEMA = "roma.review-approval/1"
 CONTEXT = "review-gate"
 GUARDED = re.compile(r"^\.github/|^tools/review_gate\.py$")
-DEPLOYS = re.compile(r"^deploy/|^\.github/workflows/deploy[^/]*\.ya?ml$")
+DEPLOYS = re.compile(r"^deploy/|^fly\.toml$|^\.github/workflows/deploy[^/]*\.ya?ml$")
 REVIEW_STATES = {"APPROVED": "pass", "CHANGES_REQUESTED": "changes-requested"}
 SESSION = re.compile(r"claude\.ai/code/(session_\w+)|Claude-Session:\s*\S*?(session_\w+)")
 API_TRIES = 3
@@ -138,8 +140,12 @@ def valid_approval(a, repo, pr):
 def guarded(files, identity=True):
     """Changed files that need a pass at any size: deploy files always, and in
     identity mode also the files that control the gate or CI."""
+    def hit(name):
+        return DEPLOYS.search(name) or (identity and GUARDED.search(name))
+    # A rename is listed under its new name; the old one counts too, or a
+    # deploy workflow moved to another name would skip review.
     return sorted(f["filename"] for f in files
-                  if DEPLOYS.search(f["filename"]) or (identity and GUARDED.search(f["filename"])))
+                  if hit(f["filename"]) or hit(f.get("previous_filename") or ""))
 
 
 def from_reviews(reviews, reviewer_login):

@@ -64,8 +64,8 @@ lines, 3 of 11 under. CI caught almost none.
 
 ## Limits
 - All agents commit as one GitHub account, so GitHub can't tell reviewer
-  from author. The gate checks session ids: it stops mistakes, not cheats. The fix is planned in
-  [agent-identities.md](agent-identities.md): a pass becomes a GitHub
+  from author. The gate checks session ids: it stops mistakes, not
+  cheats. The fix is planned in [agent-identities.md](agent-identities.md): a pass becomes a GitHub
   review by the reviewer's App.
 - When git can't replay the merge, the gate compares the PR's own lines
   hunk by hunk; a merge that moves a line within its hunk is not seen.

@@ -28,7 +28,8 @@ lands on `main` and CI passes: it checks its health and rolls itself back
 if something is wrong. You own the switch: set the repository variable
 `RIVET_DEPLOY` to `off` and nothing new deploys. You also own its token,
 its `production` environment and the first deploy. Agents never deploy by
-hand. A change to deploy files always waits for the independent reviewer.
+hand. A change to deploy files or the host's config (what the service
+costs) always waits for the independent reviewer.
 
 ## Reviewing what agents did
 - Read the pull request's "How it was tested". No output means not proven.

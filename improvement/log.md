@@ -6,6 +6,88 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-19 · All · Rust selftest, #73 opened, Dashboard follow-ups
+- Run: improvement run (10:07 AM), session_01DUMY7okcBS7cuVHvm4XfZE.
+- Issues: none new since 2026-12-18; all 11 open are labelled.
+- Finished: AgentEvals #196 (Rust `list` and `report`) had a pass and
+  green checks; merged `main` in and it merged. Its post-merge review
+  found the README's list of differences incomplete; fixed in #250.
+- Stack cycle: AgentEvals #255 ports `selftest` to Rust (eval packages,
+  integrity checks, both graders). Baseline: Python only. Result: 57
+  parity runs identical to Python (17 new selftest runs, fixtures for
+  each way a selftest fails); 7 sabotages each fail a test. Not faster:
+  1.24 to 1.55 s Python, 1.30 to 1.39 s Rust on the 5 evals, nearly all
+  of it the graders. Waiting for review when this was written.
+- SourceControl #85: the #73 fix from 2026-12-18, `main` merged in;
+  `cargo xtask check` and `redteam` pass. Waiting for review.
+- Dashboard #53: the three follow-ups from #52's review (tests for the
+  demo data and the line under an install, demo ids without names), then
+  the three from #53's own review (id shape, guide ids, the guide job
+  re-runs on a label). Firefox and Safari still not tested.
+- Not done: SourceControl's `measure.py` port; the Flutter thread owns
+  `ui/` measurement now that the studio lead kept Flutter.
+- Next: `check` and the CI switch in Rust (stack step 2), then the
+  handbook's `tools/*.py`.
+
+## 2026-12-18 · Dashboard · SourceControl analysis: product, instances, servers
+- Run: studio lead's request (12:34 PM), session_01DUMY7qJNQTpmMfqBTT57DH.
+- Change: Dashboard #51 (counts-only snapshots from each working copy and
+  server, judged and rolled up into a product view; migration 0009;
+  `dashboard-report sc`; docs/sourcecontrol.md) and #52 (the SourceControl
+  tab, demo data, a guide section with two pictures). Squash 7dfb3ce and
+  0eefb13.
+- Review: #51 changes requested once (a person's name reached signed-out
+  readers; no revoked-token test), fixed with two tests. #52 passed with
+  three follow-ups, done in Dashboard #53 on 2026-12-19.
+- Browser check only through the Guide screenshots workflow (light, dark,
+  desktop, phone). Firefox and Safari not tested.
+- Not measured yet: request and error rates, backups and TLS need
+  SourceControl's network server; Windows disk space isn't read.
+
+## 2026-12-18 · SourceControl and handbook · audits on landing, a gate that failed open
+- Run: improvement run (10:07 AM), session_01DUMY7p2HVUPRbMgTRUk5iy, and
+  the threads it finished; stopped early at the studio lead's request.
+- SourceControl #81: `sc verify` runs the audits a branch's rules name; a
+  finding at the block level needs a person's approval before the change
+  lands on a protected branch. Five review rounds (R81-1 to R81-5), each
+  fixed with tests. #79 (T137, paths read through links inside the
+  repository) and #83 (one-line C# test markers) merged the same day.
+- Handbook #77: `review-gate` stays pending when a PR names no author
+  session (#76: the gate counted the author's own pass).
+- SourceControl #73 fix written and red-teamed (3 findings: 2 fixed, 1 is
+  #84), PR not opened before the stop; opened as #85 on 2026-12-19.
+- Branch cleanup (studio lead's one-branch rule), run on the studio lead's
+  PC: 84 branches tagged `archive/<branch>` and deleted; branches of open
+  PRs and work in progress kept.
+
+## 2026-12-18 · Rivet and handbook · put Rivet to use before it is hosted
+- Found: Rivet builds, its 50 test groups and deploy-pipeline tests pass,
+  and it has no open PRs or issues. RivetGA started posting "Rivet:
+  Change Passport" check runs on Rivet and handbook PRs today; automatic
+  deploys wait on the studio lead's GitHub setup (Rivet docs/fly.md).
+  `rivet passport --help` failed with "needs a value" (fix in Rivet
+  #27, not merged when this was written).
+- Measured: the passport on each ROMA repo's last merge takes 0.15 to
+  0.21 s; `cargo install` from GitHub takes about a minute.
+- Change: [rivet.md](../standards/rivet.md): agents run the passport
+  before every PR and in review, and run the tests it lists.
+  [code-review.md](../standards/code-review.md) points to it.
+- Not done: a passport CI job. It would only print, which
+  [speed.md](../standards/speed.md) rules out; open decision in rivet.md.
+
+## 2026-12-18 · Driftlight and handbook · process review after "Driftlight is buggy"
+- Found: Driftlight #11's description said blocks can't go on a spawn; the
+  code deleted them on respawn instead, so blocks vanished (fixed, #18).
+  The material check missed it for 14 merges because bots never place;
+  random-button matches now press every button (#19). Bots stalled in 63
+  of 200 matches, a warning nobody acted on; fixed and made a failure (#20).
+- Found: 51 SourceControl and 28 Rivet branches, most squash-merged and
+  never deleted; 8 reviewer branches hold tests that never reached `main`.
+- Change: [defect-follow-through.md](../standards/defect-follow-through.md),
+  branch hygiene in [git.md](../standards/git.md#branch-hygiene) with
+  `tools/branch_hygiene.py`, playtest rules in
+  [game-ship.md](../areas/game-ship.md).
+
 ## 2026-12-18 · All · stack decision recorded, migration planned
 - Run: studio lead's request, session_01DUMY7oR3vtF3B8JBBaAkCs.
 - Change: [stack-plan.md](stack-plan.md) and
@@ -611,31 +693,3 @@ PRs; link them. Keep entries short.
 - Failed experiment: none; the first fix (waiting lock alone) worked but
   only reached 5 to 7.5 landings/s because of retry storms, which led to
   `sc land`.
-
-## 2026-12-18 · Driftlight and handbook · process review after "Driftlight is buggy"
-- Found: Driftlight #11's description said blocks can't go on a spawn; the
-  code deleted them on respawn instead, so blocks vanished (fixed, #18).
-  The material check missed it for 14 merges because bots never place;
-  random-button matches now press every button (#19). Bots stalled in 63
-  of 200 matches, a warning nobody acted on; fixed and made a failure (#20).
-- Found: 51 SourceControl and 28 Rivet branches, most squash-merged and
-  never deleted; 8 reviewer branches hold tests that never reached `main`.
-- Change: [defect-follow-through.md](../standards/defect-follow-through.md),
-  branch hygiene in [git.md](../standards/git.md#branch-hygiene) with
-  `tools/branch_hygiene.py`, playtest rules in
-  [game-ship.md](../areas/game-ship.md).
-
-## 2026-12-18 · Rivet and handbook · put Rivet to use before it is hosted
-- Found: Rivet builds, its 50 test groups and deploy-pipeline tests pass,
-  and it has no open PRs or issues. RivetGA started posting "Rivet:
-  Change Passport" check runs on Rivet and handbook PRs today; automatic
-  deploys wait on the studio lead's GitHub setup (Rivet docs/fly.md).
-  `rivet passport --help` failed with "needs a value" (fix in Rivet
-  #27, not merged when this was written).
-- Measured: the passport on each ROMA repo's last merge takes 0.15 to
-  0.21 s; `cargo install` from GitHub takes about a minute.
-- Change: [rivet.md](../standards/rivet.md): agents run the passport
-  before every PR and in review, and run the tests it lists.
-  [code-review.md](../standards/code-review.md) points to it.
-- Not done: a passport CI job. It would only print, which
-  [speed.md](../standards/speed.md) rules out; open decision in rivet.md.

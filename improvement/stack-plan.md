@@ -18,9 +18,10 @@ that PR merges; never before.
 - Shared CI: the handbook's `tools/*.py` run in every repo's CI.
 
 ## AgentEvals to Rust (`crates/harness/`)
-1. [ ] `list`, `report`, `report --regressions`, byte-identical
-   (`parity.sh`): about 1 ms to start (AgentEvals #196, open).
-2. [ ] `selftest` and `check`, then switch CI to the binary.
+1. [x] `list`, `report`, `report --regressions`, byte-identical
+   (`parity.sh`): about 1 ms to start (AgentEvals #196, merged 2026-12-19).
+2. [ ] `selftest` and `check`, then switch CI to the binary (`selftest`:
+   AgentEvals #255, open).
 3. [ ] `run` and the runners, then `prs`, `defects`, `sessions`, `audit`.
 4. [ ] `system` with the probes, then `learn` and `frame`.
 5. [ ] Research graders in Rust; bump each eval's version.

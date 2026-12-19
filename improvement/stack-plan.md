@@ -45,8 +45,12 @@ Each step: parity script green, startup measured, tests ported, not cut.
 3. [ ] Scaffold `app/` (Flutter desktop): one screen, the history list,
    fed by `sc` JSON, with every hook in
    [agent-operable-ui.md](../standards/agent-operable-ui.md).
-4. [ ] Measure it against scui's budgets (docs/ui/engine.md); report any
-   budget it misses to the studio lead.
+4. [x] Measure it against scui's budgets (docs/ui/engine.md); report any
+   budget it misses to the studio lead. Missed memory and threads (about
+   240 MB and 64 on the studio lead's PC; an empty Flutter app idles at
+   263 MB). The studio lead kept Flutter (2026-12-19) with its own budgets,
+   about 280 MB idle memory and 70 threads: engine.md via SourceControl
+   #86, decision via About #24. Keep building in Flutter.
 5. [ ] Then the screens BUILD.md section 5 asks for.
 
 ## Open decisions

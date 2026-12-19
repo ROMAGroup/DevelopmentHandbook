@@ -46,8 +46,16 @@ Each step: parity script green, startup measured, tests ported, not cut.
 3. [ ] Scaffold `app/` (Flutter desktop): one screen, the history list,
    fed by `sc` JSON, with every hook in
    [agent-operable-ui.md](../standards/agent-operable-ui.md).
-4. [ ] Measure it against scui's budgets (docs/ui/engine.md); report any
-   budget it misses to the studio lead.
+4. [x] Measure it against scui's budgets (docs/ui/engine.md); report any
+   budget it misses to the studio lead. On the studio lead's PC
+   (2026-12-18) it missed all four: 239 to 261 MB, 64 to 65 threads,
+   first frame 438 to 681 ms and idle CPU 0.3 to 1.35%, with other apps
+   busy. Separately, in a cloud Linux test an empty Flutter app idled at
+   263 MB and 27 threads. The studio lead kept Flutter (2026-12-19) with
+   about 280 MB idle memory; the agents raised the thread budget to 70.
+   First frame and idle CPU keep scui's budgets and still need a run on a
+   quiet PC. Budgets: engine.md via SourceControl #86; decision: About
+   #24. Keep building in Flutter.
 5. [ ] Then the screens BUILD.md section 5 asks for.
 
 ## Open decisions

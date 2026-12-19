@@ -18,9 +18,9 @@ PRs; link them. Keep entries short.
   each way a selftest fails); 7 sabotages each fail a test. Not faster:
   1.24 to 1.55 s Python, 1.30 to 1.39 s Rust on the 5 evals, nearly all
   of it the graders. Waiting for review when this was written.
-- SourceControl #85: the #73 fix from 2026-12-18, `main` merged in;
-  `cargo xtask check` and `redteam` pass. Waiting for review.
-- Dashboard #53: the three follow-ups from #52's review (tests for the
+- SourceControl #85 (merged): the #73 fix from 2026-12-18, `main` merged
+  in; `cargo xtask check` and `redteam` pass.
+- Dashboard #53 (merged): the three follow-ups from #52's review (tests for the
   demo data and the line under an install, demo ids without names), then
   the three from #53's own review (id shape, guide ids, the guide job
   re-runs on a label). Firefox and Safari still not tested.
@@ -44,21 +44,34 @@ PRs; link them. Keep entries short.
 - Not measured yet: request and error rates, backups and TLS need
   SourceControl's network server; Windows disk space isn't read.
 
-## 2026-12-18 · SourceControl and handbook · audits on landing, a gate that failed open
-- Run: improvement run (10:07 AM), session_01DUMY7p2HVUPRbMgTRUk5iy, and
-  the threads it finished; stopped early at the studio lead's request.
-- SourceControl #81: `sc verify` runs the audits a branch's rules name; a
-  finding at the block level needs a person's approval before the change
-  lands on a protected branch. Five review rounds (R81-1 to R81-5), each
-  fixed with tests. #79 (T137, paths read through links inside the
-  repository) and #83 (one-line C# test markers) merged the same day.
+## 2026-12-18 · Handbook and SourceControl · a gate that failed open, #73
+- Run: improvement run (10:07 AM), session_01DUMY7p2HVUPRbMgTRUk5iy;
+  stopped early at the studio lead's request.
 - Handbook #77: `review-gate` stays pending when a PR names no author
-  session (#76: the gate counted the author's own pass).
-- SourceControl #73 fix written and red-teamed (3 findings: 2 fixed, 1 is
-  #84), PR not opened before the stop; opened as #85 on 2026-12-19.
-- Branch cleanup (studio lead's one-branch rule), run on the studio lead's
-  PC: 84 branches tagged `archive/<branch>` and deleted; branches of open
-  PRs and work in progress kept.
+  session (#76: the gate counted the author's own pass). Tools tests 148
+  to 156.
+- SourceControl #73 fix written and red-teamed (3 findings: 2 fixed, 1
+  filed as #84), PR not opened before the stop; opened as #85 on
+  2026-12-19. Three issues labelled.
+- Separately, on the studio lead's PC (session_01DUMY7pKbJHxkB8DnEUoQJT):
+  branch cleanup for the one-branch rule, 84 branches tagged
+  `archive/<branch>` and deleted; branches of open PRs and work in
+  progress kept.
+
+## 2026-12-18 · SourceControl · audits on landing
+- Run: session_01DUMY7qvptw45RHZwgVYkFW (red teams and audits work).
+- SourceControl #81 (merged 16:54Z): `sc verify` runs the audits a
+  branch's rules name; a finding at the block level needs a person's
+  approval before the change lands on a protected branch. Five review
+  rounds (R81-1 to R81-5), each fixed with tests.
+
+## 2026-12-18 · SourceControl · links inside the repository, one-line C# tests
+- Run: session_01DUMY7oniRWaM2RFSxV2xdK (with the Driftlight process
+  review).
+- SourceControl #79 (merged 07:23Z): `sc why` and `sc rules` read paths
+  through links inside the repository and refuse paths outside it (T137).
+- SourceControl #83 (merged 15:11Z): `sc integrity` reads a one-line C#
+  test past its bracket markers, so hiding it blocks.
 
 ## 2026-12-18 · Rivet and handbook · put Rivet to use before it is hosted
 - Found: Rivet builds, its 50 test groups and deploy-pipeline tests pass,

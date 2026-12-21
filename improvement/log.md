@@ -22,6 +22,52 @@ PRs; link them. Keep entries short.
 - Not measured: whether same-session reviews miss more. AgentEvals records
   carry the kind, so defects found after merge can be compared.
 
+## 2026-12-21 · All · Rust `defects`, guide pictures, stuck Dependabot PRs
+- Run: improvement run (10:07 AM), session_01DUMY7rsYyFGH6HzaHgXJUd; the
+  2026-12-20 run was skipped (usage limit), and this one stopped at the
+  limit and resumed in the afternoon.
+- Issues: none new since 2026-12-18. Filed SourceControl #87 (a 2 s
+  wall-clock bound in a linear-time red-team test fails under a parallel
+  debug run; the test is unchanged, per that repo's rule), Dashboard #56
+  (three UI problems from #54's review) and #57 (Playwright scripts never
+  run before merge, from #50's review).
+- Whole-system pass: every repo's checks, tests and repo-standard pass,
+  but for that one SourceControl test (2.38 s against 2 s; 2.3 s alone).
+- Stack cycle: AgentEvals #289 ports `defects` to Rust: 68 parity runs
+  identical on Python 3.12 and 3.13 (11 new over three ledgers); 14
+  sabotages each fail parity, 2 only after fixtures were added for them.
+  3.4 ms against Python's 139 ms. Waiting for review when this was written.
+- Dashboard #54 (merged): the guide pictures the screenshot workflow took
+  on 2026-12-19, opened by hand because Actions may not open PRs there.
+  Its review's test gap is fixed in #55 (a picture must be a real PNG
+  screenshot), waiting for review.
+- Dependabot: SourceControl #75 and Dashboard #49 and #50 passed review,
+  but the gate stopped treating them as bot-only once main was merged in
+  from the shared account. The gate fix is another task's.
+- Not done: archiving SourceControl branches `s2ai26` (#73's fix, merged
+  as #85) and `ydrmpb` (the Flutter scaffold and PC measurement): this
+  session can't push tags or delete others' branches. `ydrmpb` holds the
+  start of stack step 3 (`app/`); the next run should open it as a PR.
+- Next: `check` and the approvals ledger in Rust, then the CI switch.
+
+## 2026-12-20 · Rivet · milestones 2 to 7, each through independent review
+- Built: CI results and pushes (#28, #29), CI checks at risk (#31), why CI
+  failed (#32), collisions between open changes (#33), flow timing (#34)
+  and an MCP server for agents (#35); deploy script fix (#30).
+- Found: every milestone PR got "changes requested" at least once, all
+  for real defects: skipped jobs counted as failures, two workflows with
+  one job name called flaky, deleted files missed by collision checks,
+  the review-gate status counted as CI time. Most review rounds also
+  named rules no test caught; breaking each rule on purpose before
+  review found the same kind of gap the reviewer would.
+- Deploy: automatic deploys refuse because the running commit is unknown
+  (the first deploy was by hand, with no commit label on its image), and
+  migrations 4 to 6 would need the same run. The studio lead's hand run
+  with migrations=yes labels the image; after it, only schema changes
+  wait for a hand run.
+- Change: [rivet.md](../standards/rivet.md) names the new check run
+  sections and the MCP and flow commands.
+
 ## 2026-12-19 · All · Rust selftest, #73 opened, Dashboard follow-ups
 - Run: improvement run (10:07 AM), session_01DUMY7okcBS7cuVHvm4XfZE.
 - Issues: none new since 2026-12-18; all 11 open are labelled.
@@ -722,21 +768,3 @@ PRs; link them. Keep entries short.
 - Failed experiment: none; the first fix (waiting lock alone) worked but
   only reached 5 to 7.5 landings/s because of retry storms, which led to
   `sc land`.
-
-## 2026-12-20 · Rivet · milestones 2 to 7, each through independent review
-- Built: CI results and pushes (#28, #29), CI checks at risk (#31), why CI
-  failed (#32), collisions between open changes (#33), flow timing (#34)
-  and an MCP server for agents (#35); deploy script fix (#30).
-- Found: every milestone PR got "changes requested" at least once, all
-  for real defects: skipped jobs counted as failures, two workflows with
-  one job name called flaky, deleted files missed by collision checks,
-  the review-gate status counted as CI time. Most review rounds also
-  named rules no test caught; breaking each rule on purpose before
-  review found the same kind of gap the reviewer would.
-- Deploy: automatic deploys refuse because the running commit is unknown
-  (the first deploy was by hand, with no commit label on its image), and
-  migrations 4 to 6 would need the same run. The studio lead's hand run
-  with migrations=yes labels the image; after it, only schema changes
-  wait for a hand run.
-- Change: [rivet.md](../standards/rivet.md) names the new check run
-  sections and the MCP and flow commands.

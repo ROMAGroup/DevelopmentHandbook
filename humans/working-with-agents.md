@@ -31,8 +31,8 @@ if something is wrong. You own the switch: set the repository variable
 `RIVET_DEPLOY` to `off` and nothing new deploys. You also own its token,
 its `production` environment and the first deploy, and any deploy that
 changes the database: the pipeline refuses those until you start it by
-hand with migrations set to yes. Agents never deploy by hand. A change to deploy files or the host's config (what the service
-costs) gets the same recorded review as any other.
+hand with migrations set to yes. Agents never deploy by hand. A change to
+deploy files or the host's config (what the service costs) gets the same recorded review as any other.
 
 ## Reviewing what agents did
 - Read the pull request's "How it was tested". No output means not proven.
@@ -52,8 +52,9 @@ costs) gets the same recorded review as any other.
 - Today agents work through the studio lead's GitHub account, so that
   check rests on trust. The planned fix gives agents their own limited
   accounts: [agent-identities.md](agent-identities.md).
-- When a separate session checks merged agent PRs, what it finds is logged in AgentEvals (a defect rate per agent), and the mistakes
-  that repeat become handbook rules agents follow.
+- When a separate session checks merged agent PRs, what it finds is logged
+  in AgentEvals (a defect rate per agent), and the mistakes that repeat
+  become handbook rules agents follow.
 
 ## Choosing agents and models
 AgentEvals measures how well each agent and model does ROMA's kind of work.

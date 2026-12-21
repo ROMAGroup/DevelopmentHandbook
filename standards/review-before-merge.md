@@ -37,7 +37,8 @@ No subagents in your session? Ask another session for the review.
 
 ## The record
 One file in AgentEvals `reviews/approvals/`, named
-`<owner>-<repo>-<pr>-<sha12>.json`, lower case:
+`<owner>-<repo>-<pr>-<sha12>-same-session.json`, lower case (another
+session's review: without `-same-session`):
 `{"schema": "roma.review-approval/1", "repo", "pr", "head_sha",
 "reviewer", "reviewed_at", "result": "pass" | "changes-requested",
 "notes", "review_kind": "same-session"}`.
@@ -53,7 +54,8 @@ One file in AgentEvals `reviews/approvals/`, named
 - Green needs a pass on the current head. Merging `main` in keeps it (the
   gate replays the merge); any other commit or a conflict fix needs another.
 - Your own pass counts only when marked, and never clears another
-  session's `changes-requested` on the same changes: push the fix first.
+  session's `changes-requested`: that lapses once your changed lines are
+  shown to differ, not by an amend, a rebase or a merge. Push the fix.
 - A bot's PR (Dependabot) needs no session line; a clean merge of `main`
   into it adds no author.
 - The `review-gate` status counts, not its job turning green. GitHub may

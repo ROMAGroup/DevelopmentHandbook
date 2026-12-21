@@ -52,7 +52,8 @@ its pass ([review-before-merge.md](review-before-merge.md)). Then:
 5. Merge only with this, from a handbook checkout:
    `python3 tools/merge_pr.py --repo ROMAGroup/<r> --pr <n>`. It
    squash-merges, or refuses and says why: a branch behind `main`, a
-   check missing or not green, no passing review of the head. Never call
+   check missing or not green, none of the repo's own checks run, no
+   passing review of the head in the records right now. Never call
    GitHub's merge yourself and never turn on auto-merge: most repos let an
    admin account, which agents use, past their rules, and some have none.
 6. Delete the branch locally (the tool deletes it on GitHub).

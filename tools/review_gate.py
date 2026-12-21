@@ -27,8 +27,10 @@ patches.
 The reviewer may be the PR's own session (studio lead, 2026-12-21: "the coding
 agent itself can run the reviews and merges"), but its pass counts only when
 the record says so with `"review_kind": "same-session"`, and it never clears
-another session's `changes-requested` on the same changes. A
-`changes-requested` record keeps the gate red until a later pass.
+another session's `changes-requested`: that lapses only when the PR's changes
+are shown to differ from the ones it refused, not when history was rewritten
+or git can't tell. A `changes-requested` record keeps the gate red until a
+later pass.
 
 Identity mode (standards/agent-identities.md): when REVIEWER_LOGIN is set, the
 ledger files are ignored. Only GitHub reviews submitted by that login (the
@@ -210,22 +212,28 @@ def reviewer_id(reviewer):
     return m.group(0) if m else reviewer.strip()
 
 
-def standing(records, head, merges_only_since):
+def standing(records, head, merges_only_since, changed_since):
     """The record that holds for `head`: the latest one on it, or else the
-    latest one on an earlier head that only had main merged in since. None
-    when every record is about other changes."""
+    latest one on an earlier head that still applies. A pass applies when
+    only main was merged in since; a refusal until the changes are shown to
+    differ. None when every record is about other changes."""
+    def applies(a):
+        return merges_only_since(a["head_sha"]) or (
+            a["result"] != "pass" and not changed_since(a["head_sha"]))
     by_time = sorted(records, key=lambda a: a["reviewed_at"])
     on_head = [a for a in by_time if a["head_sha"] == head]
     if on_head:
         return on_head[-1]
-    return next((a for a in reversed(by_time) if merges_only_since(a["head_sha"])), None)
+    return next((a for a in reversed(by_time) if applies(a)), None)
 
 
-def decide(lines, head, approvals, authors, merges_only_since, guards=(), records=False):
+def decide(lines, head, approvals, authors, merges_only_since, guards=(), records=False,
+           changed_since=lambda sha: False):
     """(state, description). Every PR needs a pass on its head, whatever its
     size. approvals: records for this PR. authors: the PR's sessions, or its
     GitHub logins in identity mode. merges_only_since(sha): True when the PR
-    changes the same as it did at sha (only main merged in). guards: changed
+    changes the same as it did at sha (only main merged in). changed_since(sha):
+    True only on proof that the PR's own changes differ from sha's. guards: changed
     GUARDED or DEPLOYS files, named in a small PR's description. records: the
     PR only adds review records to the ledger (records_only)."""
     if records and not guards:
@@ -242,10 +250,12 @@ def decide(lines, head, approvals, authors, merges_only_since, guards=(), record
         if own and a["result"] == "pass" and not marked:
             unmarked += 1  # a self-review must say it is one
         else:
-            (same if own or marked else other).append(a)
+            # The mark weakens only a pass: on another session's refusal it
+            # is a mistake, and must not let the author clear it.
+            (same if own or (marked and a["result"] == "pass") else other).append(a)
     if unmarked and not same and not other:
         return "pending", f"the PR's own session or account passed it without review_kind {SAME_SESSION}"
-    s, o = (standing(r, head, merges_only_since) for r in (same, other))
+    s, o = (standing(r, head, merges_only_since, changed_since) for r in (same, other))
     # Another session's verdict on these changes outranks the author's own
     # pass; the author's own changes-requested holds until a later verdict.
     a = o if o and (not s or s["result"] == "pass" or s["reviewed_at"] < o["reviewed_at"]) else s
@@ -323,6 +333,24 @@ def same_changes(repo, base, sha, files):
     if not cmp or len(cmp.get("files") or []) >= 300 or len(files) >= 300:
         return False  # compare lists at most 300 files: can't tell, so no
     return changes(cmp["files"]) == changes(files)
+
+
+def proven_changed(repo, base, sha, files):
+    """True only when the PR's own added and removed lines are shown to
+    differ from what they were at `sha`, so a refusal of `sha` may lapse.
+    GitHub still compares a commit that was force-pushed away. Whatever it
+    can't show (no answer, a cut list, a file with no patch) proves nothing."""
+    cmp = api(f"/repos/{repo}/compare/{base}...{sha}")
+    if not cmp or not cmp.get("files") or len(cmp["files"]) >= 300 or len(files) >= 300:
+        return False
+
+    def own(listed):
+        # Without the hunk marks: main can split or join the PR's hunks.
+        return {f["filename"]: [ln for ln in f["patch"].splitlines() if ln.startswith(("+", "-"))]
+                if "patch" in f else None for f in listed}
+    then, now = own(cmp["files"]), own(files)
+    return then.keys() != now.keys() or any(
+        then[n] is not None and now[n] is not None and then[n] != now[n] for n in now)
 
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -471,7 +499,8 @@ def check(repo, n, post=False, quiet=False):
     if state is None:
         state, desc = decide(lines, head, apps, authors,
                              lambda s: merges_only_since(repo, n, base, default, s, head, files),
-                             guards, records)
+                             guards, records,
+                             lambda s: proven_changed(repo, base, s, files))
     print(f"{repo}#{n} {head[:7]}: {state}: {desc}", file=sys.stderr if quiet else sys.stdout)
     if post:
         api(f"/repos/{repo}/statuses/{head}", "POST",

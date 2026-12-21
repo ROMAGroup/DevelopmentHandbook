@@ -153,8 +153,8 @@ class SameSession(unittest.TestCase):
     """Studio lead, 2026-12-21: the coding agent runs its own reviews. The
     record says so, and it never outranks another session's refusal."""
 
-    def decide(self, apps, merged=never):
-        return g.decide(52, HEAD, apps, AUTH, merged)
+    def decide(self, apps, merged=never, changed=never):
+        return g.decide(52, HEAD, apps, AUTH, merged, changed_since=changed)
 
     def test_a_marked_own_pass_on_the_head_is_green_and_says_what_it_is(self):
         self.assertEqual(self.decide([own()]),
@@ -179,8 +179,14 @@ class SameSession(unittest.TestCase):
         # Merging main in changes nothing: the refusal at OLD still holds.
         refusal = appr(sha=OLD, result="changes-requested", at=T9)
         self.assertEqual(self.decide([refusal, own(at=T11)], always)[0], "failure")
-        # New commits since it: the fix is there to review, so the pass counts.
-        self.assertEqual(self.decide([refusal, own(at=T11)], never)[0], "success")
+        # Not shown to be other changes: it still holds, alone too.
+        self.assertEqual(self.decide([refusal, own(at=T11)], never, never)[0], "failure")
+        self.assertEqual(self.decide([refusal], never, never)[0], "failure")
+        self.assertEqual(g.decide(52, HEAD, [refusal, own(at=T11)], AUTH, never)[0], "failure")
+        # Other changes: the fix is there to review, so the pass counts.
+        self.assertEqual(self.decide([refusal, own(at=T11)], never, always)[0], "success")
+        # Only a refusal lasts that way; an old pass needs a proven merge.
+        self.assertEqual(self.decide([appr(sha=OLD)], never, never)[0], "pending")
         # Another session's later pass clears it.
         self.assertEqual(self.decide([refusal, appr(at=T11)], always)[0], "success")
 
@@ -198,6 +204,10 @@ class SameSession(unittest.TestCase):
         a = appr(at=T11) | {"review_kind": "same-session"}
         self.assertEqual(self.decide([a])[0], "success")
         self.assertEqual(self.decide([appr(result="changes-requested", at=T9), a])[0], "failure")
+
+    def test_the_mark_on_another_sessions_refusal_does_not_weaken_it(self):
+        refusal = appr(result="changes-requested", at=T9) | {"review_kind": "same-session"}
+        self.assertEqual(self.decide([refusal, own(at=T11)])[0], "failure")
 
     def test_an_own_pass_does_not_count_with_no_author_session(self):
         self.assertEqual(g.decide(52, HEAD, [own()], set(), never)[0], "pending")
@@ -576,6 +586,18 @@ class MergeKeepsPass(unittest.TestCase):
                           "@@ -1,0 +1,1 @@\n+fn good() {}", [MERGE])
         self.assertEqual(run_check(fake), "pending")
 
+    def test_a_refusal_lapses_only_when_the_patches_differ(self):
+        # check()'s wiring: refused at OLD, the author's own pass on HEAD.
+        for new, want in (("+fn bad() {}", "failure"), ("+fn good() {}", "success")):
+            fake = FakeGitHub("@@ -9,0 +9,1 @@\n" + new, "@@ -1,0 +1,1 @@\n+fn bad() {}", [])
+            tree = fake.calls[f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}"]["tree"]
+            tree.append({"path": f"romagroup-x-5-{HEAD[:12]}-same-session.json", "type": "blob",
+                         "sha": "own"})
+            fake.calls[f"/repos/{g.LEDGER}/git/blobs/approval"] = blob(
+                appr(sha=OLD, result="changes-requested", at=T9))
+            fake.calls[f"/repos/{g.LEDGER}/git/blobs/own"] = blob(own(at=T11) | {"notes": "ran it"})
+            self.assertEqual(run_check(fake), want, new)
+
     def test_merging_main_after_main_moved_keeps_the_pass(self):
         # Merging main brings main's own (squash, one-parent) commits into the
         # range; the PR's changes are the same, so the pass holds.
@@ -727,6 +749,88 @@ class Replay(GitCase):
     def test_a_head_that_moved_meanwhile_cannot_be_told(self):
         self.publish()
         self.assertIsNone(g.replayed_is_head(str(self.gate), 5, "main", self.reviewed, "f" * 40))
+
+
+class RefusalHolds(GitCase):
+    """Another session refused the PR; the author records its own pass on a
+    new head. Unless the PR's own lines changed, the refusal holds (review of
+    DevelopmentHandbook #84). merges_only_since runs on real repositories;
+    GitHub's compare is played by git diff on them."""
+
+    def files(self, sha):
+        out = []
+        for name in self.run("diff", "--name-only", f"main...{sha}").splitlines():
+            patch = self.run("diff", f"main...{sha}", "--", name)
+            out.append({"filename": name, "status": "modified",
+                        "patch": patch[patch.index("@@"):]})
+        return out
+
+    def state(self, compare=None):
+        from unittest import mock
+        head = self.publish()
+        files = self.files(head)
+
+        def api(path, method="GET", body=None):
+            self.assertEqual(path, f"/repos/ROMAGroup/X/compare/main...{self.reviewed}")
+            return {"files": self.files(self.reviewed)} if compare is None else compare(files)
+        refusal = appr(sha=self.reviewed, reviewer="session_other", result="changes-requested", at=T9)
+        with mock.patch.dict(g.os.environ, {"GATE_GIT": str(self.gate)}), \
+                mock.patch.object(g, "api", api):
+            return g.decide(20, head, [refusal, own(sha=head, at=T11)], AUTH,
+                            lambda s: g.merges_only_since("ROMAGroup/X", 5, "main", "main", s, head, files),
+                            changed_since=lambda s: g.proven_changed("ROMAGroup/X", "main", s, files))[0]
+
+    def edit(self, text="1\n2\nFIXED\n4\n5\n6\n7\n8\n"):
+        self.run("switch", "-q", "pr")
+        self.write("a.txt", text)
+        self.commit("fix")
+
+    def test_an_amended_message(self):
+        self.run("switch", "-q", "pr")
+        self.run("commit", "-q", "--amend", "-m", "same change, new message")
+        self.assertEqual(self.state(), "failure")
+
+    def test_a_rebase_on_main(self):
+        self.main_moves("a.txt", "MAIN\n2\n3\n4\n5\n6\n7\n8\n")
+        self.run("switch", "-q", "pr")
+        self.run("rebase", "-q", "main")
+        self.assertEqual(self.state(), "failure")
+
+    def test_main_merged_in_while_git_cannot_fetch(self):
+        self.main_moves()
+        self.merge_main()
+        self.assertEqual(self.state(), "failure")
+        self.run("remote", "set-url", "origin", "/nonexistent", cwd=self.gate)
+        self.assertEqual(self.state(), "failure")
+
+    def test_a_real_fix_lets_the_own_pass_count(self):
+        self.edit()
+        self.assertEqual(self.state(), "success")
+        self.main_moves()  # and still once main is merged in on top
+        self.merge_main()
+        self.assertEqual(self.state(), "success")
+
+    def test_a_fix_in_another_file_or_a_file_dropped_counts(self):
+        self.run("switch", "-q", "pr")
+        self.write("new.txt", "a test\n")
+        self.commit("add the test")
+        self.assertEqual(self.state(), "success")
+
+    def test_what_github_cannot_show_proves_nothing(self):
+        self.edit()
+        for answer in (None, {}, {"files": None}, {"files": []}, {"files": [{"filename": "a.txt"}]},
+                       {"files": [{"filename": f"{i}", "patch": "+x"} for i in range(300)]}):
+            self.assertEqual(self.state(lambda files: answer), "failure", str(answer)[:60])
+
+    def test_hunks_that_main_split_are_the_same_change(self):
+        one = [{"filename": "a", "patch": "@@ -1,3 +1,4 @@\n+x\n a\n b\n+y"}]
+        two = [{"filename": "a", "patch": "@@ -1 +1,2 @@\n+x\n a\n@@ -9 +9,2 @@\n b\n+y"}]
+        from unittest import mock
+        with mock.patch.object(g, "api", lambda path: {"files": one}):
+            self.assertFalse(g.proven_changed("ROMAGroup/X", "main", OLD, two))
+            self.assertTrue(g.proven_changed("ROMAGroup/X", "main", OLD, [dict(one[0], patch="+z")]))
+            many = [dict(one[0], filename=str(i)) for i in range(300)]
+            self.assertFalse(g.proven_changed("ROMAGroup/X", "main", OLD, many))
 
 
 class BotPrWithMainMerged(GitCase):

@@ -24,7 +24,9 @@ stays; only the wait for another session went.
    (the handbook's is `gate.yml`), and merge with `tools/merge_pr.py`,
    the only way to merge ([code-review.md](code-review.md#merging)).
 
-No subagents in your session? Ask another session for the review.
+No subagents in your session, or no second branch you may push for the
+record while your AgentEvals branch holds the PR itself? Ask another
+session for the review.
 
 ## For the reviewer
 - Try to break the change. Read the diff in the order of

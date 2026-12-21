@@ -588,8 +588,13 @@ class MergeKeepsPass(unittest.TestCase):
 
     def test_a_refusal_lapses_only_when_the_patches_differ(self):
         # check()'s wiring: refused at OLD, the author's own pass on HEAD.
-        for new, want in (("+fn bad() {}", "failure"), ("+fn good() {}", "success")):
-            fake = FakeGitHub("@@ -9,0 +9,1 @@\n" + new, "@@ -1,0 +1,1 @@\n+fn bad() {}", [])
+        # Split in two hunks, the same lines are no proven merge of main
+        # (merges_only_since says no), so only proven_changed decides.
+        old = "@@ -1,2 +1,4 @@\n+fn bad() {}\n fn a() {}\n+fn b() {}"
+        for new, want in ((old, "failure"),
+                          ("@@ -1 +1,2 @@\n+fn bad() {}\n@@ -9 +9,2 @@\n fn a() {}\n+fn b() {}", "failure"),
+                          (old.replace("bad", "good"), "success")):
+            fake = FakeGitHub(new, old, [])
             tree = fake.calls[f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}"]["tree"]
             tree.append({"path": f"romagroup-x-5-{HEAD[:12]}-same-session.json", "type": "blob",
                          "sha": "own"})

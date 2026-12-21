@@ -3,6 +3,7 @@
 Rust is the default. Another language is allowed only where this page
 says so (studio lead, 2026-12-18): TypeScript for web UIs, Dart with
 Flutter for desktop UIs, and a short script where no build step fits.
+JunkMaxxer is in Go: it joined ROMA that way (2026-12-21).
 
 ## Rules
 - The repo's `AGENTS.md` names each language used and why.
@@ -31,6 +32,7 @@ Flutter for desktop UIs, and a short script where no build step fits.
 | AgentEvals | Rust; the Python 3.11+ harness until the port is done | Starts in about 1 ms against 81 ms. |
 | Dashboard | TypeScript + React for the UI (Node 20+); Rust server | The browser is the platform. No Python. |
 | SourceControl | Rust; Dart (AOT) + Flutter for the UI | Flutter replaces scui (About's decisions.md, 2026-12-18). No Python. |
+| JunkMaxxer | Go, standard library only; Lean for proofs | One dependency-free binary; cross-compiles from any machine to Windows, macOS, Linux and most other Go targets. |
 | DevelopmentHandbook | Python 3.11+, standard library only | Small checks every repo's CI runs; port planned. |
 
 ## Open decisions

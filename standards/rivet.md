@@ -43,7 +43,7 @@ About a minute; then `rivet --help`. Update by running it again.
 - It reads code, it doesn't run it: calls made through traits, macros,
   reflection or strings can be missed. A build file change lists the full
   test suite.
-- Rust, Python, JavaScript and TypeScript are understood. Dart, shell,
+- Rust, Python, JavaScript and TypeScript are understood. Dart, Go, shell,
   YAML and docs are listed as changed with no consumers.
 - Fast: 0.15 to 0.21 s on each ROMA repo's last merge (2026-12-18).
 - Rivet looks wrong? Open an issue in ROMAGroup/Rivet with the passport

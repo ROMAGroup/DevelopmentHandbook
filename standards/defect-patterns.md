@@ -67,5 +67,5 @@ Coverage, warnings, PR claims: [defect-follow-through.md](defect-follow-through.
 
 ## Open decisions
 - Whether a second session reviews security PRs before merge in every
-  repo, not only SourceControl. Default: no; independent review after
-  merge records defects in the ledger.
+  repo, not only SourceControl. Default: no; the author's own review
+  ([review-before-merge.md](review-before-merge.md)) covers them.

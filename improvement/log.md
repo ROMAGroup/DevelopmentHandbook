@@ -6,6 +6,27 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-21 · Handbook · agents review and merge their own PRs
+- Run: studio lead's request, session_01DUMY7r9inJUCy8gEfgB8wd.
+- Change: the author session runs its PR's review with a fresh subagent.
+  `review_gate.py` counts its pass only when the record says
+  `same-session`, and never over another session's changes-requested.
+- Also: a clean merge of `main` into a Dependabot PR no longer adds an
+  author. SourceControl #75 and Dashboard #49 and #50 had a pass and still
+  read "no author session"; the new check, run read-only, says pass.
+- `merge_pr.py` is now the only way to merge. New refusals: a required
+  check that hasn't started, a head none of the repo's own checks passed
+  on, and a gate that says no when asked again at merge time.
+- Its last independent review (AgentEvals #297) found four holes, fixed
+  with a test each: an amend or rebase let an own pass clear a refusal, a
+  mislabelled refusal could be cleared, and the last two refusals above.
+- Found: agents act as an admin, and SourceControl, Dashboard, AgentEvals,
+  the handbook, About and Website exempt admins from their branch rules;
+  Driftlight and JunkMaxxer have no rules. Those are repo settings, left to
+  the studio lead.
+- Not measured: whether same-session reviews miss more. AgentEvals records
+  carry the kind, so defects found after merge can be compared.
+
 ## 2026-12-21 · All · Rust `defects`, guide pictures, stuck Dependabot PRs
 - Run: improvement run (10:07 AM), session_01DUMY7rsYyFGH6HzaHgXJUd; the
   2026-12-20 run was skipped (usage limit), and this one stopped at the

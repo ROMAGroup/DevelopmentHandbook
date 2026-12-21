@@ -33,7 +33,7 @@ improvement directive, also re-read its page and log after any compaction.
 4. Run the checks and keep their output.
 5. Open a PR from the [template](../templates/pull_request_template.md),
    written as [reporting.md](reporting.md) says.
-6. Self-review, squash-merge, delete the branch
+6. Run its review, squash-merge, delete the branch
    ([code-review.md](code-review.md#merging)).
 7. If the change alters what people need to know, update the human
    section in the same PR (see AGENTS.md, "Human section").

@@ -31,9 +31,9 @@ pipeline, never by hand (studio lead, 2026-12-14). Example:
 
 ## Changing a pipeline
 - A PR that changes `deploy/`, `.github/workflows/deploy*.yml` or the
-  host's config (`fly.toml`, which sets what the service costs) waits for
-  the independent reviewer whatever its size, renames included
-  (`tools/review_gate.py`).
+  host's config (`fly.toml`, which sets what the service costs) is named
+  in the `review-gate` status, renames included, so its review looks there
+  first ([review-before-merge.md](review-before-merge.md)).
 - That covers those files only. Any workflow on `main` can name the
   `production` environment, so never add one that does outside them; only
   a required reviewer on the environment stops it outright.

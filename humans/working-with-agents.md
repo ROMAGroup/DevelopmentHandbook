@@ -31,8 +31,8 @@ if something is wrong. You own the switch: set the repository variable
 `RIVET_DEPLOY` to `off` and nothing new deploys. You also own its token,
 its `production` environment and the first deploy, and any deploy that
 changes the database: the pipeline refuses those until you start it by
-hand with migrations set to yes. Agents never deploy by hand. A change to deploy files or the host's config (what the service
-costs) always waits for the independent reviewer.
+hand with migrations set to yes. Agents never deploy by hand. A change to
+deploy files or the host's config (what the service costs) gets the same recorded review as any other.
 
 ## Reviewing what agents did
 - Read the pull request's "How it was tested". No output means not proven.
@@ -41,18 +41,20 @@ costs) always waits for the independent reviewer.
   those.
 - If an agent keeps making the same mistake, ask for the rule to be fixed
   in the handbook, not just the code.
-- Every agent PR, big or small, waits until an independent AI reviewer
-  passes it (the author starts the review as soon as it pushes). GitHub
-  merges it on its own once that pass and its checks are green. No person
-  has to review anything. Reviews of 28 PRs found a defect in over half,
-  and a small PR once merged a regression before its review finished, so
-  since 2026-12-18 small PRs wait too.
+- Every agent PR, big or small, needs a recorded review that passed. Since
+  2026-12-21 the agent that wrote it runs that review itself: it starts a
+  helper agent that hasn't seen its reasoning and has it try to break the
+  change. That is quicker than waiting for a separate session, and less
+  independent, so each record says which kind it was. Reviews of 28 PRs
+  found a defect in over half. No person has to review anything.
+- If another session did look and asked for changes, the author can't
+  overrule it without changing the code.
 - Today agents work through the studio lead's GitHub account, so that
   check rests on trust. The planned fix gives agents their own limited
   accounts: [agent-identities.md](agent-identities.md).
-- An independent reviewer session also checks merged agent PRs. What it
-  finds is logged in AgentEvals (a defect rate per agent), and the mistakes
-  that repeat become handbook rules agents follow.
+- When a separate session checks merged agent PRs, what it finds is logged
+  in AgentEvals (a defect rate per agent), and the mistakes that repeat
+  become handbook rules agents follow.
 
 ## Choosing agents and models
 AgentEvals measures how well each agent and model does ROMA's kind of work.

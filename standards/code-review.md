@@ -61,8 +61,8 @@ its pass ([review-before-merge.md](review-before-merge.md)). Then:
 If a merged change breaks `main`, revert it, then fix it in a new PR.
 
 ## Independent review after merge
-A separate session reviews merged PRs. Its findings are how ROMA measures
-agent work, so record them in the one format the scoreboard reads:
+Reviews run before the merge. When a separate session also checks merged
+PRs, record what it finds in the format the scoreboard reads:
 - One JSON file per confirmed defect in AgentEvals
   `reviews/findings/<id>.json` (schema `roma.review-finding/1`), and one
   `reviews/batches/<id>.json` listing every PR reviewed, clean ones too.

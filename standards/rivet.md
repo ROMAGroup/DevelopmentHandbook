@@ -54,9 +54,9 @@ About a minute; then `rivet --help`. Update by running it again.
 The RivetGA App posts the same passport as the "Rivet: Change Passport"
 check run on every PR in the repos it is installed on: every ROMA repo
 with a PR since 2026-12-18. Read that instead of running it locally. It
-informs; it is not a required check. If it has no CI sections (first bullet
-list, "On a RivetGA check run"), the hosted copy is older than Rivet's
-`main`: read the CI jobs yourself.
+informs; it is not a required check. If it says "CI results are not read
+yet", the hosted copy is older than Rivet's `main`: read the CI jobs
+yourself.
 
 ## Open decisions
 - Make the passport a failing CI check? Default: no. A check that only

@@ -41,6 +41,13 @@ class Blockers(unittest.TestCase):
         self.assertTrue(m.blockers({"state": "open", "draft": True}, GREEN, GATE_OK, 0))
         self.assertTrue(m.blockers({"state": "closed"}, GREEN, GATE_OK, 0))
 
+    def test_a_required_check_that_has_not_started_is_refused(self):
+        why = m.blockers(OPEN, GREEN, GATE_OK, 0, ["server", "review-gate"])
+        self.assertEqual(why, ["required check server has not started"])
+        # Named by a check run or by a commit status, it counts.
+        name = GREEN[0]["name"]
+        self.assertEqual(m.blockers(OPEN, GREEN, GATE_OK, 0, [name, "review-gate"]), [])
+
     def test_only_the_newest_status_per_context_counts(self):
         raw = [
             {"context": "review-gate", "state": "pending", "updated_at": "2026-12-12T10:00:00Z"},
@@ -62,8 +69,8 @@ class Blockers(unittest.TestCase):
 
 
 class Main(unittest.TestCase):
-    def run_main(self, head_repo):
-        calls = []
+    def run_main(self, head_repo, code=0, behind=0, required=(), statuses=GATE_OK, checks=GREEN):
+        self.calls = calls = []
         pr = dict(OPEN, head={"sha": "a" * 40, "ref": "release", "repo": {"full_name": head_repo}},
                   base={"ref": "main", "repo": {"full_name": "ROMAGroup/X"}})
 
@@ -73,21 +80,37 @@ class Main(unittest.TestCase):
             if path.endswith("/pulls/12"):
                 return pr
             if "/check-runs" in path:
-                return {"check_runs": GREEN}
+                return {"check_runs": checks}
             if "/statuses" in path:
-                return GATE_OK
+                return statuses
             if "/compare/" in path:
-                return {"behind_by": 0}
+                return {"behind_by": behind}
+            if path.endswith("/branches/main"):
+                return {"protection": {"required_status_checks": {"contexts": list(required)}}}
             return None
 
         old_gh, old_argv = m.gh, sys.argv
         m.gh, sys.argv = gh, ["merge_pr.py", "--repo", "ROMAGroup/X", "--pr", "12"]
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(m.main(), 0)
+                self.assertEqual(m.main(), code)
         finally:
             m.gh, sys.argv = old_gh, old_argv
         return [c for c in calls if c[:2] == ("-X", "DELETE")]
+
+    def test_a_refusal_never_reaches_the_merge(self):
+        # Every rule, through main(): what GitHub would let an admin skip.
+        pending = [{"context": "review-gate", "state": "pending", "description": "waiting for review"}]
+        failed = [{"name": "check", "status": "completed", "conclusion": "failure"}]
+        for bad in ({"behind": 1}, {"required": ["server"]}, {"statuses": pending},
+                    {"statuses": []}, {"checks": failed}, {"checks": []}):
+            self.run_main("ROMAGroup/X", code=1, **bad)
+            self.assertEqual([c for c in self.calls if c[0] == "-X"], [], bad)
+        self.run_main("ROMAGroup/X", required=[GREEN[0]["name"], "review-gate"])
+        merge = [c for c in self.calls if c[:2] == ("-X", "PUT")]
+        self.assertEqual(len(merge), 1)
+        self.assertIn("merge_method=squash", merge[0])
+        self.assertIn("sha=" + "a" * 40, merge[0])  # the head that was judged
 
     def test_branch_in_the_same_repo_is_deleted(self):
         self.assertEqual(self.run_main("ROMAGroup/X"),

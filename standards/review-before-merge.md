@@ -21,8 +21,8 @@ stays; only the wait for another session went.
    with evidence, in the notes.
 4. Record the verdict (below), start `review-gate` on the PR's repo:
    `gh api -X POST repos/<r>/actions/workflows/review-gate.yml/dispatches -f ref=main`
-   (the handbook's is `gate.yml`), and merge
-   ([code-review.md](code-review.md#merging)).
+   (the handbook's is `gate.yml`), and merge with `tools/merge_pr.py`,
+   the only way to merge ([code-review.md](code-review.md#merging)).
 
 No subagents in your session? Ask another session for the review.
 
@@ -56,8 +56,8 @@ One file in AgentEvals `reviews/approvals/`, named
   session's `changes-requested` on the same changes: push the fix first.
 - A bot's PR (Dependabot) needs no session line; a clean merge of `main`
   into it adds no author.
-- The `review-gate` status counts, not its job turning green. Never merge
-  around it. By hand: `python3 tools/merge_pr.py --repo <r> --pr <n>`.
+- The `review-gate` status counts, not its job turning green. GitHub may
+  not stop you merging around it; `tools/merge_pr.py` does.
 
 ## Limits
 - Session ids and the mark are self-reported: the gate stops mistakes, not

@@ -14,6 +14,11 @@ PRs; link them. Keep entries short.
 - Also: a clean merge of `main` into a Dependabot PR no longer adds an
   author. SourceControl #75 and Dashboard #49 and #50 had a pass and still
   read "no author session"; the new check, run read-only, says pass.
+- `merge_pr.py` is now the only way to merge, and also refuses when a
+  required check hasn't started. Found: agents act as an admin, and
+  SourceControl, Dashboard, AgentEvals, the handbook, About and Website
+  exempt admins from their branch rules; Driftlight and JunkMaxxer have no
+  rules. Those are repo settings, left to the studio lead.
 - Not measured: whether same-session reviews miss more. AgentEvals records
   carry the kind, so defects found after merge can be compared.
 

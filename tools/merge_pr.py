@@ -3,11 +3,15 @@ See standards/code-review.md#merging and standards/review-before-merge.md.
 
     python3 tools/merge_pr.py --repo ROMAGroup/X --pr 12 [--dry-run]
 
-Refuses (exit 1, saying why) unless:
+The only way an agent merges. GitHub does not stop a wrong merge by itself:
+agents act as an admin account, which most repos' branch rules let past
+(AgentEvals #291 merged while behind `main`, 2026-12-21), and some repos
+have no rules. Refuses (exit 1, saying why) unless:
 - the PR is open, not a draft, and its head contains the base branch's
   current tip (merge `main` in first);
 - every check run on the head has finished with success, neutral or
-  skipped;
+  skipped, and every check the base branch requires is there: a check
+  that hasn't started yet is not a pass;
 - every commit status on the head is `success`, `review-gate` included.
   The gate's job finishing green is not enough: it posts the status
   `review-gate`, which stays `pending` until a review of the head is
@@ -26,7 +30,7 @@ import sys
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 
 
-def blockers(pr: dict, checks: list, statuses: list, behind_by: int) -> list:
+def blockers(pr: dict, checks: list, statuses: list, behind_by: int, required=()) -> list:
     """Every reason this PR may not merge now; empty means it may."""
     out = []
     if pr.get("state") != "open":
@@ -44,6 +48,9 @@ def blockers(pr: dict, checks: list, statuses: list, behind_by: int) -> list:
             out.append(f"check {c.get('name')} ended {c.get('conclusion')}")
     if not any(s.get("context") == "review-gate" for s in statuses):
         out.append("no review-gate status on the head yet")
+    seen = {c.get("name") for c in checks} | {s.get("context") for s in statuses}
+    out += [f"required check {name} has not started" for name in required
+            if name not in seen and name != "review-gate"]
     for s in statuses:
         if s.get("state") != "success":
             desc = s.get("description") or ""
@@ -77,7 +84,9 @@ def main() -> int:
     checks = gh(f"repos/{a.repo}/commits/{head}/check-runs?per_page=100")["check_runs"]
     statuses = latest_statuses(gh(f"repos/{a.repo}/commits/{head}/statuses?per_page=100"))
     cmp = gh(f"repos/{a.repo}/compare/{pr['base']['ref']}...{head}")
-    why = blockers(pr, checks, statuses, int(cmp.get("behind_by", 0)))
+    branch = gh(f"repos/{a.repo}/branches/{pr['base']['ref']}")
+    rules = (branch.get("protection") or {}).get("required_status_checks") or {}
+    why = blockers(pr, checks, statuses, int(cmp["behind_by"]), rules.get("contexts") or [])
     if why:
         print(f"not merging {a.repo}#{a.pr}:")
         for w in why:

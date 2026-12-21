@@ -15,6 +15,7 @@
 Languages (studio lead, 2026-12-18): Rust first. AgentEvals is moving from
 Python to Rust so it starts almost instantly. Dashboard uses no
 Python, and SourceControl is dropping it. Dashboard's screens are TypeScript; SourceControl's will be Flutter.
+JunkMaxxer is written in Go.
 Every screen can be read and driven by agents as well as people.
 
 Each area has an agent page with its exact rules. You don't need to read

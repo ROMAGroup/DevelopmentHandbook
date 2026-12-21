@@ -6,6 +6,23 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-21 · All · every repo points to Rivet and the self-run review
+- Run: studio lead's request, session_01DUMY7qjM5SWVmBm2gLHvaf.
+- Found: the merging rules in the `AGENTS.md` of Dashboard, SourceControl,
+  AgentEvals and Website left out the recorded review and `merge_pr.py`;
+  the first two said to merge once CI is green. None of the four, nor Driftlight or JunkMaxxer, named
+  Rivet. Rivet's README and About said Rivet was unhosted and at milestone 1.
+- Change: a short pointer to rivet.md and review-before-merge.md in the
+  template, and one PR per repo that puts it in `AGENTS.md` in place of the
+  old merging text (AgentEvals' goes last: its branch holds the reviews).
+- Checked: the install and passport steps in rivet.md, on JunkMaxxer.
+  RivetGA posted a passport on the latest PRs of the 8 repos that had one
+  since 2026-12-18, and on Website's and RivetWebsite's new ones. The
+  hosted copy still runs milestone 1.
+- Review found a gap in Rivet: a pending `review-gate` status counts as
+  running CI, so CI results miss the passport until the review is done.
+- Not done: Go and Dart support in Rivet; no milestone asks for it.
+
 ## 2026-12-21 · Handbook · agents review and merge their own PRs
 - Run: studio lead's request, session_01DUMY7r9inJUCy8gEfgB8wd.
 - Change: the author session runs its PR's review with a fresh subagent.

@@ -21,7 +21,7 @@ class Blockers(unittest.TestCase):
         # What happened to SourceControl #32 and #33.
         checks = GREEN + [{"name": "gate / review-gate", "status": "completed", "conclusion": "success"}]
         statuses = [{"context": "review-gate", "state": "pending",
-                     "description": "888 lines: waiting for independent review"}]
+                     "description": "888 lines: waiting for review"}]
         why = m.blockers(OPEN, checks, statuses, 0)
         self.assertTrue(any("review-gate is pending" in w for w in why), why)
 

@@ -12,8 +12,9 @@ The handbook's rules, in short. The full versions are in the agent pages.
 - Every change comes with proof it works: the commands run and their
   output. "Not tested" is said out loud, never hidden.
 - Tests are never weakened or skipped to get a green check.
-- Whoever opened the pull request (usually an agent) reviews it against the
-  latest `main` and turns on auto-merge. GitHub squash-merges it by itself
+- Whoever opened the pull request (usually an agent) has a fresh helper
+  agent try to break it, fixes what that finds, records the result and
+  turns on auto-merge. GitHub squash-merges it by itself
   the moment every required check passes and the branch is up to date.
   No one waits for a human review.
 

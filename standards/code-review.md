@@ -38,11 +38,10 @@ Review your own diff, or anyone's, in this order:
 
 ## Merging
 Agents merge their own PRs once checks are green. No confirmation, no human
-review; every PR first needs the independent AI reviewer's pass
-([review-before-merge.md](review-before-merge.md)) (About's
+review (About's
 [AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md),
-2026-12-12). The author is the reviewer: go through "Reviewing" above on
-its own diff. Then:
+2026-12-12). The author runs the review with a fresh subagent and records
+its pass ([review-before-merge.md](review-before-merge.md)). Then:
 1. Review the branch's changes and what changed on `main` since it started.
 2. Resolve conflicts by merging `main` in (never rebase or force-push a
    shared branch); fix what breaks and re-run the checks.

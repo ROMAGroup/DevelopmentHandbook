@@ -10,8 +10,8 @@ Refuses (exit 1, saying why) unless:
   skipped;
 - every commit status on the head is `success`, `review-gate` included.
   The gate's job finishing green is not enough: it posts the status
-  `review-gate`, which stays `pending` while a PR waits for the
-  independent reviewer. Two PRs were once merged on a green job and a
+  `review-gate`, which stays `pending` until a review of the head is
+  recorded as a pass. Two PRs were once merged on a green job and a
   pending status (SourceControl #32 and #33, 2026-12-12); this tool exists
   so that cannot happen again.
 Then it squash-merges and deletes the branch. Uses `gh api`; standard

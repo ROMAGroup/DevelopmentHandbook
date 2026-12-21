@@ -52,7 +52,7 @@ class Decide(unittest.TestCase):
         for lines in (0, 3, 299):
             state, desc = g.decide(lines, HEAD, [], AUTH, never)
             self.assertEqual(state, "pending", lines)
-            self.assertIn("waiting for independent review", desc)
+            self.assertIn("waiting for review", desc)
 
     def test_small_pr_with_changes_requested_is_blocked(self):
         state, desc = g.decide(52, HEAD, [appr(result="changes-requested")], AUTH, never)
@@ -95,7 +95,7 @@ class Decide(unittest.TestCase):
     def test_large_pr_waits(self):
         state, desc = g.decide(300, HEAD, [], AUTH, never)
         self.assertEqual(state, "pending")
-        self.assertIn("waiting for independent review", desc)
+        self.assertIn("waiting for review", desc)
 
     def test_pass_on_head(self):
         self.assertEqual(g.decide(900, HEAD, [appr()], AUTH, never)[0], "success")
@@ -110,12 +110,14 @@ class Decide(unittest.TestCase):
         apps = [appr(at="2026-12-12T09:00:00Z"), appr(result="changes-requested")]
         self.assertEqual(g.decide(900, HEAD, apps, AUTH, never)[0], "failure")
 
-    def test_own_session_cannot_approve(self):
-        state, desc = g.decide(900, HEAD, [appr(reviewer="session_me")], {"session_me"}, never)
-        self.assertEqual(state, "pending")
-        self.assertIn("own session", desc)
+    def test_own_session_pass_must_say_it_is_one(self):
+        for kind in ({}, {"review_kind": "independent"}):
+            state, desc = g.decide(900, HEAD, [appr(reviewer="session_me") | kind],
+                                   {"session_me"}, never)
+            self.assertEqual(state, "pending")
+            self.assertIn("without review_kind same-session", desc)
 
-    def test_own_session_cannot_approve_however_it_is_written(self):
+    def test_own_session_is_recognized_however_it_is_written(self):
         # The approval format doesn't fix how `reviewer` is written; the PR's
         # session is found as a link or trailer. The same session must match.
         for written in ("https://claude.ai/code/session_me", "session_me ",
@@ -138,6 +140,82 @@ class Decide(unittest.TestCase):
         apps = [appr(sha=OLD, at="2026-12-12T09:00:00Z"),
                 appr(sha="c" * 40, result="changes-requested", at="2026-12-12T10:00:00Z")]
         self.assertNotEqual(g.decide(900, HEAD, apps, AUTH, always)[0], "success")
+
+
+def own(**kw):
+    return appr(**{"reviewer": "session_author", **kw}) | {"review_kind": "same-session"}
+
+
+T9, T11 = "2026-12-12T09:00:00Z", "2026-12-12T11:00:00Z"
+
+
+class SameSession(unittest.TestCase):
+    """Studio lead, 2026-12-21: the coding agent runs its own reviews. The
+    record says so, and it never outranks another session's refusal."""
+
+    def decide(self, apps, merged=never):
+        return g.decide(52, HEAD, apps, AUTH, merged)
+
+    def test_a_marked_own_pass_on_the_head_is_green_and_says_what_it_is(self):
+        self.assertEqual(self.decide([own()]),
+                         ("success", "52 lines: passed by same-session review session_author"))
+
+    def test_a_marked_own_pass_needs_the_current_head(self):
+        self.assertEqual(self.decide([own(sha=OLD)])[0], "pending")
+        state, desc = self.decide([own(sha=OLD)], always)
+        self.assertEqual(state, "success")
+        self.assertIn("same-session review", desc)
+
+    def test_own_changes_requested_holds_marked_or_not(self):
+        for a in (own(result="changes-requested"),
+                  appr(reviewer="session_author", result="changes-requested")):
+            self.assertEqual(self.decide([a])[0], "failure")
+            self.assertEqual(self.decide([own(at=T11), a])[0], "success")
+            self.assertEqual(self.decide([own(at=T9), a])[0], "failure")
+
+    def test_own_pass_never_clears_another_sessions_refusal_of_the_same_changes(self):
+        refusal = appr(result="changes-requested", at=T9)
+        self.assertEqual(self.decide([refusal, own(at=T11)])[0], "failure")
+        # Merging main in changes nothing: the refusal at OLD still holds.
+        refusal = appr(sha=OLD, result="changes-requested", at=T9)
+        self.assertEqual(self.decide([refusal, own(at=T11)], always)[0], "failure")
+        # New commits since it: the fix is there to review, so the pass counts.
+        self.assertEqual(self.decide([refusal, own(at=T11)], never)[0], "success")
+        # Another session's later pass clears it.
+        self.assertEqual(self.decide([refusal, appr(at=T11)], always)[0], "success")
+
+    def test_own_refusal_after_another_sessions_pass_holds(self):
+        apps = [appr(at=T9), own(result="changes-requested", at=T11)]
+        self.assertEqual(self.decide(apps)[0], "failure")
+        apps = [appr(at=T11), own(result="changes-requested", at=T9)]
+        self.assertEqual(self.decide(apps)[0], "success")
+
+    def test_another_sessions_pass_is_named_as_such(self):
+        self.assertEqual(self.decide([own(at=T11), appr(at=T9)])[1],
+                         "52 lines: passed by session_rev")
+
+    def test_a_marked_pass_from_another_session_counts_as_the_weaker_kind(self):
+        a = appr(at=T11) | {"review_kind": "same-session"}
+        self.assertEqual(self.decide([a])[0], "success")
+        self.assertEqual(self.decide([appr(result="changes-requested", at=T9), a])[0], "failure")
+
+    def test_an_own_pass_does_not_count_with_no_author_session(self):
+        self.assertEqual(g.decide(52, HEAD, [own()], set(), never)[0], "pending")
+
+    def test_the_record(self):
+        ok = own() | {"notes": "ran the tests"}
+        self.assertEqual(g.valid_approval(ok, "ROMAGroup/X", 5), [])
+        for bad in ({"notes": " \n"}, {"review_kind": "self"}, {"review_kind": ""},
+                    {"review_kind": None}, {"review_kind": ["same-session"]}):
+            self.assertEqual(len(g.valid_approval(ok | bad, "ROMAGroup/X", 5)), 1, bad)
+            # A refusal is never dropped over its label.
+            self.assertEqual(g.valid_approval(ok | bad | {"result": "changes-requested"},
+                                              "ROMAGroup/X", 5), [])
+
+    def test_identity_mode_ignores_the_mark(self):
+        # There a pass is a GitHub review; an author's own never counts.
+        apps = g.from_reviews([review() | {"review_kind": "same-session"}], BOT)
+        self.assertEqual(g.decide(52, HEAD, apps, {BOT}, never)[0], "pending")
 
 
 BOT = "roma-reviewer[bot]"
@@ -274,7 +352,8 @@ class CheckWithNoSession(unittest.TestCase):
         from unittest import mock
         repo = "ROMAGroup/X"
         pr = {"head": {"sha": HEAD}, "base": {"ref": "main"}, "body": body,
-              "user": {"login": opener}, "changed_files": 1}
+              "user": {"login": opener}, "changed_files": 1,
+              "commits": len(commit_logins)}
         commits = [{"commit": {"message": "Change a"}, "author": {"login": a},
                     "committer": {"login": "web-flow"}} for a in commit_logins]
         calls = {f"/repos/{repo}/pulls/5": pr, f"/repos/{repo}/pulls/5/reviews": [],
@@ -521,9 +600,9 @@ class MergeKeepsPass(unittest.TestCase):
         self.assertEqual(run_check(fake), "pending")
 
 
-class Replay(unittest.TestCase):
-    """replayed_is_head with real repositories: an origin holding main and
-    refs/pull/5/head, and the gate's clone of it."""
+class GitCase(unittest.TestCase):
+    """Real repositories: an origin holding main and refs/pull/5/head, and
+    the gate's clone of it."""
 
     def setUp(self):
         import subprocess
@@ -588,6 +667,10 @@ class Replay(unittest.TestCase):
             self.run("add", "-A")
         self.run("commit", "-q", "-m", "merge main")
 
+
+class Replay(GitCase):
+    """replayed_is_head on real repositories."""
+
     def test_a_pure_main_merge_keeps_the_pass(self):
         self.main_moves()
         self.merge_main()
@@ -644,6 +727,166 @@ class Replay(unittest.TestCase):
     def test_a_head_that_moved_meanwhile_cannot_be_told(self):
         self.publish()
         self.assertIsNone(g.replayed_is_head(str(self.gate), 5, "main", self.reviewed, "f" * 40))
+
+
+class BotPrWithMainMerged(GitCase):
+    """A Dependabot PR somebody pressed "Update branch" on (SourceControl #75,
+    Dashboard #49, #50): a merge that only brings main in adds no author.
+    Runs check() on real repositories."""
+
+    def gate_state(self, base="main", clone=True, total=None):
+        """check()'s answer when a bot wrote the first commit, a person's
+        account made every other one, and another session passed the head."""
+        from unittest import mock
+        head = self.publish()
+        ids = self.run("rev-list", "--reverse", "--topo-order", "--parents", f"{base}..{head}")
+        commits = []
+        for line in ids.splitlines():
+            sha, *parents = line.split()
+            who = "dependabot[bot]" if sha == self.reviewed else "a-person"
+            commits.append({"sha": sha, "parents": [{"sha": p} for p in parents],
+                            "commit": {"message": "x"}, "author": {"login": who},
+                            "committer": {"login": "web-flow"}})
+        pr = {"head": {"sha": head}, "body": "Bumps x.", "user": {"login": "dependabot[bot]"},
+              "base": {"ref": base, "repo": {"default_branch": "main"}},
+              "changed_files": 1, "commits": total or len(commits)}
+        calls = {"/repos/ROMAGroup/X/pulls/5": pr,
+                 "/repos/ROMAGroup/X/pulls/5/files": [{"filename": "a.txt", "status": "modified"}],
+                 "/repos/ROMAGroup/X/pulls/5/commits": commits}
+        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": "",
+                                            "GATE_GIT": str(self.gate) if clone else ""}), \
+                mock.patch.object(g, "approvals_for", lambda r, n: [appr(sha=head)]), \
+                mock.patch.object(g, "api", lambda path, method="GET", body=None:
+                                  calls.get(path.split("?")[0])):
+            return g.check("ROMAGroup/X", 5, quiet=True)[0]
+
+    def other_branch(self):
+        self.run("switch", "-q", "-c", "x", "main")
+        self.write("evil.txt", "evil\n")
+        self.commit("not on main")
+
+    def test_a_clean_merge_of_main_is_nobodys_work(self):
+        self.main_moves()
+        self.merge_main()
+        self.assertEqual(self.gate_state(), "success")
+        # And again, after main moved next to the bot's own line.
+        self.main_moves("a.txt", "MAIN\n2\n3\n4\n5\n6\n7\n8\n")
+        self.merge_main()
+        self.assertEqual(self.gate_state(), "success")
+
+    def test_an_edit_slipped_into_the_merge_has_an_author(self):
+        self.main_moves()
+        self.merge_main(extra=("c.txt", "backdoor\n"))
+        self.assertEqual(self.gate_state(), "pending")
+        # A clean merge on top does not launder it.
+        self.main_moves("d.txt", "d\n")
+        self.merge_main()
+        self.assertEqual(self.gate_state(), "pending")
+
+    def test_a_resolved_conflict_has_an_author(self):
+        self.main_moves("a.txt", "1\n2\nMAIN\n4\n5\n6\n7\n8\n")
+        self.run("switch", "-q", "pr")
+        import subprocess
+        subprocess.run(["git", "merge", "-q", "main"], cwd=self.work, env=self.env,
+                       capture_output=True)
+        self.write("a.txt", "1\n2\nBOTH\n4\n5\n6\n7\n8\n")
+        self.commit("merge main, resolved")
+        self.assertEqual(self.gate_state(), "pending")
+        # The very tree git writes for the conflict, markers and all.
+        main = self.run("rev-parse", "main")
+        tree = subprocess.run(["git", "merge-tree", "--write-tree", self.reviewed, main],
+                              cwd=self.work, env=self.env, capture_output=True,
+                              text=True).stdout.split()[0]
+        marked = self.run("commit-tree", tree, "-p", self.reviewed, "-p", main, "-m", "merge main")
+        self.run("reset", "-q", "--hard", marked)
+        self.assertEqual(self.gate_state(), "pending")
+
+    def test_a_merge_that_drops_mains_change_has_an_author(self):
+        self.main_moves()
+        self.run("switch", "-q", "pr")
+        self.run("merge", "-q", "-s", "ours", "-m", "merge main", "main")
+        self.assertEqual(self.gate_state(), "pending")
+
+    def test_a_clean_merge_of_another_branch_has_an_author(self):
+        self.other_branch()
+        self.run("switch", "-q", "pr")
+        self.run("merge", "-q", "--no-ff", "-m", "Merge branch 'main'", "x")
+        self.assertEqual(self.gate_state(), "pending")
+
+    def test_a_branch_merged_together_with_main_has_an_author(self):
+        self.other_branch()
+        self.main_moves()
+        self.run("switch", "-q", "pr")
+        self.run("merge", "-q", "-m", "Merge branch 'main'", "main", "x")  # three parents
+        self.assertEqual(self.gate_state(), "pending")
+        # Even when its tree is only the merge of the first two.
+        tree = self.run("merge-tree", "--write-tree", self.reviewed, "main")
+        three = self.run("commit-tree", tree, "-p", self.reviewed, "-p", "main", "-p", "x", "-m", "m")
+        self.run("reset", "-q", "--hard", three)
+        self.publish()
+        listed = [{"sha": three, "parents": [{}, {}, {}]}]
+        self.assertEqual(g.main_merges(str(self.gate), 5, "main", "main", three, listed), set())
+
+    def test_a_merge_built_with_main_first_has_an_author(self):
+        # Main first and the other side second: the second is not on main.
+        self.main_moves()
+        self.run("switch", "-q", "pr")
+        main = self.run("rev-parse", "main")
+        tree = self.run("merge-tree", "--write-tree", "pr", "main")
+        swapped = self.run("commit-tree", tree, "-p", main, "-p", self.reviewed, "-m", "merge")
+        self.run("reset", "-q", "--hard", swapped)
+        self.assertEqual(self.gate_state(), "pending")
+
+    def test_a_plain_commit_has_an_author(self):
+        self.run("switch", "-q", "pr")
+        self.write("c.txt", "more\n")
+        self.commit("more")
+        self.main_moves()
+        self.merge_main()
+        self.assertEqual(self.gate_state(), "pending")
+
+    def test_a_merge_driver_the_pr_picks_does_not_hide_a_conflict(self):
+        # With `a.txt merge=union` the conflict would merge "cleanly".
+        self.run("switch", "-q", "pr")
+        self.write(".gitattributes", "a.txt merge=union\n")
+        self.run("add", "-A")
+        self.run("commit", "-q", "--amend", "-m", "bot bump")
+        self.reviewed = self.run("rev-parse", "HEAD")
+        self.main_moves("a.txt", "1\n2\nMAIN\n4\n5\n6\n7\n8\n")
+        self.merge_main()
+        self.run("push", "-q", "origin", "pr")
+        self.run("checkout", "-q", "-B", "pr", "origin/pr", cwd=self.gate_with_pr())
+        self.assertEqual(self.gate_state(), "pending")
+
+    def gate_with_pr(self):
+        self.run("fetch", "-q", "origin", "pr:refs/remotes/origin/pr", cwd=self.gate)
+        return self.gate
+
+    def test_a_retargeted_base_is_not_main(self):
+        # Judged against a branch its author made, anything would be "main".
+        self.other_branch()
+        self.run("push", "-q", "origin", "x")
+        self.run("switch", "-q", "pr")
+        self.run("merge", "-q", "--no-ff", "-m", "merge base", "x")
+        self.assertEqual(self.gate_state(base="x"), "pending")
+
+    def test_what_git_or_github_cannot_show_waits(self):
+        self.main_moves()
+        self.merge_main()
+        self.assertEqual(self.gate_state(clone=False), "pending")
+        self.assertEqual(self.gate_state(total=251), "pending")  # listing cut at 250
+        self.assertEqual(self.gate_state(), "success")
+
+    def test_a_head_that_moved_meanwhile_waits(self):
+        self.main_moves()
+        self.merge_main()
+        old = self.publish()
+        merge = {"sha": old, "parents": [{"sha": "1"}, {"sha": "2"}]}
+        self.assertEqual(g.main_merges(str(self.gate), 5, "main", "main", old, [merge]), {old})
+        self.write("later.txt", "x\n")
+        self.commit("later")
+        self.publish()
+        self.assertEqual(g.main_merges(str(self.gate), 5, "main", "main", old, [merge]), set())
 
 
 class Sweep(unittest.TestCase):

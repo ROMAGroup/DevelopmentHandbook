@@ -6,6 +6,17 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-21 · Handbook · agents review and merge their own PRs
+- Run: studio lead's request, session_01DUMY7r9inJUCy8gEfgB8wd.
+- Change: the author session runs its PR's review with a fresh subagent.
+  `review_gate.py` counts its pass only when the record says
+  `same-session`, and never over another session's changes-requested.
+- Also: a clean merge of `main` into a Dependabot PR no longer adds an
+  author. SourceControl #75 and Dashboard #49 and #50 had a pass and still
+  read "no author session"; the new check, run read-only, says pass.
+- Not measured: whether same-session reviews miss more. AgentEvals records
+  carry the kind, so defects found after merge can be compared.
+
 ## 2026-12-19 · All · Rust selftest, #73 opened, Dashboard follow-ups
 - Run: improvement run (10:07 AM), session_01DUMY7okcBS7cuVHvm4XfZE.
 - Issues: none new since 2026-12-18; all 11 open are labelled.

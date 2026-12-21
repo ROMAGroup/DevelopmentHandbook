@@ -717,7 +717,10 @@ PRs; link them. Keep entries short.
   the review-gate status counted as CI time. Most review rounds also
   named rules no test caught; breaking each rule on purpose before
   review found the same kind of gap the reviewer would.
-- Deploy: automatic deploys refuse migrations 4 to 6 by design; the
-  first deploy needs the studio lead's hand run with migrations=yes.
+- Deploy: automatic deploys refuse because the running commit is unknown
+  (the first deploy was by hand, with no commit label on its image), and
+  migrations 4 to 6 would need the same run. The studio lead's hand run
+  with migrations=yes labels the image; after it, only schema changes
+  wait for a hand run.
 - Change: [rivet.md](../standards/rivet.md) names the new check run
   sections and the MCP and flow commands.

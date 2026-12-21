@@ -21,8 +21,9 @@ that PR merges; never before.
 1. [x] `list`, `report`, `report --regressions`, byte-identical
    (`parity.sh`): about 1 ms to start (AgentEvals #196, merged 2026-12-19).
 2. [ ] `selftest` and `check`, then switch CI to the binary (`selftest`:
-   AgentEvals #255, open).
-3. [ ] `run` and the runners, then `prs`, `defects`, `sessions`, `audit`.
+   AgentEvals #255, merged 2026-12-19; `check` next).
+3. [ ] `run` and the runners, then `prs`, `defects`, `sessions`, `audit`
+   (`defects`: AgentEvals #289, open).
 4. [ ] `system` with the probes, then `learn` and `frame`.
 5. [ ] Research graders in Rust; bump each eval's version.
 6. [ ] Delete the Python harness once every command passes parity; the

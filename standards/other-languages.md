@@ -31,6 +31,7 @@ Flutter for desktop UIs, and a short script where no build step fits.
 | AgentEvals | Rust; the Python 3.11+ harness until the port is done | Starts in about 1 ms against 81 ms. |
 | Dashboard | TypeScript + React for the UI (Node 20+); Rust server | The browser is the platform. No Python. |
 | SourceControl | Rust; Dart (AOT) + Flutter for the UI | Flutter replaces scui (About's decisions.md, 2026-12-18). No Python. |
+| JunkMaxxer | Go, standard library only; Lean for proofs | One dependency-free binary that cross-compiles to every Go target. |
 | DevelopmentHandbook | Python 3.11+, standard library only | Small checks every repo's CI runs; port planned. |
 
 ## Open decisions

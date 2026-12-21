@@ -38,11 +38,10 @@ Review your own diff, or anyone's, in this order:
 
 ## Merging
 Agents merge their own PRs once checks are green. No confirmation, no human
-review; every PR first needs the independent AI reviewer's pass
-([review-before-merge.md](review-before-merge.md)) (About's
+review (About's
 [AGENTS.md](https://github.com/ROMAGroup/About/blob/main/AGENTS.md),
-2026-12-12). The author is the reviewer: go through "Reviewing" above on
-its own diff. Then:
+2026-12-12). The author runs the review with a fresh subagent and records
+its pass ([review-before-merge.md](review-before-merge.md)). Then:
 1. Review the branch's changes and what changed on `main` since it started.
 2. Resolve conflicts by merging `main` in (never rebase or force-push a
    shared branch); fix what breaks and re-run the checks.
@@ -50,12 +49,14 @@ its own diff. Then:
    review by a separate session for security work.
 4. Merge only when required checks are green on the final head, with no
    open conversation or conflict.
-5. On opening the PR, turn on **auto-merge (squash)**:
-   `gh api -X PUT repos/<o>/<r>/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
-   Branch protection requires every check (`review-gate` too) and an
-   up-to-date branch; GitHub merges when they hold. `tools/merge_pr.py` is
-   the manual fallback. Never a merge commit or rebase: one commit per PR.
-6. Delete the branch locally (GitHub deletes it on merge).
+5. Merge only with this, from a handbook checkout:
+   `python3 tools/merge_pr.py --repo ROMAGroup/<r> --pr <n>`. It
+   squash-merges, or refuses and says why: a branch behind `main`, a
+   check missing or not green, none of the repo's own checks run, no
+   passing review of the head in the records right now. Never call
+   GitHub's merge yourself and never turn on auto-merge: most repos let an
+   admin account, which agents use, past their rules, and some have none.
+6. Delete the branch locally (the tool deletes it on GitHub).
 
 If a merged change breaks `main`, revert it, then fix it in a new PR.
 

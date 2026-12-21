@@ -1,4 +1,4 @@
-"""Review gate: every PR merges only after an independent reviewer passes it.
+"""Review gate: every PR merges only after a recorded review passes it.
 See standards/review-before-merge.md.
 
     python3 tools/review_gate.py check --repo ROMAGroup/X --pr 12 [--post]
@@ -24,8 +24,13 @@ An approval is a file in AgentEvals `reviews/approvals/`, named
 head that is exactly that head with main merged in: replayed with git when
 the workflow provides a clone (GATE_GIT), otherwise judged by comparing
 patches.
-It never counts when its reviewer is the PR's own session. A
-`changes-requested` record keeps the gate red until a later pass.
+The reviewer may be the PR's own session (studio lead, 2026-12-21: "the coding
+agent itself can run the reviews and merges"), but its pass counts only when
+the record says so with `"review_kind": "same-session"`, and it never clears
+another session's `changes-requested`: that lapses only when the PR's changes
+are shown to differ from the ones it refused, not when history was rewritten
+or git can't tell. A `changes-requested` record keeps the gate red until a
+later pass.
 
 Identity mode (standards/agent-identities.md): when REVIEWER_LOGIN is set, the
 ledger files are ignored. Only GitHub reviews submitted by that login (the
@@ -57,6 +62,7 @@ LEDGER = "ROMAGroup/AgentEvals"
 APPROVALS = "reviews/approvals"
 SCHEMA = "roma.review-approval/1"
 CONTEXT = "review-gate"
+SAME_SESSION = "same-session"
 GUARDED = re.compile(r"^\.github/|^tools/review_gate\.py$")
 DEPLOYS = re.compile(r"^deploy/|^fly\.toml$|^\.github/workflows/deploy[^/]*\.ya?ml$")
 REVIEW_STATES = {"APPROVED": "pass", "CHANGES_REQUESTED": "changes-requested"}
@@ -136,6 +142,13 @@ def valid_approval(a, repo, pr):
         errs.append("head_sha is not a full commit id")
     if a["result"] not in ("pass", "changes-requested"):
         errs.append("result is not pass or changes-requested")
+    # Only a pass is refused for these: ignoring a changes-requested record
+    # over its label would let the PR through.
+    if a["result"] == "pass":
+        if a.get("review_kind", "independent") not in ("independent", SAME_SESSION):
+            errs.append(f"review_kind is not independent or {SAME_SESSION}")
+        if a.get("review_kind") == SAME_SESSION and not a["notes"].strip():
+            errs.append("a same-session pass needs notes on what was run")
     return errs
 
 
@@ -199,38 +212,64 @@ def reviewer_id(reviewer):
     return m.group(0) if m else reviewer.strip()
 
 
-def decide(lines, head, approvals, authors, merges_only_since, guards=(), records=False):
+def standing(records, head, merges_only_since, changed_since):
+    """The record that holds for `head`: the latest one on it, or else the
+    latest one on an earlier head that still applies. A pass applies when
+    only main was merged in since; a refusal until the changes are shown to
+    differ. None when every record is about other changes."""
+    def applies(a):
+        return merges_only_since(a["head_sha"]) or (
+            a["result"] != "pass" and not changed_since(a["head_sha"]))
+    by_time = sorted(records, key=lambda a: a["reviewed_at"])
+    on_head = [a for a in by_time if a["head_sha"] == head]
+    if on_head:
+        return on_head[-1]
+    return next((a for a in reversed(by_time) if applies(a)), None)
+
+
+def decide(lines, head, approvals, authors, merges_only_since, guards=(), records=False,
+           changed_since=lambda sha: False):
     """(state, description). Every PR needs a pass on its head, whatever its
     size. approvals: records for this PR. authors: the PR's sessions, or its
     GitHub logins in identity mode. merges_only_since(sha): True when the PR
-    changes the same as it did at sha (only main merged in). guards: changed
+    changes the same as it did at sha (only main merged in). changed_since(sha):
+    True only on proof that the PR's own changes differ from sha's. guards: changed
     GUARDED or DEPLOYS files, named in a small PR's description. records: the
     PR only adds review records to the ledger (records_only)."""
     if records and not guards:
         return "success", "only adds review records: they are the review"
     if not authors:
-        # Nothing to tell the author's own pass from a reviewer's, so no pass
-        # can count (DevelopmentHandbook #76: an empty set let any pass in).
+        # Nothing to tell the author's own pass from another session's, so no
+        # pass can count (DevelopmentHandbook #76: an empty set let any in).
         return "pending", "no author session: add a Claude-Session line to the commits and description"
     what = f"changes {guards[0]}" if guards and lines < LARGE_LINES else f"{lines} lines"
-    usable = [a for a in approvals if reviewer_id(a["reviewer"]) not in authors]
-    if not usable and approvals:
-        return "pending", "only the PR's own session or account reviewed it; needs an independent review"
-    on_head = [a for a in usable if a["head_sha"] == head]
-    latest = sorted(on_head or usable, key=lambda a: a["reviewed_at"])
-    if on_head:
-        a = latest[-1]
-        if a["result"] == "pass":
-            return "success", f"{what}: passed by {a['reviewer'][:24]}"
-        return "failure", f"changes requested by {a['reviewer'][:24]}: fix, then ask again"
-    for a in reversed(latest):  # the latest review that still applies wins
-        if merges_only_since(a["head_sha"]):
-            if a["result"] == "pass":
-                return "success", f"{what}: passed at {a['head_sha'][:7]}; only merges since"
-            return "failure", f"changes requested by {a['reviewer'][:24]}: fix, then ask again"
-    if usable:
+    same, other, unmarked = [], [], 0
+    for a in approvals:
+        own = reviewer_id(a["reviewer"]) in authors
+        marked = a.get("review_kind") == SAME_SESSION
+        if own and a["result"] == "pass" and not marked:
+            unmarked += 1  # a self-review must say it is one
+        else:
+            # The mark weakens only a pass: on another session's refusal it
+            # is a mistake, and must not let the author clear it.
+            (same if own or (marked and a["result"] == "pass") else other).append(a)
+    if unmarked and not same and not other:
+        return "pending", f"the PR's own session or account passed it without review_kind {SAME_SESSION}"
+    s, o = (standing(r, head, merges_only_since, changed_since) for r in (same, other))
+    # Another session's verdict on these changes outranks the author's own
+    # pass; the author's own changes-requested holds until a later verdict.
+    a = o if o and (not s or s["result"] == "pass" or s["reviewed_at"] < o["reviewed_at"]) else s
+    if a:
+        by = a["reviewer"][:24]
+        if a["result"] != "pass":
+            return "failure", f"changes requested by {by}: fix, then review again"
+        kind = "same-session review " if a in same else ""
+        if a["head_sha"] == head:
+            return "success", f"{what}: passed by {kind}{by}"
+        return "success", f"{what}: passed at {a['head_sha'][:7]} by {kind}{by}; only merges since"
+    if same or other:
         return "pending", f"{what}: new commits since the review; needs another pass"
-    return "pending", f"{what}: waiting for independent review"
+    return "pending", f"{what}: waiting for review"
 
 
 def sessions_of(pr, commits):
@@ -296,6 +335,24 @@ def same_changes(repo, base, sha, files):
     return changes(cmp["files"]) == changes(files)
 
 
+def proven_changed(repo, base, sha, files):
+    """True only when the PR's own added and removed lines are shown to
+    differ from what they were at `sha`, so a refusal of `sha` may lapse.
+    GitHub still compares a commit that was force-pushed away. Whatever it
+    can't show (no answer, a cut list, a file with no patch) proves nothing."""
+    cmp = api(f"/repos/{repo}/compare/{base}...{sha}")
+    if not cmp or not cmp.get("files") or len(cmp["files"]) >= 300 or len(files) >= 300:
+        return False
+
+    def own(listed):
+        # Without the hunk marks: main can split or join the PR's hunks.
+        return {f["filename"]: [ln for ln in f["patch"].splitlines() if ln.startswith(("+", "-"))]
+                if "patch" in f else None for f in listed}
+    then, now = own(cmp["files"]), own(files)
+    return then.keys() != now.keys() or any(
+        then[n] is not None and now[n] is not None and then[n] != now[n] for n in now)
+
+
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
@@ -305,6 +362,14 @@ def git(gitdir, *args):
     # driver such as `union` that makes a conflict merge cleanly (RG-5).
     return subprocess.run(["git", "-C", gitdir, f"--attr-source={EMPTY_TREE}", *args],
                           capture_output=True, text=True, timeout=120)
+
+
+def fetched(gitdir, n, base, head):
+    """Fetches the base branch and the PR into refs/gate/. False when that
+    fails or the PR has moved past `head`."""
+    f = git(gitdir, "fetch", "-q", "--no-tags", "origin",
+            f"+refs/heads/{base}:refs/gate/base", f"+refs/pull/{n}/head:refs/gate/head")
+    return f.returncode == 0 and git(gitdir, "rev-parse", "refs/gate/head").stdout.strip() == head
 
 
 def replayed_is_head(gitdir, n, base, reviewed, head):
@@ -320,11 +385,7 @@ def replayed_is_head(gitdir, n, base, reviewed, head):
     if not gitdir:
         return None
     try:
-        f = git(gitdir, "fetch", "-q", "--no-tags", "origin",
-                f"+refs/heads/{base}:refs/gate/base", f"+refs/pull/{n}/head:refs/gate/head")
-        if f.returncode != 0:
-            return None
-        if git(gitdir, "rev-parse", "refs/gate/head").stdout.strip() != head:
+        if not fetched(gitdir, n, base, head):
             return None
         if git(gitdir, "merge-base", "--is-ancestor", reviewed, head).returncode != 0:
             return False  # history rewritten since the review, or unknown commit
@@ -351,6 +412,36 @@ def replayed_is_head(gitdir, n, base, reviewed, head):
         return m.stdout.splitlines()[0].strip() == tree(head)
     except (OSError, subprocess.SubprocessError, IndexError):
         return None
+
+
+def main_merges(gitdir, n, base, default, head, commits):
+    """The PR's commits that merge main in and add nothing of their own, so
+    whoever pressed "Update branch" is not one of the PR's authors. Such a
+    commit has two parents, the second one already on main, and its tree is
+    exactly what git makes of merging the two. An edit slipped into the
+    merge, a resolved conflict, `-s ours`, a merge of any other branch, or
+    anything git can't confirm is an ordinary commit with an author."""
+    shas = [c["sha"] for c in commits if len(c.get("parents") or []) > 1]
+    if not shas or not gitdir or base != default:
+        return set()
+    out = set()
+    try:
+        if not fetched(gitdir, n, base, head):
+            return set()
+        for sha in shas:
+            ids = git(gitdir, "rev-list", "--parents", "-n1", sha).stdout.split()
+            if len(ids) != 3 or ids[0] != sha:
+                continue
+            if git(gitdir, "merge-base", "--is-ancestor", ids[2], "refs/gate/base").returncode != 0:
+                continue
+            m = git(gitdir, "merge-tree", "--write-tree", ids[1], ids[2])
+            tree = git(gitdir, "rev-parse", "--verify", f"{sha}^{{tree}}")
+            if m.returncode == 0 and tree.returncode == 0 and tree.stdout.strip() \
+                    and m.stdout.split("\n")[0].strip() == tree.stdout.strip():
+                out.add(sha)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return out
 
 
 def merges_only_since(repo, n, base, default, reviewed, head, files):
@@ -384,15 +475,22 @@ def check(repo, n, post=False, quiet=False):
     # added records. An unknown count is not whole either.
     records = (not reviewer and records_only(repo, files)
                and pr.get("changed_files") == len(files))
+    base = pr["base"]["ref"]
+    default = (pr["base"].get("repo") or {}).get("default_branch") or "main"
     state = None
     if reviewer:
         authors = logins_of(pr, commits)
         apps = [] if records else from_reviews(pages(f"/repos/{repo}/pulls/{n}/reviews"), reviewer)
     else:
         authors = sessions_of(pr, commits)
-        if not authors and bots_only(pr, commits):
+        # GitHub lists at most 250 commits: past that, one could hide.
+        if not authors and pr.get("commits") == len(commits):
             # A bot's PR (Dependabot) has no session; its accounts stand in.
-            authors = logins_of(pr, commits)
+            # Merging main into it adds no author (main_merges).
+            pure = main_merges(os.environ.get("GATE_GIT", ""), n, base, default, head, commits)
+            written = [c for c in commits if c.get("sha") not in pure]
+            if bots_only(pr, written):
+                authors = logins_of(pr, written)
         try:
             apps = [] if records else approvals_for(repo, n)
         except LedgerIncomplete:
@@ -400,11 +498,9 @@ def check(repo, n, post=False, quiet=False):
             state, desc = "pending", "can't read every review record: the ledger listing was cut short"
     if state is None:
         state, desc = decide(lines, head, apps, authors,
-                             lambda s: merges_only_since(repo, n, pr["base"]["ref"],
-                                                         ((pr["base"].get("repo") or {})
-                                                          .get("default_branch") or "main"),
-                                                         s, head, files),
-                             guards, records)
+                             lambda s: merges_only_since(repo, n, base, default, s, head, files),
+                             guards, records,
+                             lambda s: proven_changed(repo, base, s, files))
     print(f"{repo}#{n} {head[:7]}: {state}: {desc}", file=sys.stderr if quiet else sys.stdout)
     if post:
         api(f"/repos/{repo}/statuses/{head}", "POST",
@@ -438,14 +534,14 @@ def waiting(repos, post=False, as_json=False):
     rows.sort(reverse=True)
     if as_json:
         # The review request reviewers' watches read: one entry per PR that
-        # waits for an independent pass on its current head, oldest first.
+        # waits for a pass on its current head, oldest first.
         print(json.dumps([{"repo": r, "pr": n, "lines": ln, "hours": h, "title": t,
                            "url": f"https://github.com/{r}/pull/{n}"}
                           for h, r, n, ln, t in rows]))
         if failed:
             raise SystemExit("review gate errored on " + ", ".join(failed))
         return rows
-    print("\nWaiting for independent review (oldest first):" if rows else "\nNothing waiting.")
+    print("\nWaiting for review (oldest first):" if rows else "\nNothing waiting.")
     for h, repo, n, lines, title in rows:
         print(f"  {h:>6} h  {repo}#{n}  {lines} lines  {title}")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

@@ -1,8 +1,8 @@
 name: review-gate
 
-# Reusable job: every PR merges only after the independent AI reviewer
-# passes its head (standards/review-before-merge.md). It
-# sets the commit status `review-gate`, which branch protection requires.
+# Reusable job: every PR merges only after a recorded review passes its
+# head (standards/review-before-merge.md). It sets the commit status
+# `review-gate`, which branch protection requires.
 # Every ROMA repo calls it from .github/workflows/review-gate.yml:
 #
 #   on:

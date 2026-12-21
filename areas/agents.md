@@ -35,8 +35,9 @@ their rules too.
   or different files (About's
   [working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md)).
   Message the other session only when your work depends on its work.
-- Security reviews and red teams run in a fresh session that did not write
-  the code, so it isn't anchored on the author's view.
+- Reviews run in a subagent with fresh context, and a repo's red team in a
+  fresh session that did not write the code, so neither is anchored on the
+  author's view.
 - Note the agent and exact model in every PR.
 
 ## Agent instruction files

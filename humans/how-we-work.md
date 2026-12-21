@@ -12,11 +12,11 @@ The handbook's rules, in short. The full versions are in the agent pages.
 - Every change comes with proof it works: the commands run and their
   output. "Not tested" is said out loud, never hidden.
 - Tests are never weakened or skipped to get a green check.
-- Whoever opened the pull request (usually an agent) reviews it against the
-  latest `main` and turns on auto-merge. GitHub squash-merges it by itself
-  the moment every required check passes and the branch is up to date.
-  No one waits for a human review.
-
+- Whoever opened the pull request (usually an agent) has a fresh helper
+  agent try to break it, fixes what that finds, records the result and
+  squash-merges it with a tool that refuses unless every check passed, the
+  review passed and the branch is up to date. No one waits for a human
+  review.
 - Every branch ends merged or deleted. Tests a reviewer writes go into
   the fix, so they land in `main` instead of on a forgotten branch.
 - A warning a check prints is fixed, owned or made a failure; it is never

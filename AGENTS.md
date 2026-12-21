@@ -87,14 +87,13 @@ These apply everywhere. Pages above add detail; none of them relax these.
 6. **Cloud by default.** When a change needs local or interaction testing,
    pull the latest locally, test and edit there, then push. The repo is the
    only hand-off ([where-work-runs.md](standards/where-work-runs.md)).
-7. **Agents merge their own PRs**, with no confirmation and no human review
-   (About's AGENTS.md, 2026-12-12). **Every PR, any size, first waits for
-   the independent AI reviewer's pass**: keep PRs small and start the
-   review on push ([review-before-merge.md](standards/review-before-merge.md)); put your
-   session id in every commit and PR. Self-review the branch's changes
-   against the current `main` and fix any conflict or failing check; then
-   **Squash and merge** (never a merge commit or rebase); then delete the
-   branch. A repo's extra steps, such as SourceControl's red-team review,
+7. **Agents review and merge their own PRs**, with no confirmation and no
+   human review. **Every PR, any size, first passes a review you run with a
+   fresh subagent**, recorded for its head
+   ([review-before-merge.md](standards/review-before-merge.md)); put your
+   session id in every commit and PR. Fix any conflict with `main` or failing
+   check, then **squash-merge with `tools/merge_pr.py`, the only way to
+   merge**. A repo's extra steps, such as SourceControl's red-team review,
    come first. Details: [code-review.md](standards/code-review.md#merging).
 8. Big decisions go in
    [About/decisions.md](https://github.com/ROMAGroup/About/blob/main/decisions.md),
@@ -115,7 +114,8 @@ These apply everywhere. Pages above add detail; none of them relax these.
 | `improvement/` | The improvement directive, its log of cycles, and plans. |
 | `tools/check.py` | Checks this handbook: links, reachability, budgets, agent files, no names, no agent links to `humans/`. |
 | `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
-| `tools/review_gate.py` | Sets the `review-gate` status: every PR waits for the independent AI reviewer ([review-before-merge.md](standards/review-before-merge.md)). Repos run it via `review-gate.yml`. |
+| `tools/review_gate.py` | Sets the `review-gate` status: every PR needs a recorded review pass ([review-before-merge.md](standards/review-before-merge.md)). Repos run it via `review-gate.yml`. |
+| `tools/merge_pr.py` | The only way agents merge: squash-merges, or says which rule fails. |
 | `tools/ci_budget.py` | Fails a slow CI run ([speed.md](standards/speed.md)) or one with a failed job. Repos run it via `ci-budget.yml`. |
 
 ## Keeping this handbook updated

@@ -706,3 +706,21 @@ PRs; link them. Keep entries short.
 - Failed experiment: none; the first fix (waiting lock alone) worked but
   only reached 5 to 7.5 landings/s because of retry storms, which led to
   `sc land`.
+
+## 2026-12-20 · Rivet · milestones 2 to 7, each through independent review
+- Built: CI results and pushes (#28, #29), CI checks at risk (#31), why CI
+  failed (#32), collisions between open changes (#33), flow timing (#34)
+  and an MCP server for agents (#35); deploy script fix (#30).
+- Found: every milestone PR got "changes requested" at least once, all
+  for real defects: skipped jobs counted as failures, two workflows with
+  one job name called flaky, deleted files missed by collision checks,
+  the review-gate status counted as CI time. Most review rounds also
+  named rules no test caught; breaking each rule on purpose before
+  review found the same kind of gap the reviewer would.
+- Deploy: automatic deploys refuse because the running commit is unknown
+  (the first deploy was by hand, with no commit label on its image), and
+  migrations 4 to 6 would need the same run. The studio lead's hand run
+  with migrations=yes labels the image; after it, only schema changes
+  wait for a hand run.
+- Change: [rivet.md](../standards/rivet.md) names the new check run
+  sections and the MCP and flow commands.

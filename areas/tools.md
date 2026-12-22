@@ -51,7 +51,7 @@ Measures how well agents make games. Priority 3.
 
 ## Apps and servers
 - Anything not meant to be public requires login
-  ([security.md](../standards/security.md)).
+  ([secure-code.md](../standards/secure-code.md)).
 - Store no more personal data than the feature needs.
 - Deploys are repeatable from the repo's docs, not from memory, and run
   only through the repo's pipeline ([deploys.md](../standards/deploys.md)).

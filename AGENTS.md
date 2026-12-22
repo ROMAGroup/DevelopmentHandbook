@@ -48,7 +48,7 @@ apart.
 |---------------|------|
 | Doing anything | [standards/security.md](standards/security.md), [standards/git.md](standards/git.md), [standards/code-review.md](standards/code-review.md), [standards/review-before-merge.md](standards/review-before-merge.md), [standards/where-work-runs.md](standards/where-work-runs.md) |
 | Starting a session | [standards/onboarding.md](standards/onboarding.md) |
-| Writing a check, a permission or governance rule, or a test | [defect-patterns.md](standards/defect-patterns.md), [defect-edges.md](standards/defect-edges.md), [defect-follow-through.md](standards/defect-follow-through.md) |
+| Writing a check, a rule or a test, or code that guards, parses or uses the network | [secure-code.md](standards/secure-code.md), [defect-patterns.md](standards/defect-patterns.md), [defect-edges.md](standards/defect-edges.md), [defect-follow-through.md](standards/defect-follow-through.md) |
 | Agent accounts, GitHub Apps, keys or what an agent may do on GitHub | [standards/agent-identities.md](standards/agent-identities.md) |
 | Writing a PR description, status update or result | [standards/reporting.md](standards/reporting.md) |
 | Unsure who decides, or meeting a `TODO(...)` | [standards/decisions.md](standards/decisions.md) |
@@ -108,13 +108,13 @@ These apply everywhere. Pages above add detail; none of them relax these.
 ## Layout
 | Path | What goes there |
 |------|-----------------|
-| `standards/` | Rules that apply to every repo: how to start, decide, write, test, review, report, secure, ship; Git, CI, speed, docs, releases, repo setup, data models; defect patterns found by review. |
+| `standards/` | Rules that apply to every repo: how to start, decide, write, test, review, report, secure, ship; what reviews keep finding. |
 | `areas/` | Extra rules for one kind of work: tools, web, UI, engine, game, studio, agents. |
 | `humans/` | The same rules for people. Agents maintain it and never read it for guidance. |
 | `templates/` | Files to copy into repos: `AGENTS.md`, PR template, `INTERFACES.md`, `dependabot.yml`, and `game/` for a new game repo. |
 | `improvement/` | The improvement directive, its log of cycles, and plans. |
-| `tools/check.py` | Checks this handbook: links, reachability, budgets, agent files, no names, no agent links to `humans/`. |
-| `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md). Every repo's CI runs it through `.github/workflows/repo-standard.yml`. |
+| `tools/check.py` | Checks this handbook: links, budgets, agent files, no names, no agent links to `humans/`. |
+| `tools/repo_standard.py` | Checks any ROMA repo against [repos.md](standards/repos.md), and `security_checks.py` too. Repos run it via `repo-standard.yml`. |
 | `tools/review_gate.py` | Sets the `review-gate` status: every PR needs a recorded review pass ([review-before-merge.md](standards/review-before-merge.md)). Repos run it via `review-gate.yml`. |
 | `tools/merge_pr.py` | The only way agents merge: squash-merges, or says which rule fails. |
 | `tools/ci_budget.py` | Fails a slow CI run ([speed.md](standards/speed.md)) or one with a failed job. Repos run it via `ci-budget.yml`. |

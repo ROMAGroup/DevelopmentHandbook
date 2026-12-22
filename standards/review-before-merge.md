@@ -49,6 +49,8 @@ session's review: without `-same-session`):
   review independent.
 - Notes: what the reviewer ran and found, each sabotage as
   `change -> failing test`, and every round's findings.
+- A hole still open on `main` in something running stays out of the notes
+  until its fix is live ([security.md](security.md#a-hole-in-our-code)).
 - It goes in by its own AgentEvals PR, which you merge. A PR that only adds
   files under `reviews/` is the review itself and needs none.
 

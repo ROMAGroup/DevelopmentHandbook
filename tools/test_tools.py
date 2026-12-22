@@ -227,8 +227,9 @@ class OrgLinks(unittest.TestCase):
         self.org = Path(tmp.name)
         for path, text in {
             "About/AGENTS.md": "# ROMA\n## Hard rules\n## Notes\n## Notes\n## `code` & more\n"
-                               "## See [the map](map.md#x) here ##\n```\n# Fenced\n```\n",
+                               "## See [the map](map.md#x) here ##\n## `__init__`\n```\n# Fenced\n```\n",
             "About/docs/a b.md": "",
+            "About/docs/x.rs": "",
             "Mine/old.md": "",
             "outside.md": "",
         }.items():
@@ -258,6 +259,13 @@ class OrgLinks(unittest.TestCase):
             f"read {self.BASE}/About/blob/main/AGENTS.md.",
             f"{self.BASE}/About/blob/main/AGENTS.md, and {self.BASE}/About/blob/main/AGENTS.md#hard-rules.",
             f"|{self.BASE}/About/blob/main/AGENTS.md|",
+            f"`{self.BASE}/About/blob/main/AGENTS.md`, '{self.BASE}/About/blob/main/AGENTS.md'",
+            f"[{self.BASE}/About/blob/main/AGENTS.md] {self.BASE}/About/blob/main/AGENTS.md: "
+            f"{self.BASE}/About/blob/main/AGENTS.md;",
+            f"{self.BASE}/About/blob/main/AGENTS.md?plain=1<br>",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md#%68ard-rules)",
+            f"{self.BASE}/About/blob/main/docs/x.rs#anything",
+            f"{self.BASE.lower()}/About/blob/main/AGENTS.md",
             f"<{self.BASE}/About/tree/main/docs>, {self.BASE}/about/tree/main",
             f"[a]: {self.BASE}/About/blob/main/docs/a%20b.md",
             f"{self.BASE}/Mine/blob/main/new.md",
@@ -272,12 +280,21 @@ class OrgLinks(unittest.TestCase):
                      f"<td>{url}</td>", f"_{url}#hard-rules_"):
             self.assertEqual(self.check(text), ([], 1, 0), text)
 
+    def test_a_link_with_brackets_is_read_exactly(self):
+        # Brackets say where the address ends, so nothing is taken off it.
+        url = f"{self.BASE}/About/blob/main/AGENTS.md"
+        for text in (f"[a]({url}#__init__)", f"<{url}#__init__>"):
+            self.assertEqual(self.check(text), ([], 1, 0), text)
+        for text in (f"[a]({url}_)", f"[a]({url}!)", f"[a]({url}.)", f"<{url}_>"):
+            self.assertEqual(len(self.check(text)[0]), 1, text)
+
     def test_broken_links_in_every_form(self):
         for link in (
             f"[a]({self.BASE}/About/blob/main/AGENT.md)",
             f"[a]({self.BASE}/About/blob/main/AGENTS.md#hard-rule)",
             f"[a]({self.BASE}/About/blob/main/AGENTS.md#notes-2)",
             f"[a]({self.BASE}/About/blob/main/AGENTS.md#fenced)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md?plain=1#nope)",
             f"**{self.BASE}/About/blob/main/AGENT.md**",
             f"[a]({self.BASE}/About/blob/main/AGENT.md?plain=1)",
             f"read {self.BASE}/About/blob/main/AGENT.md.",

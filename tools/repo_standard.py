@@ -16,7 +16,8 @@ Checks that:
 - every link to a file on another ROMA repo's `main` points to a file, and a
   heading, that exists there (only repos found in DIR, and this handbook),
 - no Markdown file names a team member (PEOPLE): docs name roles such as
-  "the studio lead". Only a root `team.md` (About's roster) may name people.
+  "the studio lead". Only a root `team.md` (About's roster) may name people,
+- workflows and committed files pass the checks in security_checks.py.
 
 Vendored and generated folders are skipped. Standard library only, so every
 repo's CI can run it without installing anything (see
@@ -29,6 +30,9 @@ import re
 import sys
 from pathlib import Path
 from urllib.parse import unquote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from security_checks import security_errors  # noqa: E402
 
 HANDBOOK = Path(__file__).resolve().parent.parent
 REQUIRED = [
@@ -175,10 +179,12 @@ def org_link_errors(root: Path, repos: dict[str, Path]) -> tuple[list[str], int,
                 skipped += 1
                 continue
             followed += 1
-            # The text around a bare address is not part of it: a sentence's
-            # full stop, or the end of `**bold**`, `_italics_` or `~~this~~`.
-            path = unquote((m[2] or "").rstrip(".,;:!*_~"))
-            anchor = (m[3] or "").rstrip("._")
+            path, anchor = m[2] or "", m[3] or ""
+            if not text[:m.start()].endswith(("](", "<")):
+                # The text around a bare address is not part of it: a full
+                # stop, or the end of `**bold**`, `_italics_`, `~~this~~`.
+                path, anchor = path.rstrip(".,;:!*_~"), anchor.rstrip("._")
+            path = unquote(path)
             dest = repo / path
             where = f"{md.relative_to(root).as_posix()}: link to {m[1]} {path}"
             if not dest.exists() or repo.resolve() not in (dest.resolve(), *dest.resolve().parents):
@@ -213,6 +219,7 @@ def main() -> int:
     errors += budget_errors(root)
     errors += gate_errors(root)
     errors += people_errors(root)
+    errors += security_errors(root)
 
     has_code = bool(files(root, CODE))
     workflows = root / ".github" / "workflows"

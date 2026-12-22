@@ -2,14 +2,15 @@ name: repo-standard
 
 # Reusable check that a ROMA repo has the files standards/repos.md requires,
 # that its agent files only import AGENTS.md, and that its Markdown links
-# resolve, those into the handbook and About included. Every ROMA repo calls it from its own workflow:
+# resolve, also into the handbook and About. Every ROMA repo calls it from its
+# own workflow:
 #
 #   jobs:
 #     repo-standard:
 #       uses: ROMAGroup/DevelopmentHandbook/.github/workflows/repo-standard.yml@main
 #
 # Run the same check locally with:
-#   python3 <path to DevelopmentHandbook>/tools/repo_standard.py .
+#   python3 <path to DevelopmentHandbook>/tools/repo_standard.py . --org <folder of checkouts>
 
 on:
   workflow_call:

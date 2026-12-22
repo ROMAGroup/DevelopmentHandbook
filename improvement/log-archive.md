@@ -3,6 +3,21 @@
 Moved from [log.md](log.md), newest first. Search it before repeating an
 experiment.
 
+## 2026-12-18 · Dashboard · SourceControl analysis: product, instances, servers
+- Run: studio lead's request (12:34 PM), session_01DUMY7qJNQTpmMfqBTT57DH.
+- Change: Dashboard #51 (counts-only snapshots from each working copy and
+  server, judged and rolled up into a product view; migration 0009;
+  `dashboard-report sc`; docs/sourcecontrol.md) and #52 (the SourceControl
+  tab, demo data, a guide section with two pictures). Squash 7dfb3ce and
+  0eefb13.
+- Review: #51 changes requested once (a person's name reached signed-out
+  readers; no revoked-token test), fixed with two tests. #52 passed with
+  three follow-ups, done in Dashboard #53 on 2026-12-19.
+- Browser check only through the Guide screenshots workflow (light, dark,
+  desktop, phone). Firefox and Safari not tested.
+- Not measured yet: request and error rates, backups and TLS need
+  SourceControl's network server; Windows disk space isn't read.
+
 ## 2026-12-18 · Handbook and SourceControl · a gate that failed open, #73
 - Run: improvement run (10:07 AM), session_01DUMY7p2HVUPRbMgTRUk5iy;
   stopped early at the studio lead's request.

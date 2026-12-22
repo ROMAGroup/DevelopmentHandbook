@@ -26,7 +26,8 @@ this page says how to write them down.
 ## Access
 - Code checks a Permission (`can("entries.edit")`), never a Role name, a Team
   kind or "is admin".
-- Nobody can grant a Permission they don't hold.
+- Nobody can grant a Permission their Role doesn't have. One held through a
+  Position can be used, not passed on.
 - Agents get their own Permissions; they don't inherit the starting
   Person's by default.
 - Who can see a record is decided in one place per repo, and every query

@@ -27,10 +27,11 @@ pipeline, never by hand (studio lead, 2026-12-14). Example:
 - Deploys a change that can't be rolled back (a new schema migration) only
   after a finished snapshot of the data, taken in the same run, and never
   rolls one back on its own (studio lead, 2026-12-21). Without the
-  snapshot, or when a shipped migration is gone or edited, it refuses until
-  the studio lead starts it by hand.
+  snapshot, when a shipped migration is gone or edited, or when the running
+  commit is unknown, it refuses until the studio lead starts it by hand.
 - Takes that snapshot before every deploy, so a broken backup step shows
-  before a migration needs it.
+  before a migration needs it. With no migration, a failed snapshot only
+  warns: the old build can go back.
 - Keeps its logic in a script that CI tests against a pretend provider,
   with a case for every decision it makes.
 

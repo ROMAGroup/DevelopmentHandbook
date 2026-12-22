@@ -22,17 +22,33 @@ have no rules. Refuses (exit 1, saying why) unless:
   so that cannot happen again;
 - the gate says yes when asked again now, from the records in AgentEvals: a
   refusal recorded after the status went green doesn't change the status
-  until something runs the gate.
-Then it squash-merges and deletes the branch. Uses `gh api`; standard
-library only.
+  until something runs the gate;
+- the description answers every open PR that Rivet's passport says this one
+  may collide with (studio lead, 2026-12-22: "are u using it, because u
+  should be"). A line that starts with `Rivet:`, names the PR and says what
+  you did about it is an answer; pasted counts are not, and a clean passport
+  asks for nothing.
+It also prints which changed files Rivet found no test for, and says so when
+Rivet has posted nothing. Neither refuses: on 34 PRs of 2026-12-21 and 22,
+11 had such files, nearly all tested by running the program. It can't see
+whether a test Rivet named was run.
+Then it squash-merges and deletes the branch.
+
+A PR that only adds review records is brought up to date by the tool itself:
+each such merge puts the others behind, so it updates the branch, waits for
+the checks and merges in one go. Pull before you push to that branch again.
+Uses `gh api`; standard library only.
 """
 
 import argparse
+import html
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -40,6 +56,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_gate  # noqa: E402
 
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
+PASSPORT = "Rivet: Change Passport"
+WAIT, POLL = 600, 10  # seconds for a record-only PR's checks, and between looks
 
 
 def blockers(pr: dict, checks: list, statuses: list, behind_by: int, required=()) -> list:
@@ -69,6 +87,40 @@ def blockers(pr: dict, checks: list, statuses: list, behind_by: int, required=()
             desc = s.get("description") or ""
             out.append(f"status {s.get('context')} is {s.get('state')}: {desc}".rstrip(": "))
     return out
+
+
+def rivet_says(summary: str) -> tuple:
+    """(what it says about each open PR this one may collide with, by number;
+    notes to print). Reads the text of Rivet's check run, whose form Rivet's
+    INTERFACES.md promises."""
+    collisions, notes, section = {}, [], ""
+    for line in summary.splitlines():
+        if line.startswith("### "):
+            section = line[4:].strip()
+        if not line.startswith("- "):
+            continue
+        text = html.unescape(re.sub(r"\\(.)", r"\1", line[2:]))
+        if section == "Possible collisions with open changes":
+            n = re.match(r"#(\d+) ", text)
+            if n:
+                collisions[int(n[1])] = text
+            elif text.startswith("...and "):
+                notes.append(f"{text[3:]} possible collisions that its passport doesn't list")
+        elif section == "What Rivet could not determine" and text.startswith("No test file imports"):
+            notes.append(text)
+    return collisions, notes
+
+
+def answered(n: int, body: str) -> bool:
+    """Whether a `Rivet:` line of the description names PR `n` and says
+    something about it: three words or more, not counting `<...>`."""
+    for line in re.sub(r"<!--.*?-->", "", body, flags=re.S).splitlines():
+        m = re.match(r"[\W\dx]*rivet\W*:(.*)", line, re.I)
+        if not m or not re.search(rf"((?<!\w)#|/pull/){n}(?!\d)", m[1]):
+            continue
+        if len(re.findall(r"[^\W\d_]{2,}", re.sub(r"<[^>]*>|\S*[#/]\S*", "", m[1]))) >= 3:
+            return True
+    return False
 
 
 def latest_statuses(raw: list) -> list:
@@ -112,24 +164,88 @@ def gate_now(repo: str, n: int) -> str:
                 os.environ["GATE_GIT"] = old_git
 
 
+def hopeless(pr: dict, checks: list, statuses: list) -> bool:
+    """Whether waiting can't make this PR mergeable. A cancelled check says
+    nothing: updating the branch cancels those of the old head."""
+    return (pr.get("state") != "open" or bool(pr.get("draft"))
+            or any(c.get("status") == "completed" and c.get("conclusion") not in OK_CONCLUSIONS | {"cancelled"}
+                   for c in checks)
+            or any(s.get("state") not in ("success", "pending") for s in statuses))
+
+
+def records_only(repo: str, n: int) -> bool:
+    """Whether the PR only adds review records. A full page of files doesn't
+    count: there may be more."""
+    if repo.lower() != review_gate.LEDGER.lower():
+        return False
+    files = gh(f"repos/{repo}/pulls/{n}/files?per_page=100")
+    return len(files) < 100 and review_gate.records_only(repo, files)
+
+
+def look(repo: str, n: int) -> tuple:
+    """(PR, reasons it may not merge now, commits behind, whether waiting
+    can help)."""
+    pr = gh(f"repos/{repo}/pulls/{n}")
+    head, base = pr["head"]["sha"], pr["base"]["ref"]
+    records = records_only(repo, n)
+    checks = gh(f"repos/{repo}/commits/{head}/check-runs?per_page=100")["check_runs"]
+    statuses = latest_statuses(gh(f"repos/{repo}/commits/{head}/statuses?per_page=100"))
+    behind = int(gh(f"repos/{repo}/compare/{base}...{head}")["behind_by"])
+    rules = (gh(f"repos/{repo}/branches/{base}").get("protection") or {}).get("required_status_checks") or {}
+    why = blockers(pr, checks, statuses, behind, rules.get("contexts") or [])
+    if not records:
+        why += unanswered(repo, pr, checks)
+    if not why:
+        state = gate_now(repo, n)
+        if state != "success":
+            why = [f"review-gate, asked again now, is {state} (the reason is above)"]
+    return pr, why, behind, records and not hopeless(pr, checks, statuses)
+
+
+def unanswered(repo: str, pr: dict, checks: list) -> list:
+    """The collisions Rivet sees for this head that the description doesn't
+    answer. A PR it named that has closed since needs no answer."""
+    posted = [c for c in checks if c.get("name") == PASSPORT]
+    if not posted:
+        print("note: Rivet has not posted its passport on this head")
+        return []
+    collisions, notes = rivet_says(
+        (max(posted, key=lambda c: c.get("id") or 0).get("output") or {}).get("summary") or "")
+    for note in notes:
+        print(f"note: Rivet says: {note}")
+    return [f"Rivet sees a possible collision with {says[:160]}. Settle it, then add a line "
+            f"`Rivet: #{n}: <what you did, in three words or more>` to the description"
+            for n, says in collisions.items()
+            if not answered(n, pr.get("body") or "") and gh(f"repos/{repo}/pulls/{n}").get("state") == "open"]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repo", required=True)
     ap.add_argument("--pr", required=True, type=int)
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    pr = gh(f"repos/{a.repo}/pulls/{a.pr}")
-    head = pr["head"]["sha"]
-    checks = gh(f"repos/{a.repo}/commits/{head}/check-runs?per_page=100")["check_runs"]
-    statuses = latest_statuses(gh(f"repos/{a.repo}/commits/{head}/statuses?per_page=100"))
-    cmp = gh(f"repos/{a.repo}/compare/{pr['base']['ref']}...{head}")
-    branch = gh(f"repos/{a.repo}/branches/{pr['base']['ref']}")
-    rules = (branch.get("protection") or {}).get("required_status_checks") or {}
-    why = blockers(pr, checks, statuses, int(cmp["behind_by"]), rules.get("contexts") or [])
-    if not why:
-        state = gate_now(a.repo, a.pr)
-        if state != "success":
-            why = [f"review-gate, asked again now, is {state} (the reason is above)"]
+    until, updated = time.monotonic() + WAIT, set()
+    while True:
+        try:
+            pr, why, behind, wait = look(a.repo, a.pr)
+        except subprocess.CalledProcessError:
+            if not updated or time.monotonic() > until:
+                raise
+            time.sleep(POLL)  # one failed read doesn't end the wait
+            continue
+        head = pr["head"]["sha"]
+        if not why or not wait or a.dry_run or time.monotonic() > until:
+            break
+        if behind and head not in updated:
+            updated.add(head)
+            print(f"{a.repo}#{a.pr} is {behind} commit(s) behind: updating the branch, then waiting for its checks")
+            try:
+                gh("-X", "PUT", f"repos/{a.repo}/pulls/{a.pr}/update-branch", "-f", f"expected_head_sha={head}")
+            except subprocess.CalledProcessError as e:
+                why.append(f"GitHub can't update the branch: {(e.stderr or '').strip()[:200]}")
+                break
+        time.sleep(POLL)
     if why:
         print(f"not merging {a.repo}#{a.pr}:")
         for w in why:

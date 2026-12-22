@@ -50,8 +50,10 @@ any check, and the gate and scoreboard trust session ids agents write.
 
 ## Open decisions
 - Once this switches, do agents still do browser steps in the studio lead's
-  Chrome, which is signed in as the admin account? Default: yes, as
-  [where-work-runs.md](where-work-runs.md) says, and never for keys.
+  Chrome, which is signed in as the admin account? Default: ask when the
+  first repo switches; until then
+  [where-work-runs.md](where-work-runs.md#browser-steps-do-them-in-chrome)
+  holds, and keys stay the studio lead's.
 - Reviewer host: an AgentEvals Actions job on the studio lead's plan
   token, or a separate session. Default: the Actions job, since builders
   share one claude.ai account and could reach a reviewer session's key.

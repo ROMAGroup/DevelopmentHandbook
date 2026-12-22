@@ -4,7 +4,7 @@ See standards/review-before-merge.md.
     python3 tools/merge_pr.py --repo ROMAGroup/X --pr 12 [--dry-run]
 
 The only way an agent merges. GitHub does not stop a wrong merge by itself:
-agents act as an admin account, which most repos' branch rules let past
+agents act as an admin account, which some repos' branch rules let past
 (AgentEvals #291 merged while behind `main`, 2026-12-21), and some repos
 have no rules. Refuses (exit 1, saying why) unless:
 - the PR is open, not a draft, and its head contains the base branch's

@@ -2,10 +2,10 @@
 
 - Every relative link in a Markdown file points to a file or folder that
   exists, and every #anchor to a local Markdown file matches a heading.
-- Every page in standards/ and areas/, and the two standing processes in
-  improvement/, are linked from AGENTS.md.
+- Every page in standards/ and areas/ is linked from AGENTS.md, and the two
+  standing processes in improvement/ each have a row in its table.
 - CLAUDE.md and GEMINI.md only import AGENTS.md.
-- Every page in standards/ and areas/ stays under PAGE_MAX_BYTES, so reading
+- Every page in standards/, areas/ and humans/ stays under PAGE_MAX_BYTES, so reading
   the pages for a task stays cheap (standards/speed.md).
 - The human section stays apart: no agent page (AGENTS.md, standards/,
   areas/, improvement/, templates/) links into humans/, and every page in
@@ -73,9 +73,10 @@ def check_reachable(errors: list[str]) -> None:
             rel = page.relative_to(ROOT).as_posix()
             if f"]({rel}" not in agents:
                 errors.append(f"AGENTS.md: does not link {rel}")
+    rows = "\n".join(line for line in agents.splitlines() if line.startswith("|"))
     for rel in ("improvement/directive.md", "improvement/model-upgrade.md"):
-        if f"]({rel}" not in agents:
-            errors.append(f"AGENTS.md: does not link {rel}")
+        if f"]({rel}" not in rows:
+            errors.append(f"AGENTS.md: no row of the table links {rel}")
 
 
 def check_agent_files(errors: list[str]) -> None:

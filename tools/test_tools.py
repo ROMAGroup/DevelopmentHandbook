@@ -296,22 +296,19 @@ class NoPeople(unittest.TestCase):
         name = check.PEOPLE[0]
         self.assertEqual(check.people_named(f"x{name}y"), [])
 
-    def test_the_standing_processes_stay_linked(self):
-        """Deleting the model-upgrade row from AGENTS.md went unnoticed."""
-        errors = []
-        check.check_reachable(errors)
-        self.assertEqual(errors, [])
-        page = check.ROOT / "AGENTS.md"
-        text = page.read_text(encoding="utf-8")
-        with tempfile.TemporaryDirectory() as d:
-            for folder in ("standards", "areas"):
-                (Path(d) / folder).mkdir()
-            gone = text.replace("](improvement/model-upgrade.md", "](x.md")
-            (Path(d) / "AGENTS.md").write_text(gone, encoding="utf-8")
-            with mock.patch.object(check, "ROOT", Path(d)):
-                check.check_reachable(errors)
-        self.assertEqual(
-            errors, ["AGENTS.md: does not link improvement/model-upgrade.md"])
+    def test_each_standing_process_keeps_its_table_row(self):
+        """Deleting the model-upgrade row went unnoticed: the ask list links it too."""
+        text = (check.ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        for rel in ("improvement/directive.md", "improvement/model-upgrade.md"):
+            gone = "\n".join(line for line in text.splitlines()
+                             if not (line.startswith("|") and f"]({rel}" in line))
+            self.assertNotEqual(gone, text.rstrip("\n"))
+            errors = []
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "AGENTS.md").write_text(gone, encoding="utf-8")
+                with mock.patch.object(check, "ROOT", Path(d)):
+                    check.check_reachable(errors)
+            self.assertEqual(errors, [f"AGENTS.md: no row of the table links {rel}"])
 
     def test_the_handbook_names_no_one(self):
         errors = []

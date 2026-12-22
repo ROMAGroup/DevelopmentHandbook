@@ -21,7 +21,8 @@ catches is a finding.
 
 A finding has a failing test or a concrete input that goes wrong; a suspicion
 is a question. Put the test in your report as a fenced block with its path, so
-the author can add it. Say what you ran and what you couldn't. "nit:" marks
+the author can add it. A hole that is already on `main` goes to the author
+alone, not into a public record ([security.md](security.md)). Say what you ran and what you couldn't. "nit:" marks
 what may be skipped.
 
 On a PR that removes instructions or rules, account for each removed line:

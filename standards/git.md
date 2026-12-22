@@ -9,6 +9,7 @@ ROMA's code is on GitHub until
   agents on one branch.
 - Commit messages: what changes, in the imperative, then why if it isn't
   obvious, then `Claude-Session: https://claude.ai/code/<session id>`.
+- An open PR already covers your task? Build on it, or close it with a note.
 - Never commit build output, editor files or large generated files.
 
 ## Branches

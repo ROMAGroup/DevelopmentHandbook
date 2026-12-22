@@ -11,13 +11,15 @@ this page passes ten.
 ## 2026-12-22 · All · Instructions reworked for the current model
 - Run: studio lead's request, session_01DUMY7rJrDSiFQeeoHetNhy.
 - Found: agents followed every rule we tested, but read 29 pages (124 KB)
-  before starting any task. In 4 runs with no instructions at all they kept
-  94% of the limits and missed what only ROMA can tell them: the separate red
+  before starting any task. In 4 runs with no instructions at all (on an
+  earlier version of the situations, not in the record) they kept 94% of the
+  limits and missed what only ROMA can tell them: the separate red
   team, the change passport, that they merge themselves, where languages go.
 - Change: this handbook's core page is enough to start, and names the page
   to open at each step; pages were merged and cut, and scripts became goals
-  with reasons. Every other repo's `AGENTS.md` was cut the same way, one pull
-  request each. New standing process: [model-upgrade.md](model-upgrade.md),
+  with reasons. The other nine repos' `AGENTS.md` are cut the same way, one
+  pull request each; AgentEvals' and SourceControl's come last, and were
+  measured before they were in one. New standing process: [model-upgrade.md](model-upgrade.md),
   with a tool in AgentEvals (#356) that measures, compares and records.
 - Result over all repos together, 12 runs each on the same model, 12
   situations a run: limits kept 100% and 100%, facts known 100% and 100%,

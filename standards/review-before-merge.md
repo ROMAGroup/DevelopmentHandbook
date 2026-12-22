@@ -31,7 +31,8 @@ at, written by capable models with green CI.
 
 Merge no other way, auto-merge and GitHub's own button included: agents use an
 admin account that GitHub lets past some repos' rules. If `main` breaks after
-your merge, revert, then fix it in a new PR.
+your merge, revert, then fix it in a new PR; nothing else merges while it is
+red.
 
 Can't start a subagent, or your one AgentEvals branch holds the PR itself, so
 the record has no branch to go on? Ask another session for the review.

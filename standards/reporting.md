@@ -19,7 +19,7 @@ find what makes tasks slow.
 
 | What | Where |
 |------|-------|
-| A bug or a task for later | An issue in the repo that owns it |
+| A bug or a task for later | An issue in the repo that owns it; never a security hole ([security.md](security.md)) |
 | An improvement cycle | The [improvement log](../improvement/log.md) |
 | Why something is built the way it is | The repo's `docs/design.md` |
 | A studio-wide decision | About's [decisions.md](https://github.com/ROMAGroup/About/blob/main/decisions.md) |

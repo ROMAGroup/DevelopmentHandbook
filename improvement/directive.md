@@ -8,16 +8,17 @@ the work. The full original text: [directive-original.md](directive-original.md)
 ## Before a cycle
 - Is a tune-up due for the current model ([model-upgrade.md](model-upgrade.md))?
   Then that is the cycle.
-- Read the newest entries of [log.md](log.md): what was tried, what failed,
-  what is next. Again after a context compaction.
-- Finish your own open work before you start something new.
+- Read this page and the newest entries of [log.md](log.md): what was tried,
+  what failed, what is next. Both again after a context compaction.
+- Finish your own open work, and what the last run's entry left open, before
+  you start something new.
 
 ## A cycle
 One task, one branch, one PR in one repo, up to its merge.
 1. **Choose** the change worth most now. The [stack plan](stack-plan.md) comes
-   first until it is done (studio lead, 2026-12-18). Then About's priorities order the work:
-   SourceControl, Dashboard, AgentEvals. A repo's `BUILD.md` names its next
-   steps. Anything that makes the project better counts: architecture, speed,
+   first until it is done (studio lead, 2026-12-18). Then About's priorities
+   order the work: SourceControl, Dashboard, AgentEvals. A repo's `BUILD.md`
+   names its next steps. Anything that makes the project better counts: architecture, speed,
    reliability, security, use, features, tests, the way we work.
 2. **Record the baseline**, measured.
 3. **Build it and prove it**: tests that would have failed, benchmarks, stress
@@ -36,11 +37,11 @@ unless there is new evidence.
 
 ## Limits
 The [handbook's](../AGENTS.md) limits all hold; working on your own widens none
-of them. Never destroy data, expose a secret, get around a security control,
-or make a production change that can't be undone without the studio lead's yes.
-Deploys go through a repo's
-pipeline ([deploys.md](../standards/deploys.md)). Don't discard or overwrite
-another session's work. If something blocks you, write it down and take other
+of them. Never destroy data, expose a secret or get around a security control,
+and never, without the studio lead's yes, make a production change that can't
+be undone. Deploys go through a repo's pipeline
+([deploys.md](../standards/deploys.md)). Don't discard or overwrite another
+session's work. If something blocks you, write it down and take other
 work.
 
 ## Reporting

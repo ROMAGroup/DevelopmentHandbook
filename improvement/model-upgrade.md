@@ -20,8 +20,10 @@ In short:
 2. Measure agents on today's instructions.
 3. Judge each rule: what goes wrong without it, does this model still do that,
    does a tool already stop it? Cut, move to a page opened later, or keep.
-4. Keep every decision in AgentEvals' `tuneup/keep.toml`. If one of the studio
-   lead's holds agents back, propose the change; don't make it.
+4. Keep every decision in AgentEvals' `tuneup/keep.toml`, and the limits that
+   [decisions.md](../standards/decisions.md#changing-this-handbook) says are
+   only shortened. If one of the studio lead's holds agents back, propose the
+   change; don't make it.
 5. Measure again, record both, and log the cycle in [log.md](log.md).
 
 Pages say "the current model" and never name one, so that an upgrade doesn't

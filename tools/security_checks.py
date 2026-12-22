@@ -15,9 +15,9 @@ Files:
   own scanner knows the tokens of big services; it doesn't know these.
 
 The workflow reader goes line by line (standard library only), so where a
-form can't be read it fails and says how to write it instead of passing.
-It stops mistakes, not someone hiding what they do: review does that.
-Findings never quote what they found.
+script is a YAML alias it fails and says to write it out. It stops mistakes,
+not someone hiding what they do: review does that. A finding about a key
+never quotes the key.
 """
 
 import re
@@ -35,16 +35,20 @@ UNTRUSTED = re.compile(
 KEY = r"""["']?(?:run|script)["']?\s*:(?=\s|$)"""
 SCRIPT = re.compile(rf"^(\s*(?:-\s+)*){KEY}\s*(.*)$")
 FLOW_SCRIPT = re.compile(rf"[{{,]\s*{KEY}(.*)$")
-ENVIRONMENT = re.compile(r"""^\s*(?:-\s+)?["']?environment["']?\s*:\s*(.*)$|[{,]\s*["']?environment["']?\s*:\s*(.*)$""")
+ENVIRONMENT = re.compile(r"""^\s*(?:-\s+)?["']?environment["']?\s*:(?:\s+(.*))?$|[{,]\s*["']?environment["']?\s*:\s*(.*)$""")
+INHERIT = re.compile(r"""^\s*["']?secrets["']?\s*:\s*["']?inherit\b""", re.M)
 USES = re.compile(r"""^\s*(?:-\s+)?["']?uses["']?\s*:\s*["']?([^"'\s#]+)|[{,]\s*["']?uses["']?\s*:\s*["']?([^"'\s,}]+)""", re.M)
 OWN = re.compile(r"^(?:\./|romagroup/|actions/|github/)", re.I)
 PINNED = re.compile(r"@(?:[0-9a-f]{40}|sha256:[0-9a-f]{64})$")
 
-KEY_FILE = re.compile(r"(?:^|/)(?:\.env(?:\.[^/]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|jks|keystore|ppk))$", re.I)
-EXAMPLE = re.compile(r"\.(?:example|sample|template)$", re.I)
+# Text keys are found by what they hold, so a public `ca.pem` is fine.
+KEY_FILE = re.compile(r"(?:^|/)(?:\.env(?:\.[^/]+)?|[^/]+\.(?:p12|pfx|jks|keystore|ppk))$", re.I)
+EXAMPLE = re.compile(r"\.(?:example|sample|template|dist)$", re.I)
+SKIP = {".git", "node_modules", "target", "dist", ".venv"}
 SECRETS = (
-    # The start of a real key's body, on a new line or after a written "\n".
-    ("a private key", re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:\s|\\[nr])*[\"']?(?:(?s:(?!-----).){0,200}?(?:\s|\\n))?[A-Za-z0-9+/=]{48}")),
+    # The start of a real key's body: on the next line, after a written "\n",
+    # or in the next string of a list or a sum.
+    ("a private key", re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[\s\"'+,]|\\[nr])*(?:(?s:(?!-----).){0,200}?(?:\s|\\n))?[A-Za-z0-9+/=]{48}")),
     ("a SourceControl key", re.compile(rb"\bsc-(?:vault|recovery|approver|runner)-key-v1:[0-9a-fA-F]{64}")),
 )
 
@@ -64,15 +68,22 @@ def scripts(text: str) -> list[str]:
         if line.lstrip().startswith("#"):
             continue
         if m := SCRIPT.match(line):
-            body = [m[2]]
-            while i < len(lines) and (
-                not lines[i].strip() or len(lines[i]) - len(lines[i].lstrip()) > len(m[1])
-            ):
-                body.append(lines[i])
-                i += 1
-            out.append("\n".join(body))
+            indent, first = len(m[1]), m[2]
         elif m := FLOW_SCRIPT.search(line):
-            out.append(m[1])
+            indent, first = len(line) - len(line.lstrip()), m[1]
+        else:
+            continue
+        body, start = [first], i
+        while i < len(lines) and (
+            not lines[i].strip() or len(lines[i]) - len(lines[i].lstrip()) > indent
+        ):
+            body.append(lines[i])
+            i += 1
+        # `run:` can also be a map: a job named run, or `defaults: run:`.
+        if not first and re.match(r"""\s*["']?[\w-]+["']?\s*:(?:\s|$)""", "\n".join(body[1:]).lstrip("\n")):
+            i = start
+            continue
+        out.append("\n".join(body))
     return out
 
 
@@ -97,14 +108,16 @@ def environments(lines: list[str]) -> list[str]:
     for i, line in enumerate(lines):
         if not (m := ENVIRONMENT.search(line)):
             continue
-        value = (m[1] or m[2] or "").strip()
+        value = re.sub(r"(?:^|\s)#.*", "", m[1] or m[2] or "").strip()
         if not value:
-            indent = len(line) - len(line.lstrip(" -"))
+            indent = len(line) - len(line.lstrip())
             for below in lines[i + 1 :]:
                 if below.strip() and len(below) - len(below.lstrip()) <= indent:
                     break
                 if n := re.match(r"""\s*["']?name["']?\s*:\s*(.*)$""", below):
                     value = n[1]
+                elif not re.match(r"\s*[\w-]+\s*:", below):
+                    value = value or below
         out.append(value)
     return out
 
@@ -117,7 +130,7 @@ def workflow_errors(name: str, text: str) -> list[str]:
     top = re.search(r"""^["']?permissions["']?\s*:(.*)$""", code, re.M)
     if not top:
         errors.append(f"{where}: no top-level `permissions:`; start from `contents: read`")
-    if re.search(r"\bwrite-all\b", code):
+    if re.search(r"""\bpermissions["']?\s*:\s*["']?write-all\b""", code):
         errors.append(f"{where}: asks for every permission; name the ones it needs")
 
     if re.search(r"""(?:^|[\s\[{,"'])pull_request_target(?:$|[\s\]},:"'])""", code, re.M):
@@ -135,8 +148,8 @@ def workflow_errors(name: str, text: str) -> list[str]:
                     f"Only a deploy workflow may (DevelopmentHandbook standards/deploys.md)"
                 )
 
-    secrets = re.findall(r"\bsecrets\b\s*(?:\.\s*([\w-]+)|\[|:\s*inherit|\))", code)
-    if any(s.upper() != "GITHUB_TOKEN" for s in secrets):
+    secrets = re.findall(r"\bsecrets\b\s*(?:\.\s*([\w-]+))?", " ".join(EXPR.findall(code)), re.I)
+    if INHERIT.search(code) or any(s.upper() != "GITHUB_TOKEN" for s in secrets):
         for a, b in USES.findall(code):
             action = a or b
             if not OWN.match(action) and not PINNED.search(action):
@@ -147,8 +160,16 @@ def workflow_errors(name: str, text: str) -> list[str]:
     return errors
 
 
-def tracked(root: Path) -> list[str] | None:
-    """Files Git holds, so a local `.env` that Git ignores is no finding."""
+def committed(root: Path) -> list[str]:
+    """Files Git holds, so a local `.env` that Git ignores is no finding.
+    Every file, where there is no Git. Links and submodules are left out."""
+    names = git_files(root)
+    if names is None:
+        names = [p.relative_to(root).as_posix() for p in root.rglob("*") if ".git" not in p.parts]
+    return sorted(n for n in names if (root / n).is_file() and not (root / n).is_symlink())
+
+
+def git_files(root: Path) -> list[str] | None:
     try:
         done = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True)
     except OSError:
@@ -159,15 +180,10 @@ def tracked(root: Path) -> list[str] | None:
 
 
 def secret_errors(root: Path) -> list[str]:
-    names = tracked(root)
-    if names is None:
-        names = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()]
     errors = []
-    for name in sorted(names):
-        path = root / name
-        if path.is_symlink() or not path.is_file():
-            continue
-        found = [what for what, pattern in SECRETS if pattern.search(path.read_bytes())]
+    for name in committed(root):
+        data = (root / name).read_bytes()
+        found = [what for what, pattern in SECRETS if pattern.search(data)]
         if KEY_FILE.search(name) and not EXAMPLE.search(name):
             found.append("a key or settings file")
         for what in found:
@@ -180,10 +196,11 @@ def secret_errors(root: Path) -> list[str]:
 
 def security_errors(root: Path) -> list[str]:
     errors = []
-    folder = root / ".github" / "workflows"
-    for wf in sorted(folder.glob("*.y*ml")):
-        errors += workflow_errors(wf.name, wf.read_text(encoding="utf-8"))
-    for action in sorted(root.rglob("action.y*ml")):
-        if not {".git", "node_modules", "target"} & set(action.relative_to(root).parts):
-            errors += injection_errors(action.relative_to(root).as_posix(), action.read_text(encoding="utf-8"))
+    for name in committed(root):
+        path = Path(name)
+        text = lambda: (root / name).read_text(encoding="utf-8", errors="replace")
+        if path.parent.as_posix() == ".github/workflows" and path.suffix in (".yml", ".yaml"):
+            errors += workflow_errors(path.name, text())
+        elif path.name in ("action.yml", "action.yaml") and not SKIP & set(path.parts):
+            errors += injection_errors(name, text())
     return errors + secret_errors(root)

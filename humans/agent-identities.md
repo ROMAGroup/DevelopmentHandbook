@@ -1,11 +1,18 @@
 # Agent identities: setup for the studio lead
 
+**On hold: don't do steps 2 to 4.** They make every change wait for a
+separate reviewer App. Since 2026-12-21 the agent that wrote a change runs
+its own review, so that gate would block everything. Step 1 still works
+alone, with a cost: claude.ai connects one GitHub account at a time, so
+Claude would lose any repo that `roma-agent` isn't invited to, your
+personal ones included.
+
 Today every agent works through the studio lead's own GitHub admin
-account. That lets an agent merge around checks, and nothing can prove the
-AI reviewer isn't the agent that wrote the PR. The fix gives agents their
-own limited accounts. Agents can't do this setup: it needs an owner, and
-it creates keys agents must never see. Do it in a browser; never paste a
-key into a chat, a repo or a session.
+account. That lets an agent change the rules that protect `main`, and
+nothing can prove the AI reviewer isn't the agent that wrote the PR. The
+plan gives agents their own limited accounts. Agents can't do this setup:
+it needs an owner, and it creates keys agents must never see. Do it in a
+browser; never paste a key into a chat, a repo or a session.
 
 ## 1. The builders' account
 - Make a second GitHub account, `roma-agent`, with its own email and

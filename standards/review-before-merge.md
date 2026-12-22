@@ -63,4 +63,4 @@ session's review leaves out `-same-session`.
 - Dependabot's PRs need no session line.
 
 Session ids are self-reported, so the gate stops mistakes, not cheats;
-[agent-identities.md](agent-identities.md) plans real accounts.
+the plan for real accounts, [agent-identities.md](agent-identities.md), is on hold.

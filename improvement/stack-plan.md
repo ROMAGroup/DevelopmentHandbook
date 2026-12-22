@@ -21,7 +21,8 @@ that PR merges; never before.
 1. [x] `list`, `report`, `report --regressions`, byte-identical
    (`parity.sh`): about 1 ms to start (AgentEvals #196, merged 2026-12-19).
 2. [ ] `selftest` and `check`, then switch CI to the binary (`selftest`:
-   AgentEvals #255, merged 2026-12-19; `check` written, PR not open yet).
+   AgentEvals #255, merged 2026-12-19; `check`:
+   AgentEvals #321, merged 2026-12-22). Left: CI still runs the Python one.
 3. [ ] `run` and the runners, then `prs`, `defects`, `sessions`, `audit`
    (`defects`: AgentEvals #289, merged 2026-12-21).
 4. [ ] `system` with the probes, then `learn` and `frame`.

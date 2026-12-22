@@ -6,9 +6,10 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
-## 2026-12-21 · All · Flutter app started, SourceControl free of Python
+## 2026-12-21 · All · Flutter app started, no Python files in SourceControl
 - Run: improvement run (8:07 PM), session_01DUMY7r5zo4mFX7hMXfHPAe.
-- Issues: none new. Dashboard #56 and #57 fixed and closed.
+- Issues: none new came in; filed SourceControl #91. Dashboard #56 and #57
+  fixed and closed.
 - Whole-system pass: every repo's local checks, tests and repo-standard
   pass, with SourceControl #87's flaky test passing this time.
 - SourceControl #89: Flutter `app/` with one screen, Changes, readable and
@@ -22,14 +23,17 @@ PRs; link them. Keep entries short.
   frame 2.24 and 2.47 ms.
 - AgentEvals `check` in Rust: 89 parity runs identical, 11 sabotages, two
   caught only after adding tests. It starts in 1.5 ms against 124 ms; a
-  full `check --all` is no faster (about 10.5 s both). Waits for its
-  independent review.
+  full `check --all` is no faster (about 10.5 s both). Not merged: its
+  PR opens after this one, because one branch carries both it and the
+  review records, and it needs an independent review.
 - Windows went red on SourceControl's `main` after #89, and #90 merged
-  before that was noticed, against that repo's rule. The first failure was
-  runner load (a 20 s limit, 5 of the last 29 runs; filed as #91). The next
-  run showed a real bug: changing a vault's keys fails if someone is
-  reading the vault. Fix in SourceControl #92, with two tests that fail on
-  Windows without it; it waits for its separate security review.
+  before that was noticed, against that repo's rule. Three causes:
+  runner load (a 20 s limit, 5 of the last 29 runs; #91); a real bug,
+  where changing a vault's keys fails if someone is reading the vault; and
+  a test from #90 that broke on CRLF, hidden because the step before it
+  failed. SourceControl #92 fixes the last two, the bug with two tests that
+  fail on Windows without it. `main` stays red there until #92 passes its
+  separate security review. The review of this entry found the third.
 - Not tested: the Flutter app as a desktop program, on Windows or with a
   screen reader; scui's own benchmark window; JunkMaxxer's Lean proofs and
   container tests; macOS (paused).

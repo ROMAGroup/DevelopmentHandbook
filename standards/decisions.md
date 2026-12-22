@@ -8,7 +8,8 @@ This page: who decides, and how a decision is marked, recorded and changed.
   final say. An owner named for a repo or area in About decides inside it;
   none is named yet.
 - About wins on what and why, this handbook on how, and a repo's `AGENTS.md`
-  inside that repo, saying why it differs. Fix whichever is wrong.
+  inside that repo, saying why it differs. When two disagree, say in the PR
+  which you followed, and get the wrong one fixed.
 - `TODO(<owner>)` marks a decision only that owner can make. Follow its stated
   default; without one, ask, and carry on with what doesn't depend on it.
 - "Open decisions" at the end of a page lists such questions with the default
@@ -18,14 +19,15 @@ This page: who decides, and how a decision is marked, recorded and changed.
   dated, with the reason.
 
 ## Changing this handbook
-- A rule changes only when the studio lead asks. A limit or decision marked
-  "(studio lead, date)" is theirs: shorten its wording if you like, but
-  propose dropping it, with the evidence.
+- A rule changes when the studio lead asks, or in a
+  [model tune-up](../improvement/model-upgrade.md), which they asked to have at
+  every new model. Even then the limits in [AGENTS.md](../AGENTS.md), every
+  entry of AgentEvals' `keep.toml` marked theirs, and anything here marked
+  "(studio lead, date)" are only shortened. Propose dropping one, with the
+  evidence.
 - A rule for one repo goes in that repo's `AGENTS.md`; a fact about the studio
   goes in About.
 - State a rule once and link to it. Change every page that mentions it, and
   `humans/`, in the same PR. When you add one, look for one to cut.
 - Name roles, never a person or a person's machine: `tools/check.py` fails a
   page that names somebody.
-- Write for the model that reads it: see
-  [model-upgrade.md](../improvement/model-upgrade.md).

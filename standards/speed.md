@@ -10,7 +10,7 @@ forever. So they have budgets, and tools enforce them.
 | A whole CI run, without waiting for a runner | 10 minutes | `ci-budget` job |
 | A repo's local check command, already built | 2 minutes | The author |
 | A repo's `AGENTS.md` | 10,000 bytes | `tools/repo_standard.py` |
-| A page in this handbook | 4,000 bytes | `tools/check.py` |
+| A page in `standards/`, `areas/` or `humans/` here | 4,000 bytes | `tools/check.py` |
 
 Over budget means: make it faster, run less of it, or move it to a later tier.
 Never drop or weaken a check to fit. Only the studio lead raises a budget.
@@ -40,8 +40,8 @@ If a security check can't fit tier 2, a short version stays there.
 - An `AGENTS.md` holds what an agent can't find out by itself: what the repo
   is, exact commands, traps, and rules that differ from here. What only some
   tasks need goes on a page opened then, never on a "read first" list.
-- Why: agents used to read 27 pages, 112 KB, before starting any task, and
-  went by 4 to 9 of them ([model-upgrade.md](../improvement/model-upgrade.md)).
+- Why: agents used to read 27 pages, 112 KB, before starting any task
+  ([model-upgrade.md](../improvement/model-upgrade.md)).
 
 ## Session cost
 Every model call re-reads the whole session, so a large output costs again on

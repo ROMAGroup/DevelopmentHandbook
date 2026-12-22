@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -294,6 +295,23 @@ class NoPeople(unittest.TestCase):
     def test_only_whole_words_count(self):
         name = check.PEOPLE[0]
         self.assertEqual(check.people_named(f"x{name}y"), [])
+
+    def test_the_standing_processes_stay_linked(self):
+        """Deleting the model-upgrade row from AGENTS.md went unnoticed."""
+        errors = []
+        check.check_reachable(errors)
+        self.assertEqual(errors, [])
+        page = check.ROOT / "AGENTS.md"
+        text = page.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            for folder in ("standards", "areas"):
+                (Path(d) / folder).mkdir()
+            gone = text.replace("](improvement/model-upgrade.md", "](x.md")
+            (Path(d) / "AGENTS.md").write_text(gone, encoding="utf-8")
+            with mock.patch.object(check, "ROOT", Path(d)):
+                check.check_reachable(errors)
+        self.assertEqual(
+            errors, ["AGENTS.md: does not link improvement/model-upgrade.md"])
 
     def test_the_handbook_names_no_one(self):
         errors = []

@@ -2,8 +2,7 @@
 
 Bugs that capable agents shipped here with green CI, found by later review.
 Worth a look before you write a check, a gate, a permission rule or a test of
-one. Every case: AgentEvals'
-[reviews.md](https://github.com/ROMAGroup/AgentEvals/blob/main/docs/reviews.md).
+one. The cases are in AgentEvals' `reviews/findings/`.
 
 ## Guarded state
 - **A rule guards the state, not one command.** List every way in (create,

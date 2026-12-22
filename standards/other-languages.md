@@ -2,7 +2,7 @@
 
 Rust is the default. Beside it, only these (studio lead, 2026-12-18):
 TypeScript for web UIs, Dart with Flutter for desktop UIs, and a short script
-where no build step fits.
+where no build step fits. JunkMaxxer joined with Go and keeps it.
 
 | Repo | Language | Why |
 |------|----------|-----|

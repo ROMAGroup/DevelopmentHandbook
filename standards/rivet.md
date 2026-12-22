@@ -18,7 +18,8 @@ git fetch origin main && rivet passport --repo-dir . --base origin/main --markdo
   with consumers needs a test through one of them, or a reason.
 - **What Rivet could not determine:** check it by hand.
 - **On the check run:** "Why CI failed" separates what your change likely broke
-  from flaky or older failures; "Possible collisions" names open PRs to look at.
+  from flaky or older failures; "Possible collisions" names open PRs: settle
+  with them who merges first.
 - **Reviewing:** a consumer no test covers is where to try to break the change.
 
 ## Limits
@@ -31,7 +32,8 @@ git fetch origin main && rivet passport --repo-dir . --base origin/main --markdo
 
 ## Also there
 `rivet mcp --db FILE` serves the same answers over MCP, and takes back what you
-did with `report_work_result`. `rivet flow` shows where merged PRs waited.
+did with `report_work_result`. `rivet flow` shows where merged PRs waited. Cloud
+sessions can't reach the hosted database: use the check run there.
 
 ## Open decisions
 - Whether the passport becomes a required check. Default: no, until it can flag

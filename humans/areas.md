@@ -9,7 +9,7 @@
 | Shared tooling and CI | Checks every repo runs, speed budgets, templates. Lives in this handbook. | Working. |
 | Web | The Website and Dashboard's web app. | The Website's purpose isn't decided yet. |
 | Engine | ROMA's own game engine. | Not started; not a priority. |
-| Games | ROMA will make many different games. One guide covers any game: starting it, code, assets, shipping, and hooking it into the studio's tools. | After the system. No game repo yet. |
+| Games | ROMA will make many different games. One guide covers any game: starting it, code, assets, shipping, and hooking it into the studio's tools. | After the system. Driftlight is the practice game. |
 | Studio work | Team, money, compliance, press, sales, marketing, run through the system. | Records live in Dashboard; business features come later. |
 
 Languages (studio lead, 2026-12-18): Rust first. AgentEvals is moving from

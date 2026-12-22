@@ -9,6 +9,7 @@ agent works is in [AGENTS.md](../AGENTS.md).
 - Give it the goal, the reason and the limits, and leave the method to it.
 - Reviews run in a subagent with fresh context, and a repo's red team in a
   session that didn't write the code, so that neither shares the author's view.
+  An agent that can't start a session asks for one in its report.
 - Prompts off only in a VM, container or throwaway account, and never with
   production credentials.
 - What exists only in a container is lost with it: push before a session ends.

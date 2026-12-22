@@ -20,16 +20,17 @@ at, written by capable models with green CI.
    failing tests first, then what changed. Drop a finding only with evidence,
    in the notes.
 4. **Record the verdict** (below) and start the gate on the PR's repo:
-   `gh api -X POST repos/<r>/actions/workflows/review-gate.yml/dispatches -f ref=main`
+   `gh api -X POST repos/ROMAGroup/<r>/actions/workflows/review-gate.yml/dispatches -f ref=main`
    (the handbook's own is `gate.yml`).
-5. **Merge** from a handbook checkout:
+5. **Merge**, once every open comment is acted on or answered, from a handbook
+   checkout:
    `python3 tools/merge_pr.py --repo ROMAGroup/<r> --pr <n>`. It
    squash-merges and deletes the branch, or says which rule fails. If the
    branch is behind, merge `main` in; if there is a conflict, resolve it that
    way too, never with a rebase of a shared branch.
 
 Merge no other way, auto-merge and GitHub's own button included: agents use an
-admin account that GitHub lets past most repos' rules. If `main` breaks after
+admin account that GitHub lets past some repos' rules. If `main` breaks after
 your merge, revert, then fix it in a new PR.
 
 Can't start a subagent, or your one AgentEvals branch holds the PR itself, so
@@ -43,6 +44,7 @@ session's review leaves out `-same-session`.
 `{"schema": "roma.review-approval/1", "repo", "pr", "head_sha",
 "reviewer", "reviewed_at", "result": "pass" | "changes-requested",
 "notes", "review_kind": "same-session"}`
+- `pr` is a number, `head_sha` all 40 characters, or the gate ignores the file.
 - `reviewer` is the session id. `review_kind` is `same-session` when that
   session wrote any of the PR, and absent otherwise. Never call your own
   review independent.

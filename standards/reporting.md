@@ -10,7 +10,8 @@ For pull requests, status updates and results.
   build, how many runs, spread), before and after at the same time.
 - Report failures, regressions and abandoned attempts as plainly as successes,
   and what you didn't do. "Not tested" and "this is a guess" are fine.
-- Send nothing that needs nothing from anyone; progress goes in the PR or log.
+- Send a message for a result, a blocker or a question. Progress goes in the PR
+  or the log.
 
 An agent's PR ends with `Agent-Time: <n> min`, from the task's start to the PR,
 and `Agent-Tokens: <n>`, or `unknown`. AgentEvals' scoreboard reads them to

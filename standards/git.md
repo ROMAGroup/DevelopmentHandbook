@@ -17,6 +17,7 @@ ROMA's code is on GitHub until
   `main` for a follow-up.
 - `main` is the only long-lived branch. A merge deletes its branch, through
   `merge_pr.py` or the repo's "Automatically delete head branches" setting.
+  Delete one you abandon, or list it for the studio lead.
 - Failing tests from a review go in the review record's `notes`, and the
   author commits them under their own session. Cherry-picking a reviewer's
   commit makes that session a co-author, and its pass no longer independent.

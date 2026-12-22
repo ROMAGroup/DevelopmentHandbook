@@ -80,7 +80,8 @@ def scripts(text: str) -> list[str]:
             body.append(lines[i])
             i += 1
         # `run:` can also be a map: a job named run, or `defaults: run:`.
-        if not first and re.match(r"""\s*["']?[\w-]+["']?\s*:(?:\s|$)""", "\n".join(body[1:]).lstrip("\n")):
+        below = next((ln for ln in body[1:] if ln.strip() and not ln.lstrip().startswith("#")), "")
+        if re.match(r"(?:#|$)", first) and re.match(r"""\s*(?:"(?:[^"\\]|\\.)*"|'[^']*'|[\w-]+)\s*:(?:\s|$)""", below):
             i = start
             continue
         out.append("\n".join(body))
@@ -148,7 +149,7 @@ def workflow_errors(name: str, text: str) -> list[str]:
                     f"Only a deploy workflow may (DevelopmentHandbook standards/deploys.md)"
                 )
 
-    secrets = re.findall(r"\bsecrets\b\s*(?:\.\s*([\w-]+))?", " ".join(EXPR.findall(code)), re.I)
+    secrets = re.findall(r"(?<![.\w-])secrets\b\s*(?:\.\s*([\w-]+))?", " ".join(EXPR.findall(code)), re.I)
     if INHERIT.search(code) or any(s.upper() != "GITHUB_TOKEN" for s in secrets):
         for a, b in USES.findall(code):
             action = a or b

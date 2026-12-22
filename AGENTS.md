@@ -20,7 +20,7 @@ checked, and reported with what is still open.
 
 Do the task you were given. Something else worth doing becomes an issue, not
 an extra change, because each pull request is reviewed as one idea. A security
-hole never does: [security.md](standards/security.md) says who to tell.
+hole never does: [security.md](standards/security.md#a-hole-in-our-code) says who to tell.
 
 Ask the studio lead before these, unless their own request names the step.
 Beyond them, only what the repo's `AGENTS.md` or a page here names:
@@ -48,8 +48,8 @@ let it deploy ([deploys.md](standards/deploys.md)). The steps above still do.
   data, personal details, private game details or a machine's own paths, in
   code, tests, screenshots or pull requests. Never print a secret, or send
   ROMA's code or data to an outside service the task didn't call for. A leaked
-  secret is revoked at once and the studio lead told privately; deleting the
-  commit doesn't help.
+  secret: tell the studio lead privately at once, so that its owner revokes it;
+  deleting the commit doesn't help.
 - **Say only what you saw.** A claim comes with the command and its output.
   Otherwise write "not tested". One run is not a result.
 - **A red check means the change is wrong.** Never weaken, skip or delete a
@@ -89,11 +89,12 @@ separate session.
 |----------|------|
 | open, review or merge a pull request | [review-before-merge.md](standards/review-before-merge.md); a reviewer: [code-review.md](standards/code-review.md) |
 | write a check, a gate, a permission rule or a test of one | [defect-patterns.md](standards/defect-patterns.md): bugs agents shipped here |
+| write code that guards something, parses outside input or uses the network | [secure-code.md](standards/secure-code.md) |
 | write tests | [testing.md](standards/testing.md) |
 | write Rust, or anything else | [rust.md](standards/rust.md), [other-languages.md](standards/other-languages.md): what is allowed where |
 | build a screen or web code | [ui.md](areas/ui.md), [web.md](areas/web.md), [agent-operable-ui.md](standards/agent-operable-ui.md) |
 | touch SourceControl, Dashboard, AgentEvals or shared tools | [tools.md](areas/tools.md) |
-| handle secrets, untrusted input, logins or dependencies | [security.md](standards/security.md) |
+| handle secrets, logins or dependencies, or find a leak or a hole | [security.md](standards/security.md) |
 | change CI, or a check became slow | [ci.md](standards/ci.md), [speed.md](standards/speed.md) |
 | deploy, version or release something | [deploys.md](standards/deploys.md), [releases.md](standards/releases.md) |
 | store people, roles, permissions or other records | [data-models.md](standards/data-models.md) |

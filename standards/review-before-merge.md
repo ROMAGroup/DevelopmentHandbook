@@ -50,7 +50,8 @@ session's review leaves out `-same-session`.
   session wrote any of the PR, and absent otherwise. Never call your own
   review independent.
 - `notes`: what was run and found in every round, each sabotage as
-  `change -> failing test`.
+  `change -> failing test`. A hole still open on `main` in something running
+  stays out until its fix is live ([security.md](security.md#a-hole-in-our-code)).
 
 ## What the gate counts
 - A pass on the current head. Merging `main` in keeps it (the gate replays

@@ -12,7 +12,7 @@ detailed rules: the repo's `AGENTS.md`. This page is what they share.
 - Command-line output is plain, stable and scriptable. JSON output is versioned
   like any interface.
 - Anything not meant to be public needs a login, and stores no more personal
-  data than the feature needs ([security.md](../standards/security.md)).
+  data than the feature needs ([secure-code.md](../standards/secure-code.md)).
 - Deploys run only through the repo's pipeline
   ([deploys.md](../standards/deploys.md)).
 

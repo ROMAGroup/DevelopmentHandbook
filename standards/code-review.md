@@ -9,8 +9,8 @@ is to break the change, not to confirm it. You report; you don't edit.
 2. **Is it right?** Edge cases, errors, every path to the guarded state. Run
    the tests. Read Rivet's passport on the head for what else it touches, and
    check that code by hand ([rivet.md](rivet.md)).
-3. **Is it safe?** Secrets, untrusted input, new dependencies, permissions,
-   and any rule or check that got weaker.
+3. **Is it safe?** Secrets, permissions, new dependencies, any rule or check
+   that got weaker, and [secure-code.md](secure-code.md).
 4. **Does it repeat a known bug?** [defect-patterns.md](defect-patterns.md).
 5. The repo's `AGENTS.md`, then speed ([speed.md](speed.md)). Style is the
    formatter's job.
@@ -21,8 +21,9 @@ catches is a finding.
 
 A finding has a failing test or a concrete input that goes wrong; a suspicion
 is a question. Put the test in your report as a fenced block with its path, so
-the author can add it. A hole that is already on `main` goes to the author
-alone, not into a public record ([security.md](security.md)). Say what you ran and what you couldn't. "nit:" marks
+the author can add it. A hole that people can reach on `main` today stays
+out of public records until its fix is live
+([security.md](security.md#a-hole-in-our-code)). Say what you ran and what you couldn't. "nit:" marks
 what may be skipped.
 
 On a PR that removes instructions or rules, account for each removed line:

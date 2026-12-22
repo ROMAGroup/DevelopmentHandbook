@@ -5,7 +5,8 @@ shouldn't. Speed beats tidiness, and nobody is in trouble for saying so.
 
 ## A key or password
 1. **Cancel the key now,** on the service that made it, if it is yours.
-   Otherwise tell its owner. This is the step that stops the harm.
+   Otherwise tell its owner. For a password: change it and sign out all
+   other sessions. This is the step that stops the harm.
 2. **Tell the studio lead privately:** which key, where it showed up, since
    when. Don't repeat the key, and don't open a public issue.
 3. **Make a new key** and put it only where it is needed.

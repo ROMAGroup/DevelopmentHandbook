@@ -1,9 +1,11 @@
 # Secure code
 
 What ROMA's reviews keep finding in code that guards something, parses
-outside input or reaches the network. Each rule: the goal, a case that got
-through (all fixed), and the test that proves it. For the author and the
+outside input or reaches the network. Each rule: the goal, a case a review
+caught (fixed), and the test that proves it. For the author and the
 reviewer; guards in general are in [defect-patterns.md](defect-patterns.md).
+Cryptography and sign-in always come from maintained libraries, never our
+own; access checks permissions, not role names.
 
 ## Rules
 1. **What a guard can't read, finish or find counts as a no.** Seen: an
@@ -16,8 +18,8 @@ reviewer; guards in general are in [defect-patterns.md](defect-patterns.md).
    *Test:* move the base or head after the yes, and expect a refusal.
 3. **Resolve first, then decide.** Links, `..` and absolute paths for a
    file; every redirect and the address really connected to for a URL.
-   Seen: a link into a private folder read as Public; a citation's URL
-   could reach internal addresses. *Test:* one case per way in.
+   Seen: a private file read as Public when named by its absolute path, or
+   through a link. *Test:* one case per way in.
 4. **Bound the whole job, not each step.** Seen: a reply that unpacked to
    nothing held `sc` past every time limit; 1 MiB of unmatched brackets
    would have held Rivet for minutes. *Test:* double hostile input and
@@ -40,7 +42,7 @@ reviewer; guards in general are in [defect-patterns.md](defect-patterns.md).
 ## By stack
 | Stack | Where ROMA's own risk is | Held by |
 |-------|--------------------------|---------|
-| Rust | Parsers of files, packets and Git data: sizes, nesting, arithmetic | `forbid(unsafe_code)`; SourceControl's `xtask fuzz`, `redteam`, `audit` |
+| Rust | Parsers of files, packets and Git data: sizes, nesting, arithmetic | `forbid(unsafe_code)` (not in Dashboard); SourceControl's `xtask redteam`, `audit` and `fuzz` (packets only); review for the rest |
 | TypeScript | A screen hiding what the API still sends; links people type | Server access tests; strict CSP; `npm audit` in Dashboard's CI |
 | Dart, Flutter | Text from repos and pages shown as ours; anything shipped in the app is public | Review: `sc` is called with an argument list and makes every decision |
 | Go (JunkMaxxer) | It runs commands and changes machines | Standard library only; its confirm tokens and seal |
@@ -55,5 +57,5 @@ gain, then try the rules above that apply. In the record, say which you
 tried and what happened, and "not tried" for the rest.
 
 ## Open decisions
-- Dependency advisories (`cargo audit`, `govulncheck`) in every repo's CI,
-  not only SourceControl and Dashboard. Default: Dependabot.
+- Dependency advisories in every repo's CI. Today: SourceControl's crates
+  and Dashboard's npm packages. Default elsewhere: Dependabot.

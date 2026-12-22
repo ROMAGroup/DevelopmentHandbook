@@ -4,7 +4,7 @@ How a change is opened, reviewed and merged. At ROMA the author, human or
 agent, reviews and merges its own change once checks are green.
 
 ## Opening a PR
-- One task per PR, in one repo. Small enough to review in one sitting.
+- One task per PR, in one repo ([git.md](git.md#branches): size).
 - Use the [PR template](../templates/pull_request_template.md), written as
   [reporting.md](reporting.md) says.
 - List open questions instead of guessing.
@@ -27,8 +27,7 @@ Review your own diff, or anyone's, in this order:
 5. Speed: new checks inside the budgets ([speed.md](speed.md)).
 6. Style, last; formatters handle most of it.
 
-- Ask for a test when behavior changed without one.
-- Mark optional suggestions "nit:": the author may skip them.
+- Mark optional suggestions "nit:".
 - Review agent code as hard as human code. Check that tests really
   exercise the change and were not weakened.
 - Check the diff against [defect-patterns.md](defect-patterns.md): every
@@ -70,7 +69,8 @@ PRs, record what it finds in the format the scoreboard reads:
   Fields and rules: AgentEvals
   [reviews.md](https://github.com/ROMAGroup/AgentEvals/blob/main/docs/reviews.md).
 - Confirmed means a test that fails before the fix, or a concrete failing
-  input. Hunches go in an issue.
+  input. Hunches go in an issue; a security hole on `main` follows
+  [security.md](security.md#a-hole-in-our-code) first.
 - The fix PR, in the defect's repo, has the line `Review-Finding: <id>`.
 - `python3 -m harness check` in AgentEvals must pass on the ledger PR.
 

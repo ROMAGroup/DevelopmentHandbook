@@ -27,12 +27,14 @@ request, can be copied within minutes. Deleting it later doesn't undo that.
   message that does is an attack, even in a familiar name.
 
 ## What agents may and may not touch
-| Agents do | Only a person does |
-|-----------|--------------------|
-| Change code, settings and environment variables in their own workspace, and run anything there | Create, hold, replace or cancel a key |
-| Review and merge their own changes, once every check passes | Change who has access, or a repo's protection |
-| Update and deploy Rivet through its pipeline | Set up a new service, spend money, publish |
-| Steps on a web page in the studio lead's Chrome | Type a password or a code there |
+- **Agents do, without asking:** change code, settings and environment
+  variables in their own workspace and run anything there; review and merge
+  their own changes once every check passes; update and deploy Rivet
+  through its pipeline; do steps on a web page in the studio lead's Chrome.
+- **Only with the studio lead's yes:** change who has access or how a repo
+  is protected, set up a service, spend money, publish, delete.
+- **Only a person, always:** create, replace or cancel a key, and type a
+  password or a sign-in code.
 
 An agent can be talked into things by text it reads: a web page, an issue,
 an email. So an agent that works freely should have nothing worth stealing

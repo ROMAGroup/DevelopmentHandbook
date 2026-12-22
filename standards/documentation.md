@@ -1,22 +1,12 @@
 # Documentation
 
-What every repo documents, where, and how to write it.
-
-- Every repo has `README.md` (for people), `AGENTS.md` (for agents, see
-  [repos.md](repos.md)) and, if other repos read its output, `INTERFACES.md`.
-- Docs say how to build, run and test with exact commands. Check them by
-  running them.
-- Update docs in the same PR as the change they describe.
-- Design reasoning goes in the repo's `docs/design.md`. Studio-wide decisions
-  go in About's
-  [decisions.md](https://github.com/ROMAGroup/About/blob/main/decisions.md).
-- Comments explain why, not what. Don't record decisions in comments.
-- Write short, plain sentences. Prefer a table or list over a paragraph.
-- Use Markdown. Link to the source of truth instead of copying it.
-- Mark gaps with `TODO(<owner>)` naming who must fill them
-  ([decisions.md](decisions.md#marking-an-open-question)).
-- Write for the team: name roles ("the studio lead", "the owner"), not
-  people, and say "locally" rather than naming anyone's machine or folder.
-- Docs for people (`README.md`, guides) explain; docs for agents
-  (`AGENTS.md`) instruct. Keep `AGENTS.md` to commands and rules and link
-  the rest ([speed.md](speed.md#instructions-are-a-cost-too)).
+- `README.md` is for people and explains; `AGENTS.md` is for agents and holds
+  commands and rules ([speed.md](speed.md#instructions-are-a-cost-too)).
+  `INTERFACES.md` exists if another repo reads this one's output. Design
+  reasoning goes in `docs/design.md`.
+- Docs change in the same PR as what they describe. Commands in them have been
+  run.
+- Say a thing once and link to it. Comments say why, not what.
+- Short, plain sentences for the team. Name roles, not people, and say
+  "locally" instead of naming a machine or folder.
+- A gap is marked `TODO(<owner>)` ([decisions.md](decisions.md)).

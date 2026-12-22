@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -418,6 +419,20 @@ class NoPeople(unittest.TestCase):
     def test_only_whole_words_count(self):
         name = check.PEOPLE[0]
         self.assertEqual(check.people_named(f"x{name}y"), [])
+
+    def test_each_standing_process_keeps_its_table_row(self):
+        """Deleting the model-upgrade row went unnoticed: the ask list links it too."""
+        text = (check.ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        for rel in ("improvement/directive.md", "improvement/model-upgrade.md"):
+            gone = "\n".join(line for line in text.splitlines()
+                             if not (line.startswith("|") and f"]({rel}" in line))
+            self.assertNotEqual(gone, text.rstrip("\n"))
+            errors = []
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "AGENTS.md").write_text(gone, encoding="utf-8")
+                with mock.patch.object(check, "ROOT", Path(d)):
+                    check.check_reachable(errors)
+            self.assertEqual(errors, [f"AGENTS.md: no row of the table links {rel}"])
 
     def test_the_handbook_names_no_one(self):
         errors = []

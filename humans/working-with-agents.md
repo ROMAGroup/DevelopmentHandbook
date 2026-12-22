@@ -3,10 +3,10 @@
 Agents (Claude Code, Codex CLI, Gemini CLI) write most of ROMA's code.
 
 ## Starting one
-- Give it one task, in one repo. Say what you want, not how.
+- Give it one task, in one repo: what you want, not how.
 - Run it with permission prompts off only inside a container, VM or
   throwaway account, never on your everyday account.
-- Never give it production passwords or keys.
+- Never give it live passwords or keys.
 - Run several at once only on different repos or different files.
 
 ## What an agent does by itself
@@ -38,7 +38,8 @@ if something is wrong. You own the switch: set the repository variable
 `RIVET_DEPLOY` to `off` and nothing new deploys. You also own its token,
 its `production` environment and the first deploy. A change to the database
 deploys itself too, after the pipeline has saved a copy of the data. If it
-can't, or an old database change was removed or edited, it stops and waits for you. If the new version is unhealthy
+can't, or an old database change was removed or edited, it stops and waits
+for you. If the new version is unhealthy
 after a database change, it fails loudly and names the saved copy; putting
 that back is your call. Agents may restart a deploy that hit a passing
 error, never override one that refused.
@@ -53,21 +54,23 @@ error, never override one that refused.
 - Every agent PR, big or small, needs a recorded review that passed. Since
   2026-12-21 the agent that wrote it runs that review itself: it starts a
   helper agent that hasn't seen its reasoning and has it try to break the
-  change. That is quicker than waiting for a separate session, and less
-  independent, so each record says which kind it was. Reviews of 28 PRs
-  found a defect in over half. No person has to review anything.
-- If another session did look and asked for changes, the author can't
-  overrule it without changing the code.
+  change. Quicker than a separate session, and less independent, so
+  each record says which kind it was. No person has to review anything.
+- An author can't overrule another session's request for changes.
 - Today agents work through the studio lead's GitHub account, so that
   check rests on trust. The planned fix gives agents their own limited
   accounts: [agent-identities.md](agent-identities.md).
-- When a separate session checks merged agent PRs, what it finds is logged
-  in AgentEvals (a defect rate per agent), and the mistakes that repeat
-  become handbook rules agents follow.
+- Mistakes that repeat in merged PRs become handbook rules.
+
+## When a new model comes out
+Rules written for an older model can hold a stronger one back. So at each
+switch an agent tests agents on today's rules, cuts what no longer helps and
+tests again. It keeps the studio lead's decisions, and only proposes dropping
+one. Improvement runs check by themselves whether it is due.
 
 ## Choosing agents and models
 AgentEvals measures how well each agent and model does ROMA's kind of work.
-Check its results before standardising on one. Its scoreboard (the
+Check it before settling on one. Its scoreboard (the
 Dashboard's **Agents** page) also shows how agents' real pull requests held
 up. Each agent PR ends with how long the task took and how many tokens it
 used, so slow tasks show up there.

@@ -2,8 +2,8 @@
 
 ROMA will make many different games, of every size. These pages are a
 game-agnostic guide: they hold for any game the studio starts, whatever its
-genre, engine or platform. No game repo exists yet; games come after the
-development system (About's
+genre, engine or platform. Driftlight, a practice game, is
+the first; real games come after the development system (About's
 [company.md](https://github.com/ROMAGroup/About/blob/main/company.md)).
 
 ## Which page

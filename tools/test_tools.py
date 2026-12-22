@@ -226,7 +226,8 @@ class OrgLinks(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.org = Path(tmp.name)
         for path, text in {
-            "About/AGENTS.md": "# ROMA\n## Hard rules\n## Notes\n## Notes\n## `code` & more\n",
+            "About/AGENTS.md": "# ROMA\n## Hard rules\n## Notes\n## Notes\n## `code` & more\n"
+                               "## See [the map](map.md#x) here ##\n```\n# Fenced\n```\n",
             "About/docs/a b.md": "",
             "Mine/old.md": "",
             "outside.md": "",
@@ -252,7 +253,11 @@ class OrgLinks(unittest.TestCase):
             f"[a]({self.BASE}/About/blob/main/AGENTS.md#Notes-1)",
             f"[a]({self.BASE}/About/blob/main/AGENTS.md#code--more)",
             f"[a]({self.BASE}/About/blob/main/AGENTS.md?plain=1#L2-L3)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md#see-the-map-here)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md?plain=1#L3C1-L4C2)",
             f"read {self.BASE}/About/blob/main/AGENTS.md.",
+            f"{self.BASE}/About/blob/main/AGENTS.md, and {self.BASE}/About/blob/main/AGENTS.md#hard-rules.",
+            f"|{self.BASE}/About/blob/main/AGENTS.md|",
             f"<{self.BASE}/About/tree/main/docs>, {self.BASE}/about/tree/main",
             f"[a]: {self.BASE}/About/blob/main/docs/a%20b.md",
             f"{self.BASE}/Mine/blob/main/new.md",
@@ -261,11 +266,19 @@ class OrgLinks(unittest.TestCase):
             self.assertEqual((errors, skipped), ([], 0), link)
             self.assertGreater(followed, 0, link)
 
+    def test_text_around_a_bare_address_is_not_part_of_it(self):
+        url = f"{self.BASE}/About/blob/main/AGENTS.md"
+        for text in (f"**{url}**", f"_{url}_", f"~~{url}~~", f"see {url}!", f"{url}<br>next",
+                     f"<td>{url}</td>", f"_{url}#hard-rules_"):
+            self.assertEqual(self.check(text), ([], 1, 0), text)
+
     def test_broken_links_in_every_form(self):
         for link in (
             f"[a]({self.BASE}/About/blob/main/AGENT.md)",
             f"[a]({self.BASE}/About/blob/main/AGENTS.md#hard-rule)",
             f"[a]({self.BASE}/About/blob/main/AGENTS.md#notes-2)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md#fenced)",
+            f"**{self.BASE}/About/blob/main/AGENT.md**",
             f"[a]({self.BASE}/About/blob/main/AGENT.md?plain=1)",
             f"read {self.BASE}/About/blob/main/AGENT.md.",
             f"<{self.BASE}/About/tree/main/doc>",
@@ -300,6 +313,12 @@ class OrgLinks(unittest.TestCase):
         self.assertIn("link to About AGENT.md: no such file", run.stdout)
         self.assertIn("link to DevelopmentHandbook nope.md: no such file", run.stdout)
         self.assertNotIn("new.md", run.stdout)
+        run = subprocess.run(
+            [sys.executable, str(tool), str(self.mine), "--org", str(self.org / "nope")],
+            text=True, capture_output=True, env=env,
+        )
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("no such folder", run.stderr)
 
 
 class BudgetJobRequired(unittest.TestCase):

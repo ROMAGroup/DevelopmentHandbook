@@ -50,7 +50,7 @@ FENCE = re.compile(r"^```.*?^```", re.S | re.M)
 # A file or folder on another ROMA repo's main, however it is written: an
 # inline link, a bare address, `<...>` or a `[name]: ...` line.
 ORG_LINK = re.compile(
-    r"https://github\.com/ROMAGroup/([\w.-]+)/(?:blob|tree)/main(?![\w-])(?:/([^\s)\]>\"'`|#?]*))?(?:\?[^\s)\]>\"'`|#]*)?(?:#([\w%.-]+))?",
+    r"https://github\.com/ROMAGroup/([\w.-]+)/(?:blob|tree)/main(?![\w-])(?:/([^\s)\]<>\"'`|#?]*))?(?:\?[^\s)\]<>\"'`|#]*)?(?:#([\w%.-]+))?",
     re.I,
 )
 # First names of team members. Who is on the team lives in Dashboard's people
@@ -132,7 +132,9 @@ def gate_errors(root: Path) -> list[str]:
 
 def slug(heading: str) -> str:
     """GitHub's heading anchor: lowercase, drop punctuation, spaces to hyphens."""
-    s = re.sub(r"[^\w\- ]", "", heading.strip().lower())
+    s = re.sub(r"\s+#+\s*$", "", heading)  # `## Notes ##`
+    s = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", s)  # a link counts as its text
+    s = re.sub(r"[^\w\- ]", "", s.strip().lower())
     return s.replace(" ", "-")
 
 
@@ -173,14 +175,15 @@ def org_link_errors(root: Path, repos: dict[str, Path]) -> tuple[list[str], int,
                 skipped += 1
                 continue
             followed += 1
-            # A sentence's full stop is not part of a bare address.
-            path = unquote((m[2] or "").rstrip(".,;:"))
-            anchor = (m[3] or "").rstrip(".")
+            # The text around a bare address is not part of it: a sentence's
+            # full stop, or the end of `**bold**`, `_italics_` or `~~this~~`.
+            path = unquote((m[2] or "").rstrip(".,;:!*_~"))
+            anchor = (m[3] or "").rstrip("._")
             dest = repo / path
             where = f"{md.relative_to(root).as_posix()}: link to {m[1]} {path}"
             if not dest.exists() or repo.resolve() not in (dest.resolve(), *dest.resolve().parents):
                 errors.append(f"{where}: no such file on its main")
-            elif re.fullmatch(r"L\d+(-L\d+)?", anchor):
+            elif re.fullmatch(r"L\d+(C\d+)?(-L\d+(C\d+)?)?", anchor):
                 pass  # a line, not a heading
             elif anchor and dest.suffix == ".md" and unquote(anchor).lower() not in anchors(dest):
                 errors.append(f"{where}#{anchor}: no such heading")
@@ -193,6 +196,8 @@ def main() -> int:
     args.add_argument("--org", type=Path, help="folder with checkouts of other ROMA repos")
     a = args.parse_args()
     root = a.repo.resolve()
+    if a.org and not a.org.is_dir():
+        args.error(f"--org {a.org}: no such folder")
     errors: list[str] = []
 
     for name in REQUIRED:

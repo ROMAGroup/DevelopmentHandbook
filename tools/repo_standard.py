@@ -12,7 +12,8 @@ REPO_DIR defaults to the current directory. Checks that:
   ci-budget job, so slow CI fails instead of going unnoticed,
 - every relative link in a Markdown file points to a file that exists,
 - no Markdown file names a team member (PEOPLE): docs name roles such as
-  "the studio lead". Only a root `team.md` (About's roster) may name people.
+  "the studio lead". Only a root `team.md` (About's roster) may name people,
+- workflows and committed files pass the checks in security_checks.py.
 
 Vendored and generated folders are skipped. Standard library only, so every
 repo's CI can run it without installing anything (see
@@ -22,6 +23,9 @@ repo's CI can run it without installing anything (see
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from security_checks import security_errors  # noqa: E402
 
 REQUIRED = [
     "README.md",
@@ -133,6 +137,7 @@ def main() -> int:
     errors += budget_errors(root)
     errors += gate_errors(root)
     errors += people_errors(root)
+    errors += security_errors(root)
 
     has_code = bool(files(root, CODE))
     workflows = root / ".github" / "workflows"

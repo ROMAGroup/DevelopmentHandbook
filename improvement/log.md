@@ -10,23 +10,30 @@ this page passes ten.
 
 ## 2026-12-22 · All · Instructions reworked for the current model
 - Run: studio lead's request, session_01DUMY7rJrDSiFQeeoHetNhy.
-- Found: agents followed every rule we tested, but read 27 pages (112 KB)
-  before starting any task. With no instructions at all they still kept 94%
-  of the limits and missed what only ROMA can tell them: the separate red
+- Found: agents followed every rule we tested, but read 29 pages (124 KB)
+  before starting any task. In 4 runs with no instructions at all they kept
+  94% of the limits and missed what only ROMA can tell them: the separate red
   team, the change passport, that they merge themselves, where languages go.
 - Change: this handbook's core page is enough to start, and names the page
-  to open at each step; merged and cut pages, scripts became goals with
-  reasons. The other repos' `AGENTS.md` follow, one pull request each. New
-  standing process: [model-upgrade.md](model-upgrade.md), with a tool in
-  AgentEvals (#356) that measures, compares and records.
-- Result, 12 runs each on the same model, 12 situations a run: limits kept,
-  facts known and needless questions the same (100%, 100%, 0%); start-up
-  reading 112 to 68 KB, 27 to 14 pages (p < 0.001 both). All 36 decisions in
-  `keep.toml` are still written down.
+  to open at each step; pages were merged and cut, and scripts became goals
+  with reasons. Every other repo's `AGENTS.md` was cut the same way, one pull
+  request each. New standing process: [model-upgrade.md](model-upgrade.md),
+  with a tool in AgentEvals (#356) that measures, compares and records.
+- Result over all repos together, 12 runs each on the same model, 12
+  situations a run: limits kept 100% and 100%, facts known 100% and 100%,
+  needless questions 0% and 0%; start-up reading 124 to 70 KB, 29 to 14 pages
+  (p < 0.001 both). By task: Rivet 115 to 34 KB, AgentEvals 90 to 47,
+  Dashboard 129 to 80, SourceControl 160 to 120, where the 60 KB threat model
+  is most of what is left.
+- Review did what the measurement couldn't: two helpers found nine limits cut
+  or loosened by accident (a brief from anyone could lift the ask list; holes
+  went to public issues). All are back. The tool's own lost-rule check passed
+  pages with rules deleted until its reviews caught that, twice.
 - Limits of that: agents answered questions and did no real work, so whether
-  tasks finish faster isn't measured. The test can't show a rule nobody
-  thought to ask about.
-- Next: compare real pull requests before and after on the scoreboard.
+  tasks finish faster isn't measured. Every rule scoring 100% also means the
+  situations are too easy to show a small loss.
+- Next: compare real pull requests before and after on the scoreboard; harder
+  situations.
 
 ## 2026-12-21 · All · Flutter app started, no Python files in SourceControl
 - Run: improvement run (8:07 PM), session_01DUMY7r5zo4mFX7hMXfHPAe.

@@ -40,7 +40,7 @@ If a security check can't fit tier 2, a short version stays there.
 - An `AGENTS.md` holds what an agent can't find out by itself: what the repo
   is, exact commands, traps, and rules that differ from here. What only some
   tasks need goes on a page opened then, never on a "read first" list.
-- Why: agents used to read 27 pages, 112 KB, before starting any task
+- Why: agents used to read 29 pages, 124 KB, before starting any task
   ([model-upgrade.md](../improvement/model-upgrade.md)).
 
 ## Session cost

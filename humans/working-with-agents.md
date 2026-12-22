@@ -13,6 +13,11 @@ Agents (Claude Code, Codex CLI, Gemini CLI) write most of ROMA's code.
 - Reads the handbook's agent pages and the repo's rules.
 - Works in the cloud; does local testing on a local machine when the task
   needs one.
+- Does browser steps your task needs (a GitHub settings page, for example)
+  in the studio lead's Chrome when it is connected, without asking whether
+  to. It then checks the change held and tells you what it changed. It
+  still asks before spending, deleting, or changing access or security
+  settings you didn't name, and never touches passwords, codes or keys.
 - Runs Rivet's change passport on its change, to see what the change
   touches and which tests to run.
 - Opens a pull request with its test output, reviews it, squash-merges it

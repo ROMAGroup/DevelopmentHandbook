@@ -49,6 +49,9 @@ any check, and the gate and scoreboard trust session ids agents write.
 4. Retire ledger approval files and the session-id mode.
 
 ## Open decisions
+- Once this switches, do agents still do browser steps in the studio lead's
+  Chrome, which is signed in as the admin account? Default: yes, as
+  [where-work-runs.md](where-work-runs.md) says, and never for keys.
 - Reviewer host: an AgentEvals Actions job on the studio lead's plan
   token, or a separate session. Default: the Actions job, since builders
   share one claude.ai account and could reach a reviewer session's key.

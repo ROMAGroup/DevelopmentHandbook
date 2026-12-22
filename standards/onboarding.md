@@ -22,8 +22,8 @@ improvement directive, also re-read its page and log after any compaction.
   that is the first problem to report.
 - Secrets never come with a clone. Use the repo's fake sample data; ask the
   studio lead if a task truly needs a real credential.
-- Decide where the work runs: cloud unless a step needs a real machine
-  ([where-work-runs.md](where-work-runs.md)).
+- Decide where the work runs: cloud unless a step needs a real machine or
+  the studio lead's Chrome ([where-work-runs.md](where-work-runs.md)).
 
 ## Do the task
 1. Confirm a listed priority needs it. If not, ask before starting.

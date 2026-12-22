@@ -16,12 +16,12 @@ pipeline, never by hand (studio lead, 2026-12-14). Example:
 ## Rivet: update it and deploy it without asking
 Agents change Rivet, merge it and let it deploy without asking the studio
 lead first or waiting to be told (studio lead, 2026-12-21).
-- Merging to Rivet's `main` is the deploy. Watch the `deploy` run finish
-  healthy, and say in your report what went live.
-- A run that failed for a passing reason, such as a network error, may be
-  started again on `main` with `migrations` left at `no`: every check below
-  still runs. Never restart an unhealthy build (fix it and merge), and
-  never override a refusal.
+- Merging to Rivet's `main` is the deploy. Report it live only when the
+  `deploy` log says `deployed <commit>`: "skipped" and "nothing to do" end
+  green too and check nothing.
+- Read a failed run's log. If a passing error (a network one, say) stopped
+  it before the line `deploying <commit>`, you may start it again on `main`
+  with `migrations` left at `no`. After that line, never: fix it and merge.
 - Only the asking goes. Tests, the recorded review, `review-gate` and every
   refusal of the pipeline stay. So does each other step that needs the
   studio lead: `migrations` set to `yes`, spending, deleting, access,

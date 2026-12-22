@@ -30,8 +30,11 @@ pushes to `main`. CI is the gate every change passes before it merges.
   macOS run. Turn a paused job off with a note on how to turn it back on,
   don't delete it, and keep macOS code and tests. A PR whose change differs on macOS says "macOS: not tested
   (paused)". Windows and Linux runs stay as they are.
-- Pin actions to a major version (`actions/checkout@v7`). Give workflows the
-  least `permissions` they need. Never print secrets in logs.
+- Pin actions to a major version (`actions/checkout@v7`); in a workflow that
+  reads a secret, pin any not from ROMA or GitHub to a full commit id. Give
+  workflows the least `permissions` they need. Text outsiders write (a PR
+  title, a branch name) reaches a script through `env:`, never `${{ }}`.
+  repo-standard checks these. Never print secrets in logs.
 - Every repo, code or not, runs the shared repo-standard check: the files
   [repos.md](repos.md) requires, `CLAUDE.md` and `GEMINI.md` only importing
   `AGENTS.md`, Markdown links resolving, and no doc naming a team member

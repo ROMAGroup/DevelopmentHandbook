@@ -57,8 +57,8 @@ lead first or waiting to be told (studio lead, 2026-12-21).
   in the `review-gate` status, renames included, so its review looks there
   first ([review-before-merge.md](review-before-merge.md)).
 - That covers those files only. Any workflow on `main` can name the
-  `production` environment, so never add one that does outside them; only
-  a required reviewer on the environment stops it outright.
+  `production` environment; repo-standard fails one that does outside
+  `deploy*.yml`, and only a required reviewer on it stops it outright.
 - A new pipeline is a new deploy path: the studio lead sets up its token,
   environment and kill switch before it does anything.
 

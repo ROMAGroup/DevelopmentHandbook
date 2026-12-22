@@ -2,13 +2,11 @@
 
 <One paragraph from GAME.md: what this game is. Only what may be public.>
 
-Org context: read https://github.com/ROMAGroup/About/blob/main/AGENTS.md first.
-How to work: follow https://github.com/ROMAGroup/DevelopmentHandbook/blob/main/AGENTS.md,
-including its game pages (areas/game.md). Rules below only add to or override it.
-Cross-repo rules: https://github.com/ROMAGroup/About/blob/main/working-across-repos.md
-
-This file is the single source of truth for agent instructions in this repo.
-`CLAUDE.md` and `GEMINI.md` only import it. Edit this file, never those two.
+How ROMA works: read
+https://github.com/ROMAGroup/DevelopmentHandbook/blob/main/AGENTS.md first. It is
+enough to start, and says when to open more; its game pages start at
+areas/game.md. This file adds to it. Only this file holds agent instructions
+here; `CLAUDE.md` and `GEMINI.md` import it.
 
 ## Status
 <What plays today, what doesn't. Current milestone.>

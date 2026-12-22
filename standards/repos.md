@@ -1,10 +1,9 @@
 # Repos
 
-The list of ROMA repos and their purposes lives in About's
-[repos.md](https://github.com/ROMAGroup/About/blob/main/repos.md). Rules for
-work across repos live in
-[working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md).
-Do not copy either here.
+About has the list of repos and what each is for
+([repos.md](https://github.com/ROMAGroup/About/blob/main/repos.md)) and the
+rules for work across them
+([working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md)).
 
 ## Every ROMA repo has
 | File | Purpose | Template |
@@ -21,9 +20,9 @@ Do not copy either here.
 | `.github/dependabot.yml` | Once the repo has a workflow or dependencies. | [templates/dependabot.yml](../templates/dependabot.yml) |
 | `INTERFACES.md` | Only if another repo reads its output. | [templates/INTERFACES.md](../templates/INTERFACES.md) |
 
-`AGENTS.md` is the single source of truth for agent instructions. Other agent
-files only import it, so every agent sees the same rules. Keep it under the
-size budget in [speed.md](speed.md); move detail to linked docs.
+`AGENTS.md` is the only place for agent instructions; the other agent files
+import it, so every provider's agent sees the same rules. What goes in it, and
+how big it may be: [speed.md](speed.md#instructions-are-a-cost-too).
 
 ## Creating a new repo
 A game repo also starts from [templates/game/](../templates/game/); see

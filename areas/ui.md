@@ -27,8 +27,8 @@ text or JSON; those just stay plain and stable.
 ROMA uses [impeccable](https://github.com/pbakaus/impeccable) as
 instructions for UI work, always in its **Operate** mode. Each repo says
 where its copy or pinned version lives.
-- Read its `SKILL.md`, then `reference/operate.md`, and
-  `reference/craft-floor.md` right before editing UI code.
+- Start from its `SKILL.md` and `reference/operate.md`; its
+  `reference/craft-floor.md` is for when you edit UI code.
 - Don't install its hooks or run its launcher in a ROMA checkout: the
   launcher downloads and runs a binary.
 - Where it disagrees with the repo's `PRODUCT.md`, `DESIGN.md` or this

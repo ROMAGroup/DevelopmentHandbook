@@ -23,6 +23,7 @@ Agents (Claude Code, Codex CLI, Gemini CLI) write most of ROMA's code.
   touches and which tests to run.
 - Opens a pull request with its test output, reviews it, squash-merges it
   once checks pass, and deletes the branch.
+- Updates Rivet and deploys it, without asking you first.
 - Updates these human pages when it changes a rule you need to know.
 
 ## What it won't do without the studio lead
@@ -39,8 +40,8 @@ its `production` environment and the first deploy. A change to the database
 deploys itself too, after the pipeline has saved a copy of the data. If it
 can't, or an old database change was removed or edited, it stops and waits for you. If the new version is unhealthy
 after a database change, it fails loudly and names the saved copy; putting
-that back is your call. Agents never deploy by hand. A change to
-deploy files or the host's config (what the service costs) gets the same recorded review as any other.
+that back is your call. Agents may restart a deploy that hit a passing
+error, never override one that refused.
 
 ## Reviewing what agents did
 - Read the pull request's "How it was tested". No output means not proven.

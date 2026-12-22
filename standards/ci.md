@@ -38,8 +38,7 @@ pushes to `main`. CI is the gate every change passes before it merges.
 - Every repo, code or not, runs the shared repo-standard check: the files
   [repos.md](repos.md) requires, `CLAUDE.md` and `GEMINI.md` only importing
   `AGENTS.md`, Markdown links resolving (into this handbook and About too),
-  and no doc naming a team member (only About's root `team.md` may;
-  [decisions.md](decisions.md)). Locally: `python3 tools/repo_standard.py
+  and no doc naming a team member. Locally: `python3 tools/repo_standard.py
   <repo> --org <folder of checkouts>` from this handbook.
 - Every repo with a workflow or dependencies has `.github/dependabot.yml`
   ([template](../templates/dependabot.yml)): `github-actions` monthly, plus one

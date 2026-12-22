@@ -12,9 +12,9 @@ How it fits the rest of the handbook:
 - About's priorities order the work: SourceControl, then Dashboard, then
   AgentEvals. Each repo's own `BUILD.md` or `AGENTS.md` names its next steps.
 - Every other rule still holds: the security workflow, squash-merge, no
-  `TODO(<owner>)` filled with a guess, nothing deployed except by merging
-  to a repo whose deploy pipeline ships it
-  ([deploys.md](../standards/deploys.md)), nothing published, no
+  `TODO(<owner>)` filled with a guess, nothing deployed except through
+  a repo's deploy pipeline, as [deploys.md](../standards/deploys.md) says
+  (Rivet needs no asking), nothing published, no
   money spent and no one outside contacted without the studio lead.
 - Cloud by default; local and interaction testing runs locally, as
   [where-work-runs.md](../standards/where-work-runs.md) says.

@@ -9,8 +9,24 @@ pipeline, never by hand (studio lead, 2026-12-14). Example:
   service or host, paid resources, the first deploy, the deploy token, the
   `production` environment and the kill switch.
 - **Agents** merge to `main`; the pipeline deploys. Agents never deploy by
-  hand, never start a deploy workflow, and never create, read or change a
-  deploy token, environment or kill switch.
+  hand, never start a deploy workflow (Rivet's restart below is the one
+  exception), and never create, read or change a deploy token, environment
+  or kill switch.
+
+## Rivet: update it and deploy it without asking
+Agents change Rivet, merge it and let it deploy without asking the studio
+lead first or waiting to be told (studio lead, 2026-12-21).
+- Merging to Rivet's `main` is the deploy. Report it live only when the
+  `deploy` log says `deployed <commit>`: "skipped" and "nothing to do" end
+  green too and check nothing.
+- Read a failed run's log. If a passing error (a network one, say) stopped
+  it before the line `deploying <commit>`, you may start it again on `main`
+  with `migrations` left at `no`. After that line, never: fix it and merge.
+- Only the asking goes. Tests, the recorded review, `review-gate` and every
+  refusal of the pipeline stay. So does each other step that needs the
+  studio lead: `migrations` set to `yes`, spending, deleting, access,
+  secrets and restoring a snapshot.
+- It covers Rivet only, not another service or a new one.
 
 ## Every pipeline
 - Runs after CI passes on `main`, and checks CI passed on that exact commit.

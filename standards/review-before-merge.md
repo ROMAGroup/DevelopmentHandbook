@@ -40,6 +40,7 @@ the record has no branch to go on? Ask another session for the review.
 ## The record
 One file in AgentEvals `reviews/approvals/`, by its own PR there, which you
 merge: a PR that only adds files under `reviews/` is the review and needs none.
+`merge_pr.py` brings such a PR up to date itself and waits for its checks.
 Name: `<owner>-<repo>-<pr>-<sha12>-same-session.json`, lower case; another
 session's review leaves out `-same-session`.
 `{"schema": "roma.review-approval/1", "repo", "pr", "head_sha",

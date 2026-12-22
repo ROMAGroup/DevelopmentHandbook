@@ -20,7 +20,8 @@ Agents (Claude Code, Codex CLI, Gemini CLI) write most of ROMA's code.
   change access or security settings they didn't name, and never touches
   passwords, codes or keys.
 - Runs Rivet's change passport on its change, to see what the change
-  touches and which tests to run.
+  touches and which tests to run. If Rivet says it may collide with another
+  open change, the merge tool waits for a line saying how that was settled.
 - Opens a pull request with its test output, reviews it, squash-merges it
   once checks pass, and deletes the branch.
 - Updates Rivet and deploys it, without asking you first.

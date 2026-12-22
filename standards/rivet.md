@@ -19,7 +19,9 @@ git fetch origin main && rivet passport --repo-dir . --base origin/main --markdo
 - **What Rivet could not determine:** check it by hand.
 - **On the check run:** "Why CI failed" separates what your change likely broke
   from flaky or older failures; "Possible collisions" names open PRs: settle
-  with them who merges first.
+  with them who merges first, and write what you did in the description as
+  `Rivet: #97: <what you did>`. `merge_pr.py` refuses while one is open and
+  unanswered; a clean passport asks for nothing.
 - **Reviewing:** a consumer no test covers is where to try to break the change.
 
 ## Limits
@@ -27,7 +29,8 @@ git fetch origin main && rivet passport --repo-dir . --base origin/main --markdo
   strings can be missed.
 - It understands Rust, Python, JavaScript and TypeScript. Dart, Go, shell, YAML
   and docs are listed as changed, without consumers.
-- It informs and doesn't block. If it looks wrong, open an issue in
+- Apart from an unanswered collision, it informs and doesn't block. If it
+  looks wrong, open an issue in
   ROMAGroup/Rivet with the passport and what it should have said.
 
 ## Also there

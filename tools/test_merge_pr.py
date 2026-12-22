@@ -81,11 +81,55 @@ class Blockers(unittest.TestCase):
         self.assertTrue(m.blockers(OPEN, GREEN, m.latest_statuses(raw), 0))
 
 
+# As Rivet's check run on SourceControl #100 had it, cut short.
+SUMMARY = """**6 file(s) changed** (+18 / -5), **3 downstream consumer(s)**, **2 unknown(s)**.
+
+### Required validation
+
+- `crates/sc/src/audit.rs`: exercises changed code 1 import away (High confidence)
+
+### Possible collisions with open changes
+
+- #97 A branch's own rules file adds to main's \\(\\#44\\): \\#97 removes \\`Repo::rules\\_when\\` (High confidence)
+- #9 Bring in GitHub: this change changes \\`AgentDeny\\` &amp; 23 more (Medium confidence)
+
+### Related open changes
+
+- #55 Something else: same file\\(s\\): docs/governance.md
+
+### What Rivet could not determine
+
+- No test file imports these changed files within the followed depth: tools/check\\_it.py. Tests may still cover them.
+"""
+
+
+class Rivet(unittest.TestCase):
+    def test_reads_collisions_and_untested_files(self):
+        collisions, untested = m.rivet_says(SUMMARY)
+        self.assertEqual(list(collisions), [97, 9])  # not #44 in a title, nor a related change
+        self.assertIn("main's (#44): #97 removes `Repo::rules_when`", collisions[97])
+        self.assertIn("`AgentDeny` & 23 more", collisions[9])
+        self.assertIn("tools/check_it.py", untested)
+        self.assertEqual(m.rivet_says("**1 file(s) changed**\n\n### CI results\n\n- `t`: ok\n"), ({}, ""))
+        self.assertEqual(m.rivet_says(""), ({}, ""))
+
+    def test_an_answer_names_the_pr_and_says_something(self):
+        for body in ("Rivet: #97: it merges first, then I rename the call.",
+                     "x\r\n- **Rivet:** #9 and #97 only share a comment\r\n",
+                     "rivet: talked to the author of https://github.com/o/r/pull/97 today"):
+            self.assertTrue(m.answered(97, body), body)
+        for body in ("", "Rivet: 6 files changed, 3 consumers, 2 unknowns", "Rivet: #97", "Rivet: #97 is ok",
+                     "Rivet: #97: https://github.com/a-b/c/pull/97", "Rivet: #979: it merges first, then I rename",
+                     "See #97: it merges first, then I rename the call", "Passport: #97: read it all, nothing to do",
+                     "<!-- Rivet: #97: what you did about it -->", "Rivet: #9: it merges\n#97 comes later on"):
+            self.assertFalse(m.answered(97, body), body)
+
+
 class Main(unittest.TestCase):
     def run_main(self, head_repo, code=0, behind=0, required=(), statuses=GATE_OK, checks=GREEN,
-                 gate_now="success"):
+                 gate_now="success", body="", others=None):
         self.calls = calls = []
-        pr = dict(OPEN, head={"sha": "a" * 40, "ref": "release", "repo": {"full_name": head_repo}},
+        pr = dict(OPEN, body=body, head={"sha": "a" * 40, "ref": "release", "repo": {"full_name": head_repo}},
                   base={"ref": "main", "repo": {"full_name": "ROMAGroup/X"}})
 
         def gh(*args):
@@ -93,6 +137,8 @@ class Main(unittest.TestCase):
             path = [a for a in args if a.startswith("repos/")][0]
             if path.endswith("/pulls/12"):
                 return pr
+            if "/pulls/" in path and args[0] != "-X":
+                return {"state": others[int(path.rsplit("/", 1)[1])]}
             if "/check-runs" in path:
                 return {"check_runs": checks}
             if "/statuses" in path:
@@ -107,7 +153,7 @@ class Main(unittest.TestCase):
         m.gate_now = lambda repo, n: gate_now
         m.gh, sys.argv = gh, ["merge_pr.py", "--repo", "ROMAGroup/X", "--pr", "12"]
         try:
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()) as self.out:
                 self.assertEqual(m.main(), code)
         finally:
             m.gh, sys.argv, m.gate_now = old_gh, old_argv, old_gate
@@ -129,9 +175,101 @@ class Main(unittest.TestCase):
         self.assertIn("merge_method=squash", merge[0])
         self.assertIn("sha=" + "a" * 40, merge[0])  # the head that was judged
 
+    def test_a_collision_nobody_answered_is_refused(self):
+        def passport(summary, id=5):
+            return {"name": m.PASSPORT, "status": "completed", "conclusion": "neutral", "id": id,
+                    "output": {"summary": summary}}
+        flagged, both = GREEN + [passport(SUMMARY)], {97: "open", 9: "open"}
+        self.run_main("ROMAGroup/X", code=1, checks=flagged, others=both, body="Rivet: #9: they only share a comment")
+        self.assertIn("this may collide with #97", self.out.getvalue())
+        self.assertNotIn("collide with #9 ", self.out.getvalue())
+        self.assertIn("note: Rivet: No test file imports", self.out.getvalue())
+        self.assertEqual([c for c in self.calls if c[0] == "-X"], [])
+        # Answered, closed since, or gone from Rivet's latest look: merges.
+        self.run_main("ROMAGroup/X", checks=flagged, others=both, body="Rivet: #9 and #97 share only a comment")
+        self.run_main("ROMAGroup/X", checks=flagged, others={97: "closed", 9: "closed"})
+        self.run_main("ROMAGroup/X", checks=GREEN + [passport("", 6), passport(SUMMARY)])
+        self.assertNotIn("note:", self.out.getvalue())
+        self.run_main("ROMAGroup/X")
+        self.assertIn("note: Rivet has not posted", self.out.getvalue())
+
     def test_branch_in_the_same_repo_is_deleted(self):
         self.assertEqual(self.run_main("ROMAGroup/X"),
                          [("-X", "DELETE", "repos/ROMAGroup/X/git/refs/heads/release")])
+
+    def run_records(self, looks, code=0, files=None, argv=(), lag=1):
+        """main() on an AgentEvals PR. looks: (behind_by, check state) for
+        each head the branch has in turn; updating it moves to the next,
+        `lag` looks later."""
+        calls, slept, at, asked = [], [], [0], []
+        files = files or [{"filename": "reviews/approvals/a.json", "status": "added"}]
+
+        def gh(*args):
+            calls.append(args)
+            path = [a for a in args if a.startswith("repos/")][0]
+            behind, states = looks[at[0]]
+            if path.endswith("/update-branch"):
+                self.assertIn(f"expected_head_sha={'abc'[at[0]] * 40}", args)
+                asked.append(len(slept) + lag)
+            if path.endswith("/pulls/7"):
+                return dict(OPEN, head={"sha": "abc"[at[0]] * 40, "ref": "r", "repo": {"full_name": "ROMAGroup/AgentEvals"}},
+                            base={"ref": "main"})
+            if "/files" in path:
+                return files
+            if "/check-runs" in path:
+                state = states[0] if len(states) == 1 else states.pop(0)
+                done = state in ("success", "failure")
+                return {"check_runs": [{"name": "check", "app": {"slug": "github-actions"},
+                                        "status": "completed" if done else state, "conclusion": state if done else None}]}
+            return {"behind_by": behind} if "/compare/" in path else GATE_OK if "/statuses" in path else {}
+
+        def sleep(seconds):
+            slept.append(seconds)
+            if len(slept) in asked:
+                at[0] += 1
+
+        old = m.gh, sys.argv, m.gate_now, m.time.sleep
+        m.gh, m.gate_now, m.time.sleep = gh, lambda repo, n: "success", sleep
+        sys.argv = ["merge_pr.py", "--repo", "ROMAGroup/AgentEvals", "--pr", "7", *argv]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(m.main(), code)
+        finally:
+            m.gh, sys.argv, m.gate_now, m.time.sleep = old
+        puts = [[a for a in c if a.startswith("repos/")][0].rsplit("/", 1)[1] for c in calls if c[:2] == ("-X", "PUT")]
+        return puts, len(slept)
+
+    def test_a_record_only_pr_is_brought_up_to_date_and_merged(self):
+        self.assertEqual(self.run_records([(0, ["success"])]), (["merge"], 0))
+        self.assertEqual(self.run_records([(2, ["success"]), (0, ["queued", "in_progress", "success"])]),
+                         (["update-branch", "merge"], 3))
+        # GitHub updates the branch a moment later: asked for once, not twice.
+        self.assertEqual(self.run_records([(2, ["success"]), (0, ["success"])], lag=2), (["update-branch", "merge"], 2))
+        # Another record merged meanwhile: once more.
+        self.assertEqual(self.run_records([(2, ["success"]), (1, ["queued"]), (0, ["success"])]),
+                         (["update-branch", "update-branch", "merge"], 2))
+
+    def test_when_waiting_is_pointless(self):
+        pending = [{"context": "review-gate", "state": "pending"}]
+        self.assertFalse(m.hopeless(OPEN, GREEN, pending))
+        for pr, statuses in (({**OPEN, "state": "closed"}, []), ({**OPEN, "draft": True}, []),
+                             (OPEN, [{"context": "review-gate", "state": "failure"}])):
+            self.assertTrue(m.hopeless(pr, GREEN, statuses), (pr, statuses))
+
+    def test_waiting_for_a_record_only_pr_ends(self):
+        self.assertEqual(self.run_records([(2, ["success"]), (0, ["queued", "failure"])], code=1), (["update-branch"], 2))
+        self.assertEqual(self.run_records([(2, ["success"])], code=1, argv=["--dry-run"]), ([], 0))
+        old, m.WAIT = m.WAIT, -1
+        try:
+            self.assertEqual(self.run_records([(0, ["queued"])], code=1), ([], 0))
+        finally:
+            m.WAIT = old
+        # Anything but new records is reviewed work: its author merges main in.
+        code = [{"filename": "harness/run.py", "status": "modified"}]
+        self.assertEqual(self.run_records([(2, ["success"])], code=1, files=code), ([], 0))
+        # A full page of files: there may be more, so it isn't taken as records only.
+        many = [{"filename": f"reviews/batches/{i}.json", "status": "added"} for i in range(100)]
+        self.assertEqual(self.run_records([(2, ["success"])], code=1, files=many), ([], 0))
 
     def test_the_gate_is_asked_again_from_the_records_and_posts_nothing(self):
         # gate_now() end to end but for GitHub and the clone: the refusal is

@@ -1,5 +1,5 @@
 """Squash-merge a PR only when every rule for merging holds.
-See standards/code-review.md#merging and standards/review-before-merge.md.
+See standards/review-before-merge.md.
 
     python3 tools/merge_pr.py --repo ROMAGroup/X --pr 12 [--dry-run]
 

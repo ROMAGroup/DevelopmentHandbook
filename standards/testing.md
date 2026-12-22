@@ -1,43 +1,25 @@
 # Testing
 
-How every change proves it works. Applies to every language.
-
-- A change in behavior comes with a test that fails without it. If that is not
+- A change in behaviour comes with a test that fails without it: break the line
+  it is about and watch. A bug fix reproduces the bug first. If a test isn't
   practical, the PR says why.
-- Run the tests yourself before merging, and paste the result in the PR.
-- Never skip, ignore or loosen a test to make CI pass. Fix the cause, or open
-  an issue and say so in the PR.
-- Tests are deterministic. Seed any randomness and never depend on the clock,
-  network or test order.
-- Tests run offline with no secrets. Use fake sample data in the repo (for
-  example `tests/fixtures/`), never real studio data.
-- A test for a bug fix reproduces the bug first.
+- Never skip, ignore or loosen a test to get green. Fix the cause, or open an
+  issue and say so in the PR.
+- Tests are deterministic, offline and need no secret: seed randomness, never
+  depend on the clock, the network or the order, and use made-up data in the
+  repo.
+- Prefer random inputs with a fixed seed to a few picked by hand, so that a
+  hard-coded answer can't pass.
+- Each attack and each past bug keeps a named test.
+- Slow suites (long fuzzing, full evals) run after merge
+  ([speed.md](speed.md#tiers)).
+- In Rust: unit tests in the module, tests of the public API in `tests/`,
+  benchmarks in `benches/`.
 
-## Rust
-- Unit tests live in the module under `#[cfg(test)]`.
-- Tests across modules or of the public API go in `tests/`.
-- Benchmarks go in `benches/` and are not part of `cargo test`.
-
-## What code cannot check
-Game feel, visuals, audio and UI need people. When a PR changes them,
-describe what to look at and attach a short clip or screenshot. See
-[areas/game.md](../areas/game.md) and [areas/ui.md](../areas/ui.md). If it
-needs a real device or clicking through, test it locally
-([where-work-runs.md](where-work-runs.md)) and say what you saw.
-
-## Test quality
-- A test that cannot fail is not a test. Check it fails without the change:
-  break the line it is about and watch it fail
-  ([defect-patterns.md](defect-patterns.md)).
-- Prefer randomized inputs with a fixed seed over a few hand-picked ones,
-  so a hard-coded answer cannot pass.
-- Attacks and past bugs get a named test each, so they never come back.
-- Keep the fast tests fast: slow suites (long fuzzing, full evals) run after
-  merge, per the tiers in [speed.md](speed.md#tiers).
+Code can't judge game feel, visuals or audio. A PR that changes them says what
+to look at, with a clip or screenshot ([game.md](../areas/game.md),
+[ui.md](../areas/ui.md)).
 
 ## Open decisions
-- Coverage target. Default: none; review judges it.
-- How rendering is tested (golden images or manual review). No default; ask when
-  the renderer exists.
-- Performance budgets for engine code. See
-  [areas/engine.md](../areas/engine.md).
+- Coverage target. Default: none; the review judges.
+- How rendering is tested. No default; ask when the renderer exists.

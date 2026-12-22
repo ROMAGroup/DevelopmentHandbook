@@ -1,75 +1,53 @@
 # Speed
 
-Checks, docs and tooling must not slow work down as they grow. Every check
-and every instruction costs time on every task, for every agent, forever.
-Budgets are enforced by tools, so growth past them fails a PR instead of
-going unnoticed.
+Every check and every instruction costs time on every task, for every agent,
+forever. So they have budgets, and tools enforce them.
 
 ## Budgets
 | What | Budget | Enforced by |
 |------|--------|-------------|
 | One CI job on a PR | 5 minutes | `ci-budget` job ([ci.md](ci.md)) |
-| A whole CI run, not counting time waiting for a runner | 10 minutes | `ci-budget` job |
-| A repo's local check command, already built | 2 minutes | The author; paste the time if it is close |
-| A repo's `AGENTS.md` | 10,000 bytes | `tools/repo_standard.py`, which also fails a PR workflow with no `ci-budget` job |
+| A whole CI run, without waiting for a runner | 10 minutes | `ci-budget` job |
+| A repo's local check command, already built | 2 minutes | The author |
+| A repo's `AGENTS.md` | 10,000 bytes | `tools/repo_standard.py` |
 | A page in this handbook | 4,000 bytes | `tools/check.py` |
 
-- Over budget means: make it faster, run less of it, or move it to a later
-  tier. Never delete or weaken a check to fit, and never raise the number
-  to fit.
-- `ci-budget` also warns when a job takes over twice its usual time on
-  `main`. A warning your PR caused is yours to fix before merging.
+Over budget means: make it faster, run less of it, or move it to a later tier.
+Never drop or weaken a check to fit. Only the studio lead raises a budget.
+`ci-budget` also warns when a job takes over twice its usual time; a warning
+your PR caused is yours to fix.
 
 ## Tiers
-Every check runs in the earliest tier it fits, and in one tier only.
+A check runs in the earliest tier it fits, and in one only.
 
 | Tier | When | Holds |
 |------|------|-------|
-| 1. Local loop | While working, in seconds | Format, lint, the tests of what you changed. |
-| 2. Before merge | CI on the PR, inside the budgets | Everything that must never reach `main` broken. |
-| 3. After merge | CI on `main`, nightly or by hand | Slow work: long fuzzing, other platforms, full evals, screenshots, releases. |
+| 1 | While working, in seconds | Format, lint, tests of what changed |
+| 2 | CI on the PR | What must never reach `main` broken, security checks included |
+| 3 | After merge or nightly | Long fuzzing, other platforms, full evals, pictures, releases |
 
-- A tier 3 failure is fixed first, like red CI on `main`
-  ([ci.md](ci.md)): revert or fix before other work merges.
-- Security checks stay in tier 2 unless they cannot fit the budget; then
-  a short version stays in tier 2 and the long one runs in tier 3.
+A tier 3 failure is fixed before anything else merges, like red CI on `main`.
+If a security check can't fit tier 2, a short version stays there.
 
-## Adding or growing a check
-- Say in the PR what it catches that no existing check does, how long it
-  takes (measured, not guessed) and its tier.
-- Never run the same test twice in one CI run.
-- Do only the work the change needs: CI skips a job when none of its inputs
-  changed, and local commands offer a "changed only" mode once the full run
-  is slow. Runs on `main` always do everything.
-- Cache what is expensive to rebuild (dependencies, toolchains, build output).
-- A check that only prints, and can never fail, is deleted or made to fail.
-- If a check has never failed for a real reason in a year, ask whether it
-  still earns its time.
+## Adding a check
+- Say what it catches that nothing else does, how long it takes, measured, and
+  its tier.
+- CI skips a job when none of its inputs changed; `main` always runs all.
+- Cache what is expensive to rebuild. Never run the same test twice in a run.
+- A check that can't fail is deleted or made to fail.
 
 ## Instructions are a cost too
-- `AGENTS.md` holds what the repo is, exact commands, and rules that differ
-  from the handbook. Detail goes in a linked page, read only for tasks that
-  need it.
-- State a rule once, in one place, and link to it. Copies drift and are read
-  twice.
-- When you add a rule, look for one to delete or merge.
+- An `AGENTS.md` holds what an agent can't find out by itself: what the repo
+  is, exact commands, traps, and rules that differ from here. What only some
+  tasks need goes on a page opened then, never on a "read first" list.
+- Why: agents used to read 27 pages, 112 KB, before starting any task, and
+  went by 4 to 9 of them ([model-upgrade.md](../improvement/model-upgrade.md)).
 
 ## Session cost
-- Every model call re-reads the whole session, so a big tool output costs
-  again on every later call. Measured: one 29-minute task re-read about
-  195,000 tokens per call over 122 calls (AgentEvals docs/sessions.md).
-- Read the part you need (`sed -n`, `grep`, `head`), not whole files or
-  logs; look at a screenshot once, then describe it.
-- Batch independent commands into one call; wait for events instead of
-  `sleep` loops.
+Every model call re-reads the whole session, so a large output costs again on
+each later one. Print the part you need, batch independent commands, and wait
+for events instead of sleeping.
 
 ## Measuring
-- Measure before optimising, and paste the numbers. A guess about what is
-  slow is usually wrong.
-- Every run's summary shows each job's time, its usual time and its slowest
-  step. Dashboard's software health keeps the trend for repos that report
-  to it.
-
-## Open decisions
-- Who may raise a budget. Default: only the studio lead, by asking for the
-  change like any other handbook rule ([decisions.md](decisions.md)).
+Measure before you optimise. Before and after run at the same time on the same
+machine, and the numbers go in the PR.

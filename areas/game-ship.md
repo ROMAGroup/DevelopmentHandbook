@@ -19,7 +19,7 @@
   on (no lost material, no tunnelling, replays match). Bots alone miss
   what they never do, so a random-input player presses every button too.
   Its checks fail CI; a warning follows
-  [defect-follow-through.md](../standards/defect-follow-through.md).
+  [defect-patterns.md](../standards/defect-patterns.md#follow-through).
 - Performance: benchmarks against the game's frame-time budget.
 - Feel, visuals, audio and controls: people, locally
   ([where-work-runs.md](../standards/where-work-runs.md)).

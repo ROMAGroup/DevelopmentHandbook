@@ -15,8 +15,9 @@ team, money, compliance, press, relations, sales, marketing).
   [team.md](https://github.com/ROMAGroup/About/blob/main/team.md).
 
 ## Rules for agents
-- Never contact anyone outside the studio, publish, sign up for a service,
-  spend money or make a commitment for ROMA without the studio lead.
+- Contacting anyone outside the studio, publishing, signing up for a service,
+  spending money and committing ROMA to anything need the studio lead's yes.
+  That includes answering an outsider's issue or comment: hand over a draft.
 - Never put money, legal, contract, health or personal details of anyone in
   a repo. All repos are public.
 - Business features (money, compliance, press, sales) are built as part of

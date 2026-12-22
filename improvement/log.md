@@ -6,6 +6,42 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-21 · All · Flutter app started, no Python files in SourceControl
+- Run: improvement run (8:07 PM), session_01DUMY7r5zo4mFX7hMXfHPAe.
+- Issues: none new came in; filed SourceControl #91. Dashboard #56 and #57
+  fixed and closed.
+- Whole-system pass: every repo's local checks, tests and repo-standard
+  pass, with SourceControl #87's flaky test passing this time.
+- SourceControl #89: Flutter `app/` with one screen, Changes, readable and
+  drivable by agents. 25 tests, some against a real `sc`. Review found
+  that a relative `--sc` ran a program from the repo being viewed; fixed.
+- Dashboard #60: the three layout problems, and a CI job that opens every
+  guide page in Chromium, Firefox and WebKit (about 200 s of its 300 s
+  budget). Its new check found three more cut-off tables; fixed.
+- SourceControl #90: `measure.py` is now Rust (`ui/bench`), and CI fails
+  on Python files. Old against new: idle 14.94 and 14.79 MB, CPU per
+  frame 2.24 and 2.47 ms.
+- AgentEvals `check` in Rust: 89 parity runs identical, 11 sabotages, two
+  caught only after adding tests. It starts in 1.5 ms against 124 ms; a
+  full `check --all` is no faster (about 10.5 s both). Not merged: its
+  PR opens after this one, because one branch carries both it and the
+  review records, and it needs an independent review.
+- Windows went red on SourceControl's `main` after #89, and #90 merged
+  before that was noticed, against that repo's rule. Three causes:
+  runner load (a 20 s limit, 5 of the last 29 runs; #91); a real bug,
+  where changing a vault's keys fails if someone is reading the vault; and
+  a test from #90 that broke on CRLF, hidden because the step before it
+  failed. SourceControl #92 fixes the last two, the bug with two tests that
+  fail on Windows without it. `main` stays red there until #92 passes its
+  separate security review. The review of this entry found the third.
+- Not tested: the Flutter app as a desktop program, on Windows or with a
+  screen reader; scui's own benchmark window; JunkMaxxer's Lean proofs and
+  container tests; macOS (paused).
+- Next: Flutter platform folders and lazy rows; `check` in CI from the
+  Rust binary; Dashboard's `no-python.sh` passes when git lists no files;
+  its guide pictures hold clock times, so every retake differs by a few
+  pixels and leaves a `bot/guide-screenshots` branch.
+
 ## 2026-12-21 · Rivet · schema changes deploy without a hand run
 - Run: studio lead's request, session_01DUMY7pnu85mFGeZML8pe4s.
 - Found: automatic deploys were refused because the running commit was

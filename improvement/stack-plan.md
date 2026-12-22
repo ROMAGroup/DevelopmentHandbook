@@ -21,9 +21,9 @@ that PR merges; never before.
 1. [x] `list`, `report`, `report --regressions`, byte-identical
    (`parity.sh`): about 1 ms to start (AgentEvals #196, merged 2026-12-19).
 2. [ ] `selftest` and `check`, then switch CI to the binary (`selftest`:
-   AgentEvals #255, merged 2026-12-19; `check` next).
+   AgentEvals #255, merged 2026-12-19; `check` written, PR not open yet).
 3. [ ] `run` and the runners, then `prs`, `defects`, `sessions`, `audit`
-   (`defects`: AgentEvals #289, open).
+   (`defects`: AgentEvals #289, merged 2026-12-21).
 4. [ ] `system` with the probes, then `learn` and `frame`.
 5. [ ] Research graders in Rust; bump each eval's version.
 6. [ ] Delete the Python harness once every command passes parity; the
@@ -34,19 +34,21 @@ Each step: parity script green, startup measured, tests ported, not cut.
 1. [x] Dashboard: CI job fails on Python files (Dashboard #47, merged
    2026-12-18); it blocks merges since this handbook's #72. Dashboard #48
    widens what it catches.
-2. [ ] SourceControl: `measure.py` ported to Rust (`ui/bench`), and the
-   same CI job.
+2. [x] SourceControl: `measure.py` ported to Rust (`ui/bench`), and the
+   same CI job (SourceControl #90, merged 2026-12-22).
 3. [ ] Port the handbook's `tools/*.py` to Rust, so these repos' CI runs
    no Python at all.
 
 ## SourceControl UI in Dart (AOT) + Flutter
 1. [x] Decision recorded in About's decisions.md; scui frozen
    (About #23, merged 2026-12-18).
-2. [ ] Get the Flutter SDK into the cloud workspace and CI (needs the
-   studio lead's yes for the cloud install).
+2. [x] Get the Flutter SDK into the cloud workspace and CI
+   (SourceControl #89, merged 2026-12-22).
 3. [ ] Scaffold `app/` (Flutter desktop): one screen, the history list,
    fed by `sc` JSON, with every hook in
-   [agent-operable-ui.md](../standards/agent-operable-ui.md).
+   [agent-operable-ui.md](../standards/agent-operable-ui.md). The Changes
+   screen is in (SourceControl #89). Left: the platform folders that make
+   it a desktop program, and rows built only when seen.
 4. [x] Measure it against scui's budgets (docs/ui/engine.md); report any
    budget it misses to the studio lead. On the studio lead's PC
    (2026-12-18) it missed all four: 239 to 261 MB, 64 to 65 threads,

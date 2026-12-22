@@ -19,7 +19,7 @@ words.
 | [working-with-agents.md](working-with-agents.md) | You start, watch or review agents. |
 | [security.md](security.md) | You hold a key or an account, or want to know what agents may touch. |
 | [when-something-leaks.md](when-something-leaks.md) | A key, a password or anything private got out. |
-| [agent-identities.md](agent-identities.md) | You set up the agents' own GitHub accounts and Apps. |
+| [agent-identities.md](agent-identities.md) | You wonder about the agents' own GitHub accounts and Apps (on hold). |
 | [areas.md](areas.md) | You want to know what each part of the studio's work covers. |
 | [games.md](games.md) | You are starting or working on a game. |
 

@@ -44,7 +44,7 @@ better than asking it to be careful.
 
 Today agents act through the studio lead's own GitHub account, so some of
 these limits rest on agents following the rules.
-[agent-identities.md](agent-identities.md) is the plan to fix that.
+[agent-identities.md](agent-identities.md) is a plan to fix that, on hold.
 
 ## Reading a security review
 Every change has a review, saved in AgentEvals under `reviews/approvals`.

@@ -1,14 +1,17 @@
 # Agent identities
 
 Which GitHub account or App each kind of agent work acts as, and what it
-may do. **Status: planned.** Nothing has switched; until a repo's pilot is
-done, [review-before-merge.md](review-before-merge.md)'s session-id gate
-applies there.
+may do. **Status: on hold; don't switch a repo.** Identity mode counts only a
+review by `roma-reviewer[bot]`. Since 2026-12-21 the agent that wrote a PR runs
+its review (studio lead), so a switched gate would refuse every PR. No repo has
+switched, and [review-before-merge.md](review-before-merge.md) applies in all
+of them. The rest of this page is the plan as designed, not rules in force.
 
 ## Why
 Today every agent acts as the studio lead's admin account. GitHub can't
-tell builder from reviewer from person, an admin token can merge around
-any check, and the gate and scoreboard trust session ids agents write.
+tell builder from reviewer from person, an admin token can change the rules
+that protect `main`, and the gate and scoreboard trust session ids agents
+write.
 
 ## Identities
 | Identity | Who acts as it | GitHub rights |

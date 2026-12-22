@@ -11,7 +11,8 @@ their rules too.
   things you weren't asked to. Under the
   [improvement directive](../improvement/directive.md), each cycle is the task.
 - Work in the cloud by default; do local and interaction testing locally,
-  as [where-work-runs.md](../standards/where-work-runs.md) says.
+  and browser steps in the studio lead's Chrome without asking, as
+  [where-work-runs.md](../standards/where-work-runs.md) says.
 - Never claim something works without running it. Paste the output.
 - Never weaken a test, grader, lint or check to get green.
 - Never fill a `TODO(<owner>)` with a guess. Use the stated default or ask

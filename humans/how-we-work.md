@@ -27,6 +27,8 @@ The handbook's rules, in short. The full versions are in the agent pages.
 - When something has to be tried on a real computer (clicking through an
   app, a device, how a game feels), pull the latest code to a local machine,
   test and fix it there, then push. The repo is the only hand-off.
+- Steps on a web page the studio lead is signed in to: the agent does them
+  in the studio lead's Chrome when it is connected.
 
 ## Keeping things safe
 - Every ROMA repo is public. No passwords, keys, real studio data, private

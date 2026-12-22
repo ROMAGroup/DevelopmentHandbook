@@ -6,6 +6,7 @@
 2. [how-we-work.md](how-we-work.md): the rules, short.
 3. [working-with-agents.md](working-with-agents.md): most code here is
    written by agents, and you will work alongside them.
+4. [security.md](security.md): keys, accounts and what never goes in a repo.
 
 ## Get set up
 - A GitHub account, added to the ROMAGroup organization.

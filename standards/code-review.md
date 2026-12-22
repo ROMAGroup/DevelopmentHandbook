@@ -21,10 +21,11 @@ Review your own diff, or anyone's, in this order:
    listed priority need it?
 2. Correctness: edge cases, errors, the tests. Do the tests fail without
    the change? Run the passport on the head ([rivet.md](rivet.md)).
-3. Security: secrets, untrusted input, new dependencies, permissions.
+3. Security: secrets, permissions, new dependencies, and
+   [secure-code.md](secure-code.md).
 4. The rules in this handbook and the repo's `AGENTS.md`.
 5. Speed: new checks inside the budgets ([speed.md](speed.md)).
-6. Style, last; formatters and linters handle most of it.
+6. Style, last; formatters handle most of it.
 
 - Ask for a test when behavior changed without one.
 - Mark optional suggestions "nit:": the author may skip them.

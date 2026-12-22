@@ -33,7 +33,9 @@ The handbook's rules, in short. The full versions are in the agent pages.
 ## Keeping things safe
 - Every ROMA repo is public. No passwords, keys, real studio data, private
   game ideas or anyone's personal details go in a repo, ever.
-- If a secret leaks, revoke it first, then tell the studio lead privately.
+- If a secret leaks, revoke it first, then tell the studio lead privately:
+  [when-something-leaks.md](when-something-leaks.md).
+- More: [security.md](security.md).
 - Agents with permission prompts turned off run only in a container, VM or
   throwaway account.
 

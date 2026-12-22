@@ -1,5 +1,7 @@
 """Tests for the handbook's tools. Run: python3 -m unittest discover -s tools"""
 
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -212,6 +214,92 @@ class ContextBudget(unittest.TestCase):
             text = "é" * (repo_standard.AGENTS_MAX_BYTES // 2 + 1)
             (Path(d) / "AGENTS.md").write_text(text, encoding="utf-8")
             self.assertEqual(len(repo_standard.context_errors(Path(d))), 1)
+
+
+class OrgLinks(unittest.TestCase):
+    """Links into other ROMA repos point to files and headings that exist."""
+
+    BASE = "https://github.com/ROMAGroup"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.org = Path(tmp.name)
+        for path, text in {
+            "About/AGENTS.md": "# ROMA\n## Hard rules\n## Notes\n## Notes\n## `code` & more\n",
+            "About/docs/a b.md": "",
+            "Mine/old.md": "",
+            "outside.md": "",
+        }.items():
+            (self.org / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.org / path).write_text(text)
+        # The pull request's copy of Mine, beside main's: CI has both.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.mine = Path(tmp.name) / "repo"
+        self.mine.mkdir()
+        (self.mine / "new.md").write_text("")
+
+    def check(self, text):
+        (self.mine / "README.md").write_text(text)
+        repos = repo_standard.org_repos(self.org, self.mine, "Mine")
+        return repo_standard.org_link_errors(self.mine, repos)
+
+    def test_good_links_in_every_form(self):
+        for link in (
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md#hard-rules)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md#Notes-1)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md#code--more)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md?plain=1#L2-L3)",
+            f"read {self.BASE}/About/blob/main/AGENTS.md.",
+            f"<{self.BASE}/About/tree/main/docs>, {self.BASE}/about/tree/main",
+            f"[a]: {self.BASE}/About/blob/main/docs/a%20b.md",
+            f"{self.BASE}/Mine/blob/main/new.md",
+        ):
+            errors, followed, skipped = self.check(link)
+            self.assertEqual((errors, skipped), ([], 0), link)
+            self.assertGreater(followed, 0, link)
+
+    def test_broken_links_in_every_form(self):
+        for link in (
+            f"[a]({self.BASE}/About/blob/main/AGENT.md)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md#hard-rule)",
+            f"[a]({self.BASE}/About/blob/main/AGENTS.md#notes-2)",
+            f"[a]({self.BASE}/About/blob/main/AGENT.md?plain=1)",
+            f"read {self.BASE}/About/blob/main/AGENT.md.",
+            f"<{self.BASE}/About/tree/main/doc>",
+            f"[a]: {self.BASE}/about/blob/main/AGENT.md",
+            f"{self.BASE}/About/blob/main/../outside.md",
+        ):
+            errors, _, _ = self.check(link)
+            self.assertEqual(len(errors), 1, link)
+            self.assertIn("README.md: link to", errors[0])
+
+    def test_what_is_not_followed(self):
+        # No checkout: counted, not failed. Fenced code, another org, a pull
+        # request and another branch are not links to a file on main.
+        self.assertEqual(self.check(f"{self.BASE}/Gone/blob/main/x.md"), ([], 0, 1))
+        for text in (
+            f"```\n{self.BASE}/About/blob/main/x.md\n```\n",
+            "https://github.com/Other/About/blob/main/x.md",
+            f"{self.BASE}/About/pull/1 {self.BASE}/About/blob/v1/x.md {self.BASE}/About/blob/mainline/x.md",
+        ):
+            self.assertEqual(self.check(text), ([], 0, 0), text)
+
+    def test_the_command_fails_on_a_broken_link(self):
+        text = f"{self.BASE}/About/blob/main/AGENT.md {self.BASE}/DevelopmentHandbook/blob/main/nope.md {self.BASE}/Mine/blob/main/new.md"
+        (self.mine / "README.md").write_text(text)
+        tool = Path(repo_standard.__file__)
+        env = {**os.environ, "GITHUB_REPOSITORY": "ROMAGroup/Mine"}
+        run = subprocess.run(
+            [sys.executable, str(tool), str(self.mine), "--org", str(self.org)],
+            text=True, capture_output=True, env=env,
+        )
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("link to About AGENT.md: no such file", run.stdout)
+        self.assertIn("link to DevelopmentHandbook nope.md: no such file", run.stdout)
+        self.assertNotIn("new.md", run.stdout)
 
 
 class BudgetJobRequired(unittest.TestCase):

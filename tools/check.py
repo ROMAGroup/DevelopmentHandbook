@@ -12,7 +12,8 @@
 - No page names a team member: the handbook is written for the whole team
   and names roles instead (standards/decisions.md).
 
-External links are not fetched. Standard library only.
+Links into other ROMA repos are repo_standard.py's job; other external links are
+not fetched. Standard library only.
 """
 
 import re
@@ -26,22 +27,10 @@ PAGE_MAX_BYTES = 4_000
 CLAUDE = "@AGENTS.md\n"
 GEMINI = "<!-- Do not edit. All agent instructions live in AGENTS.md. -->\n@./AGENTS.md\n"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from repo_standard import PEOPLE  # noqa: E402  one list for both checks
+from repo_standard import PEOPLE, anchors  # noqa: E402  one list and one rule for both checks
 
 HUMANS = "humans"
 AGENT_PAGES = ("AGENTS.md", "standards", "areas", "improvement", "templates")
-
-
-def slug(heading: str) -> str:
-    """GitHub's heading anchor: lowercase, drop punctuation, spaces to hyphens."""
-    s = heading.strip().lower()
-    s = re.sub(r"[^\w\- ]", "", s)
-    return s.replace(" ", "-")
-
-
-def anchors(path: Path) -> set[str]:
-    text = FENCE.sub("", path.read_text(encoding="utf-8"))
-    return {slug(m) for m in re.findall(r"^#+\s+(.+)$", text, re.M)}
 
 
 def markdown_files() -> list[Path]:

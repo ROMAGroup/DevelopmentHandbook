@@ -84,10 +84,10 @@ These apply everywhere. Pages above add detail; none of them relax these.
    [security.md](standards/security.md).
 5. One task, one branch, one pull request, in one repo. See
    [git.md](standards/git.md).
-6. **Cloud by default.** When a change needs local or interaction testing,
-   pull the latest locally, test and edit there, then push. The repo is the
-   only hand-off. **Do browser steps yourself, in the studio lead's
-   Chrome**, without asking ([where-work-runs.md](standards/where-work-runs.md)).
+6. **Cloud by default.** For local or interaction testing, pull the latest
+   locally, test and edit there, then push. The repo is the only hand-off.
+   **Do browser steps yourself, in the studio lead's Chrome**, without
+   asking ([where-work-runs.md](standards/where-work-runs.md)).
 7. **Agents review and merge their own PRs**, with no confirmation and no
    human review. **Every PR, any size, first passes a review you run with a
    fresh subagent**, recorded for its head

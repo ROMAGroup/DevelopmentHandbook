@@ -24,8 +24,14 @@ pipeline, never by hand (studio lead, 2026-12-14). Example:
   that the new build is the one running.
 - Rolls back automatically to the previous build and config when a check
   fails, checks that too, and fails the run either way.
-- Refuses a change that can't be rolled back (a schema migration) unless
-  started by hand by the studio lead, and never rolls one back on its own.
+- Deploys a change that can't be rolled back (a new schema migration) only
+  after a finished snapshot of the data, taken in the same run, and never
+  rolls one back on its own (studio lead, 2026-12-21). Without the
+  snapshot, when a shipped migration is gone or edited, or when the running
+  commit is unknown, it refuses until the studio lead starts it by hand.
+- Takes that snapshot before every deploy, so a broken backup step shows
+  before a migration needs it. With no migration, a failed snapshot only
+  warns: the old build can go back.
 - Keeps its logic in a script that CI tests against a pretend provider,
   with a case for every decision it makes.
 

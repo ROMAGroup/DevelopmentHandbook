@@ -21,7 +21,7 @@ decide who else must know. An agent can take it out of the repo, but treat
 it as seen.
 
 ## An account or a device
-Signed in somewhere you don't recognise, or lost a laptop or phone? Change
+See a sign-in you don't recognise, or lost a laptop or phone? Change
 that password, sign out all other sessions, and tell the studio lead.
 
 ## Someone outside says our code has a hole

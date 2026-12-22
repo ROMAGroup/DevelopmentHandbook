@@ -5,7 +5,8 @@ outside input or reaches the network. Each rule: the goal, a case a review
 caught (fixed), and the test that proves it. For the author and the
 reviewer; guards in general are in [defect-patterns.md](defect-patterns.md).
 Cryptography and sign-in always come from maintained libraries, never our
-own; access checks permissions, not role names.
+own. Anything not meant to be public needs a login, and access checks
+permissions, not role names.
 
 ## Rules
 1. **What a guard can't read, finish or find counts as a no.** Seen: an

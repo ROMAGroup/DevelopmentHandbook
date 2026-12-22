@@ -81,7 +81,7 @@ def scripts(text: str) -> list[str]:
             i += 1
         # `run:` can also be a map: a job named run, or `defaults: run:`.
         below = next((ln for ln in body[1:] if ln.strip() and not ln.lstrip().startswith("#")), "")
-        if re.match(r"(?:#|$)", first) and re.match(r"""\s*(?:"[^"]*"|'[^']*'|[\w-]+)\s*:(?:\s|$)""", below):
+        if re.match(r"(?:#|$)", first) and re.match(r"""\s*(?:"(?:[^"\\]|\\.)*"|'[^']*'|[\w-]+)\s*:(?:\s|$)""", below):
             i = start
             continue
         out.append("\n".join(body))

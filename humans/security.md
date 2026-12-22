@@ -32,7 +32,8 @@ request, can be copied within minutes. Deleting it later doesn't undo that.
   their own changes once every check passes; update and deploy Rivet
   through its pipeline; do steps on a web page in the studio lead's Chrome.
 - **Only with the studio lead's yes:** change who has access or how a repo
-  is protected, set up a service, spend money, publish, delete.
+  is protected, set up a service, spend money, publish, delete data
+  or a repo.
 - **Only a person, always:** create, replace or cancel a key, and type a
   password or a sign-in code.
 
@@ -63,7 +64,7 @@ High means someone could really get in, see or lose something. Medium needs
 special conditions. Low is worth fixing, not worth stopping for.
 
 ## For the studio lead
-Settings that need your yes, on every repo, under Settings > Advanced
+Settings that need your yes, on every repo that lacks them, under Settings > Advanced
 Security: private vulnerability reporting (how outsiders tell us), secret
 scanning with push protection (stops a known key before it lands), and
 Dependabot alerts (warns about unsafe libraries). All are free for public

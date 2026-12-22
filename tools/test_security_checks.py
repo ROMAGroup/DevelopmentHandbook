@@ -73,6 +73,9 @@ class Workflows(unittest.TestCase):
         self.assertEqual(self.found(HEAD + "    defaults:\n      run: # where\n\n        # here\n        working-directory: ${{ inputs.dir }}\n"), [])
         self.assertCaught(step("      - run: |\n          Title: ${{ github.head_ref }}\n"), "runs as code")
         self.assertCaught(step("      - run: # hi\n          'note: ${{ github.head_ref }}'\n"), "runs as code")
+        self.assertCaught(step("      - run:\n          x:${{ github.head_ref }}\n"), "runs as code")
+        self.assertCaught(step('      - run:\n          "\\": ${{ github.head_ref }}"\n'), "runs as code")
+        self.assertEqual(self.found(HEAD + "    defaults:\n      run:\n        'working-directory': ${{ inputs.dir }}\n"), [])
         self.assertEqual(self.found(HEAD.replace("jobs:", "defaults:\n  run:\n    \"working-directory\": ${{ inputs.dir }}\njobs:")), [])
         job = step("      - env:\n          T: ${{ github.head_ref }}\n        run: echo \"$T\"\n").replace("  a:\n", "  run:\n")
         self.assertEqual(self.found(job), [])
@@ -121,6 +124,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(self.found(step(uses + word)), [])
         self.assertEqual(self.found(step(uses + "      - run: echo ${{ needs.secrets.result }} ${{ needs.no-secrets.result }}\n")), [])
         self.assertCaught(step("      - {uses: docker://alpine:3}\n      - env: {T: '${{ secrets.T }}'}\n"), "docker://alpine:3")
+        self.assertCaught(step("      - {uses: docker://alpine:3}\n      - env: {T: '${{ SECRETS.T }}'}\n"), "docker://alpine:3")
         for ok in ("someone/tool@" + "a1" * 20, "docker://x@sha256:" + "a1" * 32, "actions/checkout@v7", "github/codeql-action@v4",
                    "ROMAGroup/Dashboard/report-action@main", "./local"):
             with self.subTest(ok=ok):

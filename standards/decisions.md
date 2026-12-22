@@ -22,10 +22,10 @@ This page: who decides, and how a decision is marked, recorded and changed.
 - A rule changes when the studio lead asks, or in a
   [model tune-up](../improvement/model-upgrade.md), which they asked to have at
   every new model. Even then the limits in this [AGENTS.md](../AGENTS.md)
-  and each repo's, everything in [security.md](security.md) and
-  [deploys.md](deploys.md), what AgentEvals' `keep.toml` marks as theirs, and
-  anything marked "(studio lead, date)" are only shortened. Propose dropping one, with the
-  evidence.
+  and each repo's, everything in [security.md](security.md),
+  [secure-code.md](secure-code.md) and [deploys.md](deploys.md), what
+  AgentEvals' `keep.toml` marks as theirs, and anything marked "(studio lead,
+  date)" are only shortened. Propose dropping one, with the evidence.
 - A rule for one repo goes in that repo's `AGENTS.md`; a fact about the studio
   goes in About.
 - State a rule once and link to it. Change every page that mentions it, and

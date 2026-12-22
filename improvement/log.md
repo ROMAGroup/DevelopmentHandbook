@@ -8,6 +8,39 @@ PRs; link them. Keep entries short. To pick up the work, read the newest two
 or three. Older ones: [log-archive.md](log-archive.md); move entries there when
 this page passes ten.
 
+## 2026-12-22 · All · Rivet really used, and its wrong answers fixed
+- Run: improvement run (10:07 AM), session_01DUMY7sJZsaSak1SUjXRNQy.
+- Asked by the studio lead: is Rivet used? It had posted on 70 of 70 pull
+  requests; 25 of 34 authors and 14 of 28 reviewers had used it, and it had
+  caught one real problem.
+- Handbook #97: `merge_pr.py` refuses while Rivet names a possible collision
+  that the description doesn't answer. It also updates and merges a
+  record-only PR by itself; seen on AgentEvals #386, which was one behind.
+- Rivet #40: Python scripts beside each other are linked (this handbook: 0
+  to 11 edges), and TSX tags and return types no longer end a function in
+  the wrong place. On 18,249 real files 0 declarations lost, 277 gained.
+  Rivet #43: a failed job no longer hides behind another workflow's pass, and
+  after a force push the answers are about the current head. Both deployed.
+- Dashboard #63: the newest CI run decides a project's health. #67: Google
+  Calendar sync leaves no deleted event behind and creates none twice.
+  #72: late goals and today's meetings no longer vanish from their lists.
+- JunkMaxxer #8: `jm check` passed tests that never ran; now it doesn't. #11:
+  three measurements were wrong. Driftlight #25 and #27: a held dig button
+  dug instead of placing; a tuning file could start fighters over their limit.
+- Handbook #92: every repo's CI follows links into the handbook and About.
+- The first review asked for changes in 8 of the 11 fixes, nearly always for
+  a real defect. Rivet #40 and JunkMaxxer #8 took seven rounds each, because
+  extra rules were added on the way; taking those out ended it. Fix what was
+  proven, and file the rest.
+- A break-the-code script of ours overwrote uncommitted work, because two
+  runs shared one backup file. Commit before breaking code on purpose.
+- Whole-system pass at 20:50 UTC: every repo's own checks and repo-standard
+  pass on `main`. AgentEvals' Rust tests ran only in CI (a crate is missing
+  here). A timing test in Dashboard fails on a busy machine: #71.
+- Not done: AgentEvals #333, #335 and #375, no AgentEvals code this run. Filed:
+  Rivet #42, #44, #45; JunkMaxxer #10, #12; Dashboard #68 to #71 and #73.
+- Next: those, and Dashboard in a real browser: none is installed here.
+
 ## 2026-12-22 · All · Instructions reworked for the current model
 - Run: studio lead's request, session_01DUMY7rJrDSiFQeeoHetNhy.
 - Found: agents followed every rule we tested, but read 29 pages (124 KB)

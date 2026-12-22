@@ -250,7 +250,7 @@ class Main(unittest.TestCase):
         m.gh, m.gate_now, m.time.sleep = gh, lambda repo, n: "success", sleep
         sys.argv = ["merge_pr.py", "--repo", "ROMAGroup/AgentEvals", "--pr", "7", *argv]
         try:
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()) as self.out:
                 self.assertEqual(m.main(), code)
         finally:
             m.gh, sys.argv, m.gate_now, m.time.sleep = old
@@ -303,6 +303,16 @@ class Main(unittest.TestCase):
         # A conflict with main is said, not waited for.
         self.assertEqual(self.run_records([(2, ["success"])], code=1, fail=lambda path, looks: "/update-branch" in path),
                          (["update-branch"], 0))
+        self.assertIn("can't update the branch: HTTP 422: merge conflict", self.out.getvalue())
+        # Reads that keep failing end with the time.
+        old, clock = m.time.monotonic, iter(range(0, 10_000, 100))
+        m.time.monotonic = lambda: next(clock)
+        try:
+            with self.assertRaises(m.subprocess.CalledProcessError):
+                self.run_records([(2, ["success"]), (0, ["success"])],
+                                 fail=lambda path, looks: looks >= 1 and "/check-runs" in path)
+        finally:
+            m.time.monotonic = old
         # The old head's checks, cancelled by the update, don't end the wait.
         self.assertEqual(self.run_records([(2, ["success", "cancelled"]), (0, ["success"])], lag=2),
                          (["update-branch", "merge"], 2))

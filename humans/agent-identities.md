@@ -1,11 +1,13 @@
 # Agent identities: setup for the studio lead
 
-**On hold: don't do steps 2 to 4.** They make every change wait for a
-separate reviewer App. Since 2026-12-21 the agent that wrote a change runs
-its own review, so that gate would block everything. Step 1 still works
-alone, with a cost: claude.ai connects one GitHub account at a time, so
-Claude would lose any repo that `roma-agent` isn't invited to, your
-personal ones included.
+**On hold: create no App or key, and switch no repo's gate.** The new gate
+makes every change wait for a separate reviewer App. Since 2026-12-21 the
+agent that wrote a change runs its own review, so it would block
+everything. Step 3's branch rule and merge settings are still worth having,
+with GitHub Actions as the source of `review-gate`. Step 1 has a cost: as
+far as we know, claude.ai connects one GitHub account at a time, so Claude
+could no longer push to repos that `roma-agent` isn't invited to, or read
+private ones, your personal repos included.
 
 Today every agent works through the studio lead's own GitHub admin
 account. That lets an agent change the rules that protect `main`, and

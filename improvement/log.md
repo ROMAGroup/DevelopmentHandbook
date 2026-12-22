@@ -6,6 +6,19 @@ changed and why, baseline and result with numbers, tests run, what did not
 improve or failed, and what is next. Details live in the repo's own docs and
 PRs; link them. Keep entries short.
 
+## 2026-12-21 · Rivet · schema changes deploy without a hand run
+- Run: studio lead's request, session_01DUMY7pnu85mFGeZML8pe4s.
+- Found: Rivet's pipeline refused every schema change until the studio lead
+  took a snapshot and started the workflow by hand, so the host fell
+  behind `main`.
+- Change: Rivet #38. The pipeline snapshots the volume, waits until Fly
+  reports it finished, then deploys. deploys.md says so for every pipeline.
+- Result: deploy 19 took its snapshot in 83 s and went live healthy, 4 min
+  13 s in all, against 2 min 40 s for deploy 18 without one. One run each.
+- Review sent it back twice: a reverted migration would have deployed
+  itself and crashed the app, and SQL holding "];" hid later migrations.
+- Not tested: a real schema change through it, and restoring a snapshot.
+
 ## 2026-12-21 · All · every repo points to Rivet and the self-run review
 - Run: studio lead's request, session_01DUMY7qjM5SWVmBm2gLHvaf.
 - Found: the merging rules in the `AGENTS.md` of Dashboard, SourceControl,

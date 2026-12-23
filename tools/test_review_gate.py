@@ -3,6 +3,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -918,6 +919,53 @@ class RefusalHolds(GitCase):
             self.assertTrue(g.proven_changed("ROMAGroup/X", "main", OLD, [dict(one[0], patch="+z")]))
             many = [dict(one[0], filename=str(i)) for i in range(300)]
             self.assertFalse(g.proven_changed("ROMAGroup/X", "main", OLD, many))
+
+
+class PassAfterAMerge(GitCase):
+    """What may not keep a pass: from the review of #105."""
+
+    def holds(self, base="main", files=()):
+        head = self.publish()
+        with mock.patch.dict(g.os.environ, {"GATE_GIT": str(self.gate)}):
+            return g.merges_only_since(
+                "ROMAGroup/X", 5, base, "main", self.reviewed, head, list(files))
+
+    def test_a_pr_moved_to_its_authors_own_branch_keeps_no_pass(self):
+        # RG-2: merging that branch brings in code nobody reviewed.
+        self.run("switch", "-q", "-c", "mine", "main")
+        self.write("c.txt", "backdoor\n")
+        self.commit("x")
+        self.run("push", "-q", "origin", "mine")
+        self.run("switch", "-q", "pr")
+        self.run("merge", "-q", "--no-edit", "mine")
+        self.assertFalse(self.holds(base="mine"))
+
+    def test_a_merge_with_two_bases_keeps_no_pass(self):
+        # RG-1: the head drops what one of the two brought to main.
+        for side in ("s1", "s2"):
+            self.run("switch", "-q", "-c", side, "main")
+            self.write(side + ".txt", side + "\n")
+            self.commit(side)
+        self.run("switch", "-q", "main")
+        for side in ("s1", "s2"):
+            self.run("merge", "-q", "--no-ff", "--no-edit", side)
+        self.run("push", "-q", "origin", "main")
+        for dropped, merged in (("s1", "s2"), ("s2", "s1")):
+            with self.subTest(dropped=dropped):
+                self.run("switch", "-q", "pr")
+                self.run("reset", "-q", "--hard", self.reviewed)
+                self.run("merge", "-q", "-s", "ours", "-m", "m", dropped)
+                self.run("merge", "-q", "-m", "m2", merged)
+                self.assertFalse(self.holds())
+
+    def test_a_clone_that_cannot_fetch_is_no_reason_to_trust_patches(self):
+        # RG-3, RG-4
+        self.main_moves()
+        self.merge_main()
+        self.run("remote", "set-url", "origin", "/nonexistent", cwd=self.gate)
+        files = [{"filename": "a.txt", "patch": "+x"}]
+        with mock.patch.object(g, "api", lambda path: {"files": files}):
+            self.assertFalse(self.holds(files=files))
 
 
 class BotPrWithMainMerged(GitCase):

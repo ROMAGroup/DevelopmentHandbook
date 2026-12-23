@@ -1,0 +1,14 @@
+name: probe
+on:
+  push:
+    branches: [claude/sc-major-feature-ubcj96]
+permissions:
+  contents: read
+jobs:
+  low:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - shell: pwsh
+        run: ./probe/low.ps1

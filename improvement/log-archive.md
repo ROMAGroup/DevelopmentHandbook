@@ -3,6 +3,29 @@
 Moved from [log.md](log.md), newest first. Search it before repeating an
 experiment.
 
+## 2026-12-19 · All · Rust selftest, #73 opened, Dashboard follow-ups
+- Run: improvement run (10:07 AM), session_01DUMY7okcBS7cuVHvm4XfZE.
+- Issues: none new since 2026-12-18; all 11 open are labelled.
+- Finished: AgentEvals #196 (Rust `list` and `report`) had a pass and
+  green checks; merged `main` in and it merged. Its post-merge review
+  found the README's list of differences incomplete; fixed in #250.
+- Stack cycle: AgentEvals #255 ports `selftest` to Rust (eval packages,
+  integrity checks, both graders). Baseline: Python only. Result: 57
+  parity runs identical to Python (17 new selftest runs, fixtures for
+  each way a selftest fails); 7 sabotages each fail a test. Not faster:
+  1.24 to 1.55 s Python, 1.30 to 1.39 s Rust on the 5 evals, nearly all
+  of it the graders. Waiting for review when this was written.
+- SourceControl #85 (merged): the #73 fix from 2026-12-18, `main` merged
+  in; `cargo xtask check` and `redteam` pass.
+- Dashboard #53 (merged): the three follow-ups from #52's review (tests for the
+  demo data and the line under an install, demo ids without names), then
+  the three from #53's own review (id shape, guide ids, the guide job
+  re-runs on a label). Firefox and Safari still not tested.
+- Not done: SourceControl's `measure.py` port; the Flutter thread owns
+  `ui/` measurement now that the studio lead kept Flutter.
+- Next: `check` and the CI switch in Rust (stack step 2), then the
+  handbook's `tools/*.py`.
+
 ## 2026-12-18 · Dashboard · SourceControl analysis: product, instances, servers
 - Run: studio lead's request (12:34 PM), session_01DUMY7qJNQTpmMfqBTT57DH.
 - Change: Dashboard #51 (counts-only snapshots from each working copy and

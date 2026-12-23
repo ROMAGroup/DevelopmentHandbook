@@ -8,6 +8,39 @@ PRs; link them. Keep entries short. To pick up the work, read the newest two
 or three. Older ones: [log-archive.md](log-archive.md); move entries there when
 this page passes ten.
 
+## 2026-12-23 · All · Real work timed and graded, and a red main
+- Run: improvement run (8:07 PM on the 22nd), session_01DUMY7rfDZ3T2nZayBqj7e6.
+- Asked by the studio lead: does a new model make real work faster or better?
+  AgentEvals #407 and #416: `harness work` times and grades real reviews and
+  fixes at every model upgrade. First baseline (28 trials): 44 of 50 known
+  defects found, 8 of 8 bugs fixed, 155 s a review, 215 s a fix (#425). It
+  compares models, side by side in one session, and not yet reworked
+  instructions: what that lacks is AgentEvals #428. A fifth faster would
+  show, a tenth wouldn't; quality is near its ceiling.
+- Dashboard's `main` went red at 02:48 UTC on a test that timed one call
+  against another on a busy machine (#71). #76 takes the fastest of five, and
+  takes the guide's pictures at a fixed date (#73): the bot no longer finds
+  "new" pictures after each merge. Two runs of one commit still differed by 35
+  and 25 pixels, so rounding that small is ignored.
+- Handbook #105: tests for the review gate's untested breaks (#102).
+- JunkMaxxer #14: work that finished in time failed its grade as "timed out"
+  when a child it left behind outlived the deadline (#12).
+- All repos' checks together: pass, but for Dashboard's test above and one in
+  AgentEvals, open as #427. One SourceControl test runs as another user and
+  failed in a folder only root can read; it passed in one that isn't.
+- Reviews asked for changes on every one of the five changes: leaked answers
+  in the trials' folders, an arm left out in silence, late work that could
+  pass a grade. The first eight baseline trials were thrown away for the leak.
+- Lessons: with several sessions in a repo, look at `main` again during a run,
+  not only at its start; Dashboard's was red for an hour and a half before
+  this one noticed. Review records go in a pull request of their own: two that
+  rode along with code had to come out again.
+- Not done: AgentEvals #333, #335, #375, #399; Dashboard #68 to #70;
+  JunkMaxxer #10; Rivet #42, #44, #45, all left for later. Three leftover branches stay, because tags and deletions are refused
+  from the cloud: Website `claude/project-thread-ezkg9z`, AgentEvals
+  `claude/roma-reviewer`, Dashboard `bot/guide-screenshots`.
+- Next: those, #106, AgentEvals #427 and #428, and harder reviews for the comparison.
+
 ## 2026-12-22 · All · Rivet really used, and its wrong answers fixed
 - Run: improvement run (10:07 AM), session_01DUMY7sJZsaSak1SUjXRNQy.
 - Asked by the studio lead: is Rivet used? It had posted on 70 of 70 pull
@@ -261,26 +294,3 @@ this page passes ten.
   wait for a hand run.
 - Change: [rivet.md](../standards/rivet.md) names the new check run
   sections and the MCP and flow commands.
-
-## 2026-12-19 · All · Rust selftest, #73 opened, Dashboard follow-ups
-- Run: improvement run (10:07 AM), session_01DUMY7okcBS7cuVHvm4XfZE.
-- Issues: none new since 2026-12-18; all 11 open are labelled.
-- Finished: AgentEvals #196 (Rust `list` and `report`) had a pass and
-  green checks; merged `main` in and it merged. Its post-merge review
-  found the README's list of differences incomplete; fixed in #250.
-- Stack cycle: AgentEvals #255 ports `selftest` to Rust (eval packages,
-  integrity checks, both graders). Baseline: Python only. Result: 57
-  parity runs identical to Python (17 new selftest runs, fixtures for
-  each way a selftest fails); 7 sabotages each fail a test. Not faster:
-  1.24 to 1.55 s Python, 1.30 to 1.39 s Rust on the 5 evals, nearly all
-  of it the graders. Waiting for review when this was written.
-- SourceControl #85 (merged): the #73 fix from 2026-12-18, `main` merged
-  in; `cargo xtask check` and `redteam` pass.
-- Dashboard #53 (merged): the three follow-ups from #52's review (tests for the
-  demo data and the line under an install, demo ids without names), then
-  the three from #53's own review (id shape, guide ids, the guide job
-  re-runs on a label). Firefox and Safari still not tested.
-- Not done: SourceControl's `measure.py` port; the Flutter thread owns
-  `ui/` measurement now that the studio lead kept Flutter.
-- Next: `check` and the CI switch in Rust (stack step 2), then the
-  handbook's `tools/*.py`.

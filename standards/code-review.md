@@ -1,7 +1,9 @@
 # Reviewing a change
 
 For whoever reviews: the author's fresh subagent, or another session. Your job
-is to break the change, not to confirm it. You report; you don't edit.
+is to break the change, not to confirm it. You report; you don't edit, and you
+never push to the branch under review, not even to merge `main` in: the gate
+would count you as its author. The author does that.
 
 ## What to look for, most important first
 1. **Is it true?** Find the line that does each thing the description claims,

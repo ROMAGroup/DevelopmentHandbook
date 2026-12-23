@@ -295,7 +295,7 @@ class DeployGuardHoles(unittest.TestCase):
 
     def test_check_holds_a_small_deploy_change(self):
         # The wiring in check(), not only guarded(): a 3-line change to the
-        # deploy script with no pass waits.
+        # deploy script with no pass waits, and the status names the file.
         from unittest import mock
         calls = {
             "/repos/ROMAGroup/X/pulls/5": {"head": {"sha": HEAD}, "base": {"ref": "main"},
@@ -306,9 +306,23 @@ class DeployGuardHoles(unittest.TestCase):
             "/repos/ROMAGroup/X/pulls/5/commits": [],
             f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}": {"tree": [], "truncated": False},
         }
-        with mock.patch.object(g, "api", lambda path, method="GET", body=None:
-                                  calls.get(path.split("?")[0])):
-            self.assertEqual(g.check("ROMAGroup/X", 5, quiet=True)[0], "pending")
+        posted = []
+
+        def api(path, method="GET", body=None):
+            if method == "POST":
+                posted.append(body["description"])
+            return calls.get(path.split("?")[0])
+        with mock.patch.object(g, "api", api):
+            self.assertEqual(g.check("ROMAGroup/X", 5, post=True, quiet=True)[0], "pending")
+        self.assertEqual(posted, ["changes deploy/fly/pipeline.sh: waiting for review"])
+
+    def test_a_null_previous_filename_is_no_old_name(self):
+        # Present but null, not only absent: neither reader may crash on it,
+        # which would leave the PR with no status.
+        files = [{"filename": n, "previous_filename": None, "status": "modified",
+                  "additions": 2, "deletions": 1} for n in ("src/a.rs", "fly.toml")]
+        self.assertEqual(g.guarded(files), ["fly.toml"])
+        self.assertEqual(g.counted_lines(files), 6)
 
 
 class CheckWithNoSession(unittest.TestCase):
@@ -345,6 +359,12 @@ class CheckWithNoSession(unittest.TestCase):
     def test_a_session_line_still_decides(self):
         body = "Claude-Session: https://claude.ai/code/session_author"
         self.assertEqual(self.run_check("roma-agent", ["roma-agent"], body)[0], "success")
+
+    def test_a_session_line_on_a_bot_only_pr_still_decides(self):
+        # A session that worked on Dependabot's PR is its author: the bot's
+        # accounts must not replace it, or its own unmarked pass would count.
+        body = "Claude-Session: https://claude.ai/code/session_rev"
+        self.assertEqual(self.run_check("dependabot[bot]", ["dependabot[bot]"], body)[0], "pending")
 
 
 class EveryPrWaits(unittest.TestCase):
@@ -409,6 +429,14 @@ class Records(unittest.TestCase):
         del a["reviewer"]
         self.assertTrue(g.valid_approval(a, "ROMAGroup/X", 5))
 
+    def test_each_wrong_field_alone_is_refused(self):
+        # File names don't settle it: X-5's PR 12 is stored as romagroup-x-5-12-,
+        # which X's PR 5 finds too.
+        for bad in ({"schema": "roma.review-approval/0"}, {"repo": "ROMAGroup/X-5"}, {"pr": 12},
+                    {"head_sha": HEAD[:12]}, {"result": "lgtm"}):
+            self.assertEqual(len(g.valid_approval(appr() | bad, "ROMAGroup/X", 5)), 1, bad)
+        self.assertEqual(g.valid_approval(appr(), "romagroup/x", 5), [])
+
     def test_file_prefix_does_not_match_longer_pr_numbers(self):
         self.assertEqual(g.prefix("ROMAGroup/X", 5), "romagroup-x-5-")
         self.assertFalse("romagroup-x-51-aaaa.json".startswith(g.prefix("ROMAGroup/X", 5)))
@@ -419,6 +447,9 @@ class Sessions(unittest.TestCase):
         pr = {"body": "https://claude.ai/code/session_01ABC"}
         commits = [{"commit": {"message": "x\n\nClaude-Session: https://claude.ai/code/session_02DEF"}}]
         self.assertEqual(g.sessions_of(pr, commits), {"session_01ABC", "session_02DEF"})
+        # GitHub sends null for an empty description; a trailer may hold the bare id.
+        commits[0]["commit"]["message"] = "x\n\nClaude-Session: session_03GHI"
+        self.assertEqual(g.sessions_of({"body": None}, commits), {"session_03GHI"})
 
 
 class FakeGitHub:
@@ -458,6 +489,70 @@ def run_check(fake):
         return g.check("ROMAGroup/X", 5)[0]
 
 
+class Posting(unittest.TestCase):
+    def test_check_and_sweep_post_the_required_status_only_when_asked(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+        fake = FakeGitHub("@@ -1,0 +1,1 @@\n+fn new() {}", "@@ -1,0 +1,1 @@\n+fn old() {}", [])
+        # GitHub refuses a description over 140 characters.
+        fake.calls["/repos/ROMAGroup/X/pulls/5/files"][0].update(
+            filename=f".github/workflows/deploy-{'x' * 150}.yml", additions=1)
+        fake.calls["/repos/ROMAGroup/X/pulls"] = [
+            {"number": 5, "created_at": "2026-12-12T00:00:00Z", "title": "t"}]
+        posted = []
+
+        def api(path, method="GET", body=None):
+            if method == "POST":
+                posted.append((path, body["context"], body["state"], len(body["description"])))
+            return fake.api(path)
+        for args in (["check", "--pr", "5"], ["sweep"]):
+            for post in ([], ["--post"]):
+                posted.clear()
+                argv = ["review_gate.py", *args, "--repo", "ROMAGroup/X", *post]
+                with mock.patch.object(g, "api", api), mock.patch.object(g.sys, "argv", argv), \
+                        mock.patch.dict(g.os.environ, {"GITHUB_STEP_SUMMARY": ""}), \
+                        redirect_stdout(io.StringIO()):
+                    g.main()
+                self.assertEqual(posted, [(f"/repos/ROMAGroup/X/statuses/{HEAD}", "review-gate",
+                                           "pending", 140)] if post else [], argv)
+
+
+class LongListings(unittest.TestCase):
+    """GitHub serves 30 entries a page unless asked for more, at most 100."""
+
+    def state(self, repo, files, commits, approvals):
+        from unittest import mock
+        from urllib.parse import parse_qs, urlsplit
+        lists = {f"/repos/{repo}/pulls/5/files": files, f"/repos/{repo}/pulls/5/commits": commits}
+        pr = {"head": {"sha": HEAD}, "base": {"ref": "main"}, "changed_files": len(files),
+              "commits": len(commits), "body": "https://claude.ai/code/session_author"}
+
+        def api(path, method="GET", body=None):
+            url = urlsplit(path)
+            if url.path not in lists:
+                return pr
+            q = parse_qs(url.query)
+            size, page = int(q.get("per_page", ["30"])[0]), int(q.get("page", ["1"])[0])
+            return lists[url.path][(page - 1) * size:page * size]
+        with mock.patch.object(g, "approvals_for", lambda r, n: approvals), \
+                mock.patch.object(g, "api", api):
+            return g.check(repo, 5, quiet=True)[0]
+
+    def test_a_session_on_the_hundred_and_first_commit_is_an_author(self):
+        commits = [{"commit": {"message": "x"}} for _ in range(100)]
+        last = {"commit": {"message": "Claude-Session: https://claude.ai/code/session_rev"}}
+        files = [{"filename": "src/a.rs", "status": "modified"}]
+        self.assertEqual(self.state("ROMAGroup/X", files, commits, [appr()]), "success")
+        self.assertEqual(self.state("ROMAGroup/X", files, commits + [last], [appr()]), "pending")
+
+    def test_more_than_a_page_of_records_is_still_records_only(self):
+        files = [{"filename": f"reviews/{i}.json", "status": "added"} for i in range(101)]
+        self.assertEqual(self.state(g.LEDGER, files, [], []), "success")
+        files[-1] = {"filename": "harness/run.py", "status": "added"}
+        self.assertEqual(self.state(g.LEDGER, files, [], []), "pending")
+
+
 class LedgerListing(unittest.TestCase):
     """The ledger holds more than the 1,000 files GitHub's contents API lists
     (reviewer of DevelopmentHandbook #69). A verdict past that must count, and
@@ -489,6 +584,17 @@ class LedgerListing(unittest.TestCase):
         self.assertEqual(run_check(fake), "pending")
         with self.assertRaises(g.LedgerIncomplete):
             self.read(fake)
+
+    def test_a_malformed_record_neither_counts_nor_stops_the_gate(self):
+        # The author's own pass without notes on what was run, and a file
+        # that isn't JSON; a good pass beside them still counts.
+        fake = self.ledger([f"romagroup-x-5-{HEAD[:12]}{end}.json" for end in ("", "-b", "-c")])
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s0"] = blob(own())
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s1"] = {"content": "b29wcw=="}
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s2"] = blob(appr(result="lgtm"))
+        self.assertEqual(run_check(fake), "pending")
+        fake.calls[f"/repos/{g.LEDGER}/git/blobs/s2"] = blob(appr())
+        self.assertEqual(run_check(fake), "success")
 
     def test_a_subfolder_in_the_ledger_is_not_a_record(self):
         # Only files are records: a folder that shares the PR's prefix is
@@ -573,6 +679,23 @@ class MergeKeepsPass(unittest.TestCase):
                           "@@ -1,3 +1,3 @@\n fn a() {}\n+fn good() {}\n-fn old() {}",
                           [MERGE])
         self.assertEqual(run_check(fake), "pending")
+
+    def test_a_file_without_a_patch_is_compared_by_content(self):
+        # A picture, or a file too big for GitHub to show.
+        fake = FakeGitHub("", "", [MERGE])
+        then = fake.calls[f"/repos/ROMAGroup/X/compare/main...{OLD}"]["files"][0]
+        for f in (then, fake.calls["/repos/ROMAGroup/X/pulls/5/files"][0]):
+            del f["patch"]
+        self.assertEqual(run_check(fake), "pending")
+        then["sha"] = "1" * 40
+        self.assertEqual(run_check(fake), "success")
+
+    def test_a_list_github_may_have_cut_at_300_files_needs_another_pass(self):
+        from unittest import mock
+        for n, same in ((299, True), (300, False)):
+            files = [{"filename": f"{i}", "patch": "+x"} for i in range(n)]
+            with mock.patch.object(g, "api", lambda path: {"files": files}):
+                self.assertIs(g.same_changes("ROMAGroup/X", "main", OLD, files), same)
 
 
 class GitCase(unittest.TestCase):
@@ -696,6 +819,17 @@ class Replay(GitCase):
     def test_unchanged_head_holds(self):
         self.assertIs(self.verdict(), True)
 
+    def test_a_git_that_cannot_replay_the_merge_cannot_tell(self):
+        # An old git has no `merge-tree --write-tree`: neither 0 nor 1.
+        from types import SimpleNamespace
+        from unittest import mock
+        real = g.git
+        self.main_moves()
+        self.merge_main()
+        with mock.patch.object(g, "git", lambda d, *a: SimpleNamespace(returncode=129, stdout="")
+                               if a[0] == "merge-tree" else real(d, *a)):
+            self.assertIsNone(self.verdict())
+
     def test_no_clone_means_the_patch_comparison_decides(self):
         self.assertIsNone(g.replayed_is_head("", 5, "main", self.reviewed, self.reviewed))
 
@@ -791,9 +925,9 @@ class BotPrWithMainMerged(GitCase):
     Dashboard #49, #50): a merge that only brings main in adds no author.
     Runs check() on real repositories."""
 
-    def gate_state(self, base="main", clone=True, total=None):
+    def gate_state(self, base="main", clone=True, total=None, reviewer="session_rev"):
         """check()'s answer when a bot wrote the first commit, a person's
-        account made every other one, and another session passed the head."""
+        account made every other one, and `reviewer` passed the head."""
         from unittest import mock
         head = self.publish()
         ids = self.run("rev-list", "--reverse", "--topo-order", "--parents", f"{base}..{head}")
@@ -811,7 +945,7 @@ class BotPrWithMainMerged(GitCase):
                  "/repos/ROMAGroup/X/pulls/5/files": [{"filename": "a.txt", "status": "modified"}],
                  "/repos/ROMAGroup/X/pulls/5/commits": commits}
         with mock.patch.dict(g.os.environ, {"GATE_GIT": str(self.gate) if clone else ""}), \
-                mock.patch.object(g, "approvals_for", lambda r, n: [appr(sha=head)]), \
+                mock.patch.object(g, "approvals_for", lambda r, n: [appr(sha=head, reviewer=reviewer)]), \
                 mock.patch.object(g, "api", lambda path, method="GET", body=None:
                                   calls.get(path.split("?")[0])):
             return g.check("ROMAGroup/X", 5, quiet=True)[0]
@@ -829,6 +963,12 @@ class BotPrWithMainMerged(GitCase):
         self.main_moves("a.txt", "MAIN\n2\n3\n4\n5\n6\n7\n8\n")
         self.merge_main()
         self.assertEqual(self.gate_state(), "success")
+
+    def test_whoever_pressed_update_branch_may_review_it(self):
+        self.main_moves()
+        self.merge_main()
+        self.assertEqual(self.gate_state(reviewer="a-person"), "success")
+        self.assertEqual(self.gate_state(reviewer="dependabot[bot]"), "pending")
 
     def test_an_edit_slipped_into_the_merge_has_an_author(self):
         self.main_moves()

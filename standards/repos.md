@@ -30,8 +30,11 @@ A game repo also starts from [templates/game/](../templates/game/); see
 
 1. Ask the studio lead first. New repos are a big decision (About's
    [decisions.md](https://github.com/ROMAGroup/About/blob/main/decisions.md)).
-2. Create it under ROMAGroup with the files above, and turn on
-   "Automatically delete head branches" in its settings.
+2. Create it under ROMAGroup with the files above. In its settings, allow
+   only squash merging and turn on "Automatically delete head branches".
+   Protect `main` with a rule nobody can bypass, admins included: a pull
+   request with 0 approvals, the status `review-gate` (source: GitHub
+   Actions) and the repo's CI checks; no force pushes, no deletion.
 3. Add it to About's `repos.md` in a PR to About.
 
 ## Reference

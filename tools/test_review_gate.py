@@ -222,18 +222,6 @@ class SameSession(unittest.TestCase):
             self.assertEqual(g.valid_approval(ok | bad | {"result": "changes-requested"},
                                               "ROMAGroup/X", 5), [])
 
-    def test_identity_mode_ignores_the_mark(self):
-        # There a pass is a GitHub review; an author's own never counts.
-        apps = g.from_reviews([review() | {"review_kind": "same-session"}], BOT)
-        self.assertEqual(g.decide(52, HEAD, apps, {BOT}, never)[0], "pending")
-
-
-BOT = "roma-reviewer[bot]"
-
-
-def review(login=BOT, state="APPROVED", sha=HEAD, at="2026-12-12T10:00:00Z"):
-    return {"user": {"login": login}, "state": state, "commit_id": sha, "submitted_at": at}
-
 
 class NoAuthorSession(unittest.TestCase):
     # DevelopmentHandbook #76: with no Claude-Session line the author set was
@@ -271,51 +259,20 @@ class NoAuthorSession(unittest.TestCase):
             self.assertFalse(g.bots_only(pr, commits), extra)
 
 
-class IdentityMode(unittest.TestCase):
-    def test_only_the_reviewer_identity_counts(self):
-        reviews = [review(login="PranavDharanipathy"), review(login="roma-agent"),
-                   review(login="roma-reviewer"), review(state="COMMENTED"),
-                   review(state="DISMISSED"), review(state="CHANGES_REQUESTED", at="2026-12-12T09:00:00Z")]
-        got = g.from_reviews(reviews, BOT)
-        self.assertEqual([a["result"] for a in got], ["changes-requested"])
-        self.assertEqual(g.decide(900, HEAD, g.from_reviews([review()], BOT), AUTH, never)[0],
-                         "success")
-
-    def test_a_review_by_an_author_never_counts(self):
-        pr = {"user": {"login": BOT}}
-        commits = [{"author": {"login": "roma-agent"}, "committer": {"login": "web-flow"}}]
-        authors = g.logins_of(pr, commits)
-        self.assertEqual(authors, {BOT, "roma-agent"})
-        state, _ = g.decide(900, HEAD, g.from_reviews([review()], BOT), authors, never)
-        self.assertEqual(state, "pending")
-
-    def test_small_pr_that_changes_the_gate_or_ci_needs_a_pass(self):
-        files = [{"filename": ".github/workflows/review-gate.yml"},
-                 {"filename": "tools/review_gate.py"}, {"filename": "src/a.rs"},
-                 {"filename": "docs/.github/x.md"}]
-        guards = g.guarded(files)
-        self.assertEqual(guards, [".github/workflows/review-gate.yml", "tools/review_gate.py"])
-        state, desc = g.decide(3, HEAD, [], AUTH, never, guards)
-        self.assertEqual(state, "pending")
-        self.assertIn("changes .github/workflows/review-gate.yml", desc)
-        self.assertEqual(g.decide(3, HEAD, g.from_reviews([review()], BOT), AUTH, never,
-                                  guards)[0], "success")
-
-    def test_small_pr_that_changes_deploy_files_needs_a_pass_in_both_modes(self):
+class DeployFiles(unittest.TestCase):
+    def test_small_pr_that_changes_deploy_files_needs_a_pass(self):
         files = [{"filename": "deploy/fly/pipeline.sh"}, {"filename": ".github/workflows/deploy.yml"},
                  {"filename": ".github/workflows/ci.yml"}, {"filename": "docs/deploy/x.md"},
                  {"filename": ".github/workflows/deploy/x.yml"}]
-        self.assertEqual(g.guarded(files, identity=False),
+        self.assertEqual(g.guarded(files),
                          [".github/workflows/deploy.yml", "deploy/fly/pipeline.sh"])
-        self.assertEqual(g.guarded(files), [".github/workflows/ci.yml", ".github/workflows/deploy.yml",
-                                            ".github/workflows/deploy/x.yml", "deploy/fly/pipeline.sh"])
-        guards = g.guarded(files, identity=False)
+        guards = g.guarded(files)
         state, desc = g.decide(3, HEAD, [], AUTH, never, guards)
         self.assertEqual(state, "pending")
         self.assertIn("changes .github/workflows/deploy.yml", desc)
-        self.assertEqual(g.guarded([{"filename": "src/deploy.rs"}], identity=False), [])
-        self.assertEqual(g.guarded([{"filename": ".github/workflows/deploy-preview.yml"}],
-                                   identity=False), [".github/workflows/deploy-preview.yml"])
+        self.assertEqual(g.guarded([{"filename": "src/deploy.rs"}]), [])
+        self.assertEqual(g.guarded([{"filename": ".github/workflows/deploy-preview.yml"}]),
+                         [".github/workflows/deploy-preview.yml"])
 
 
 class DeployGuardHoles(unittest.TestCase):
@@ -324,21 +281,21 @@ class DeployGuardHoles(unittest.TestCase):
     def test_renaming_a_deploy_file_away_still_needs_a_pass(self):
         # GitHub lists a rename under its new name, with the old one in
         # previous_filename: moving the deploy workflow to cd.yml and editing
-        # it to print the token must not skip review in ledger mode.
+        # it to print the token must not skip review.
         for old, new in [(".github/workflows/deploy.yml", ".github/workflows/cd.yml"),
                          ("deploy/fly/pipeline.sh", "scripts/pipeline.sh")]:
             files = [{"filename": new, "previous_filename": old, "status": "renamed",
                       "additions": 2, "deletions": 1}]
-            self.assertEqual(g.guarded(files, identity=False), [new], old)
+            self.assertEqual(g.guarded(files), [new], old)
 
     def test_the_providers_deploy_config_needs_a_pass(self):
         # Rivet's pipeline deploys with fly.toml at the repo root: machine
         # size and volumes there cost money and ship on merge.
-        self.assertEqual(g.guarded([{"filename": "fly.toml"}], identity=False), ["fly.toml"])
+        self.assertEqual(g.guarded([{"filename": "fly.toml"}]), ["fly.toml"])
 
-    def test_check_holds_a_small_deploy_change_in_ledger_mode(self):
+    def test_check_holds_a_small_deploy_change(self):
         # The wiring in check(), not only guarded(): a 3-line change to the
-        # deploy script with no REVIEWER_LOGIN and no pass waits.
+        # deploy script with no pass waits.
         from unittest import mock
         calls = {
             "/repos/ROMAGroup/X/pulls/5": {"head": {"sha": HEAD}, "base": {"ref": "main"},
@@ -349,8 +306,7 @@ class DeployGuardHoles(unittest.TestCase):
             "/repos/ROMAGroup/X/pulls/5/commits": [],
             f"/repos/{g.LEDGER}/git/trees/HEAD:{g.APPROVALS}": {"tree": [], "truncated": False},
         }
-        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": ""}), \
-                mock.patch.object(g, "api", lambda path, method="GET", body=None:
+        with mock.patch.object(g, "api", lambda path, method="GET", body=None:
                                   calls.get(path.split("?")[0])):
             self.assertEqual(g.check("ROMAGroup/X", 5, quiet=True)[0], "pending")
 
@@ -366,12 +322,11 @@ class CheckWithNoSession(unittest.TestCase):
               "commits": len(commit_logins)}
         commits = [{"commit": {"message": "Change a"}, "author": {"login": a},
                     "committer": {"login": "web-flow"}} for a in commit_logins]
-        calls = {f"/repos/{repo}/pulls/5": pr, f"/repos/{repo}/pulls/5/reviews": [],
+        calls = {f"/repos/{repo}/pulls/5": pr,
                  f"/repos/{repo}/pulls/5/files": [{"filename": "src/a.rs", "status": "modified",
                                                     "additions": 2, "deletions": 1}],
                  f"/repos/{repo}/pulls/5/commits": commits}
-        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": ""}), \
-                mock.patch.object(g, "approvals_for", lambda r, n: [appr()]), \
+        with mock.patch.object(g, "approvals_for", lambda r, n: [appr()]), \
                 mock.patch.object(g, "api", lambda path, method="GET", body=None:
                                   calls.get(path.split("?")[0])):
             return g.check(repo, 5, quiet=True)
@@ -398,7 +353,7 @@ class EveryPrWaits(unittest.TestCase):
     RECORD = {"filename": "reviews/approvals/romagroup-x-5-aaaaaaaaaaaa.json",
               "status": "added", "additions": 9, "deletions": 0}
 
-    def run_check(self, repo, files, ledger, changed=None, reviewer=""):
+    def run_check(self, repo, files, ledger, changed=None):
         from unittest import mock
         pr = {"head": {"sha": HEAD}, "base": {"ref": "main"},
               "body": "https://claude.ai/code/session_author"}
@@ -406,7 +361,6 @@ class EveryPrWaits(unittest.TestCase):
             pr["changed_files"] = len(files) if changed is None else changed
         calls = {
             f"/repos/{repo}/pulls/5": pr,
-            f"/repos/{repo}/pulls/5/reviews": [],
             f"/repos/{repo}/pulls/5/files": files,
             f"/repos/{repo}/pulls/5/commits": [],
         }
@@ -415,8 +369,7 @@ class EveryPrWaits(unittest.TestCase):
         def approvals(r, n):
             fetched.append((r, n))
             return ledger
-        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": reviewer}), \
-                mock.patch.object(g, "approvals_for", approvals), \
+        with mock.patch.object(g, "approvals_for", approvals), \
                 mock.patch.object(g, "api", lambda path, method="GET", body=None:
                                   calls.get(path.split("?")[0])):
             return g.check(repo, 5, quiet=True)[0], fetched
@@ -439,11 +392,6 @@ class EveryPrWaits(unittest.TestCase):
         # count is not a match.
         self.assertEqual(self.run_check(g.LEDGER, [self.RECORD], [], changed=3001)[0], "pending")
         self.assertEqual(self.run_check(g.LEDGER, [self.RECORD], [], changed="absent")[0],
-                         "pending")
-
-    def test_identity_mode_has_no_records_exemption(self):
-        # There a pass is a GitHub review, so a record PR needs no loop break.
-        self.assertEqual(self.run_check(g.LEDGER, [self.RECORD], [], reviewer="rev[bot]")[0],
                          "pending")
 
 
@@ -862,8 +810,7 @@ class BotPrWithMainMerged(GitCase):
         calls = {"/repos/ROMAGroup/X/pulls/5": pr,
                  "/repos/ROMAGroup/X/pulls/5/files": [{"filename": "a.txt", "status": "modified"}],
                  "/repos/ROMAGroup/X/pulls/5/commits": commits}
-        with mock.patch.dict(g.os.environ, {"REVIEWER_LOGIN": "",
-                                            "GATE_GIT": str(self.gate) if clone else ""}), \
+        with mock.patch.dict(g.os.environ, {"GATE_GIT": str(self.gate) if clone else ""}), \
                 mock.patch.object(g, "approvals_for", lambda r, n: [appr(sha=head)]), \
                 mock.patch.object(g, "api", lambda path, method="GET", body=None:
                                   calls.get(path.split("?")[0])):
@@ -1047,19 +994,16 @@ class Workflows(unittest.TestCase):
         # PR's merge ref, so without `ref: main` a handbook PR is judged by its
         # own tools/review_gate.py; `uses: ./...` likewise runs the PR's copy.
         wf = Path(__file__).resolve().parent.parent / ".github" / "workflows"
-        for name in ("review-gate.yml", "review-gate-app.yml"):
-            text = (wf / name).read_text(encoding="utf-8")
-            self.assertRegex(text, r"repository: ROMAGroup/DevelopmentHandbook\n\s+ref: main\n", name)
+        text = (wf / "review-gate.yml").read_text(encoding="utf-8")
+        self.assertRegex(text, r"repository: ROMAGroup/DevelopmentHandbook\n\s+ref: main\n")
         self.assertIn("uses: ROMAGroup/DevelopmentHandbook/.github/workflows/review-gate.yml@main",
                       (wf / "gate.yml").read_text(encoding="utf-8"))
 
     def test_the_gate_gets_a_read_only_clone_to_replay_with(self):
         wf = Path(__file__).resolve().parent.parent / ".github" / "workflows"
-        for name in ("review-gate.yml", "review-gate-app.yml"):
-            text = (wf / name).read_text(encoding="utf-8")
-            self.assertRegex(text, r"path: target\n\s+fetch-depth: 0\n\s+persist-credentials: false\n",
-                             name)
-            self.assertIn("GATE_GIT: target", text, name)
+        text = (wf / "review-gate.yml").read_text(encoding="utf-8")
+        self.assertRegex(text, r"path: target\n\s+fetch-depth: 0\n\s+persist-credentials: false\n")
+        self.assertIn("GATE_GIT: target", text)
 
 
 if __name__ == "__main__":

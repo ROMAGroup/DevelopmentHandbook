@@ -32,13 +32,9 @@ are shown to differ from the ones it refused, not when history was rewritten
 or git can't tell. A `changes-requested` record keeps the gate red until a
 later pass.
 
-Identity mode (standards/agent-identities.md): when REVIEWER_LOGIN is set, the
-ledger files are ignored. Only GitHub reviews submitted by that login (the
-reviewer's GitHub App, `<slug>[bot]`) count, never one by the PR's author or
-a commit's author. GUARDED paths (the gate and CI themselves, identity mode
-only) and DEPLOYS paths (a deploy workflow, deploy script or the host's
-config: standards/deploys.md) are named in the description of a small PR
-that changes them, and never count as review records.
+DEPLOYS paths (a deploy workflow, deploy script or the host's config:
+standards/deploys.md) are named in the description of a small PR that changes
+them, and never count as review records.
 Standard library only.
 """
 
@@ -63,9 +59,7 @@ APPROVALS = "reviews/approvals"
 SCHEMA = "roma.review-approval/1"
 CONTEXT = "review-gate"
 SAME_SESSION = "same-session"
-GUARDED = re.compile(r"^\.github/|^tools/review_gate\.py$")
 DEPLOYS = re.compile(r"^deploy/|^fly\.toml$|^\.github/workflows/deploy[^/]*\.ya?ml$")
-REVIEW_STATES = {"APPROVED": "pass", "CHANGES_REQUESTED": "changes-requested"}
 SESSION = re.compile(r"claude\.ai/code/(session_\w+)|Claude-Session:\s*\S*?(session_\w+)")
 API_TRIES = 3
 API_ERRORS = (OSError, http.client.HTTPException)
@@ -152,16 +146,14 @@ def valid_approval(a, repo, pr):
     return errs
 
 
-def guarded(files, identity=True):
-    """Changed files the description names: deploy files always, and in
-    identity mode also the files that control the gate or CI. Every PR needs
-    a pass; these are never review records."""
-    def hit(name):
-        return DEPLOYS.search(name) or (identity and GUARDED.search(name))
+def guarded(files):
+    """Changed deploy files, which the description names. Every PR needs a
+    pass; these are never review records."""
     # A rename is listed under its new name; the old one counts too, or a
     # deploy workflow moved to another name would skip review.
     return sorted(f["filename"] for f in files
-                  if hit(f["filename"]) or hit(f.get("previous_filename") or ""))
+                  if DEPLOYS.search(f["filename"])
+                  or DEPLOYS.search(f.get("previous_filename") or ""))
 
 
 def records_only(repo, files):
@@ -171,21 +163,6 @@ def records_only(repo, files):
     return bool(files) and repo.lower() == LEDGER.lower() and all(
         f.get("status") == "added" and f["filename"].startswith("reviews/")
         and not f.get("previous_filename") for f in files)
-
-
-def from_reviews(reviews, reviewer_login):
-    """Approval records from GitHub PR reviews submitted by reviewer_login only.
-    Comments, dismissed reviews and every other account are ignored."""
-    out = []
-    for r in reviews:
-        login = (r.get("user") or {}).get("login")
-        result = REVIEW_STATES.get(r.get("state"))
-        if login != reviewer_login or not result or not r.get("commit_id") \
-                or not r.get("submitted_at"):
-            continue
-        out.append({"head_sha": r["commit_id"], "reviewer": login,
-                    "reviewed_at": r["submitted_at"], "result": result})
-    return out
 
 
 def logins_of(pr, commits):
@@ -207,7 +184,7 @@ def bots_only(pr, commits):
 
 def reviewer_id(reviewer):
     """The session id in a `reviewer` field however it is written (bare id,
-    link or trailer); a GitHub login as it is."""
+    link or trailer); anything else as it is."""
     m = re.search(r"session_\w+", reviewer)
     return m.group(0) if m else reviewer.strip()
 
@@ -230,11 +207,11 @@ def standing(records, head, merges_only_since, changed_since):
 def decide(lines, head, approvals, authors, merges_only_since, guards=(), records=False,
            changed_since=lambda sha: False):
     """(state, description). Every PR needs a pass on its head, whatever its
-    size. approvals: records for this PR. authors: the PR's sessions, or its
-    GitHub logins in identity mode. merges_only_since(sha): True when the PR
+    size. approvals: records for this PR. authors: the PR's sessions, or a
+    bot-only PR's GitHub logins. merges_only_since(sha): True when the PR
     changes the same as it did at sha (only main merged in). changed_since(sha):
     True only on proof that the PR's own changes differ from sha's. guards: changed
-    GUARDED or DEPLOYS files, named in a small PR's description. records: the
+    DEPLOYS files, named in a small PR's description. records: the
     PR only adds review records to the ledger (records_only)."""
     if records and not guards:
         return "success", "only adds review records: they are the review"
@@ -467,35 +444,28 @@ def check(repo, n, post=False, quiet=False):
     files = pages(f"/repos/{repo}/pulls/{n}/files")
     lines = counted_lines(files)
     commits = pages(f"/repos/{repo}/pulls/{n}/commits")
-    reviewer = os.environ.get("REVIEWER_LOGIN", "").strip()
-    guards = guarded(files, identity=bool(reviewer))
-    # Ledger mode only: in identity mode a pass is a GitHub review, so no
-    # record PR loops. And only when the listing is whole: GitHub lists at
-    # most 3000 files, so a longer PR could hide a code change after 3000
-    # added records. An unknown count is not whole either.
-    records = (not reviewer and records_only(repo, files)
-               and pr.get("changed_files") == len(files))
+    guards = guarded(files)
+    # Only when the listing is whole: GitHub lists at most 3000 files, so a
+    # longer PR could hide a code change after 3000 added records. An unknown
+    # count is not whole either.
+    records = records_only(repo, files) and pr.get("changed_files") == len(files)
     base = pr["base"]["ref"]
     default = (pr["base"].get("repo") or {}).get("default_branch") or "main"
     state = None
-    if reviewer:
-        authors = logins_of(pr, commits)
-        apps = [] if records else from_reviews(pages(f"/repos/{repo}/pulls/{n}/reviews"), reviewer)
-    else:
-        authors = sessions_of(pr, commits)
-        # GitHub lists at most 250 commits: past that, one could hide.
-        if not authors and pr.get("commits") == len(commits):
-            # A bot's PR (Dependabot) has no session; its accounts stand in.
-            # Merging main into it adds no author (main_merges).
-            pure = main_merges(os.environ.get("GATE_GIT", ""), n, base, default, head, commits)
-            written = [c for c in commits if c.get("sha") not in pure]
-            if bots_only(pr, written):
-                authors = logins_of(pr, written)
-        try:
-            apps = [] if records else approvals_for(repo, n)
-        except LedgerIncomplete:
-            # Posted, not raised: an error would leave the head with no fresh status.
-            state, desc = "pending", "can't read every review record: the ledger listing was cut short"
+    authors = sessions_of(pr, commits)
+    # GitHub lists at most 250 commits: past that, one could hide.
+    if not authors and pr.get("commits") == len(commits):
+        # A bot's PR (Dependabot) has no session; its accounts stand in.
+        # Merging main into it adds no author (main_merges).
+        pure = main_merges(os.environ.get("GATE_GIT", ""), n, base, default, head, commits)
+        written = [c for c in commits if c.get("sha") not in pure]
+        if bots_only(pr, written):
+            authors = logins_of(pr, written)
+    try:
+        apps = [] if records else approvals_for(repo, n)
+    except LedgerIncomplete:
+        # Posted, not raised: an error would leave the head with no fresh status.
+        state, desc = "pending", "can't read every review record: the ledger listing was cut short"
     if state is None:
         state, desc = decide(lines, head, apps, authors,
                              lambda s: merges_only_since(repo, n, base, default, s, head, files),

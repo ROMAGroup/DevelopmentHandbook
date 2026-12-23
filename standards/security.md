@@ -26,8 +26,7 @@ commit does not undo it.
   environment variables, builds, tests, no prompts. Contain it by what is
   inside, not by stopping to ask: a VM, container or throwaway account
   that holds only what the task needs, never a production credential or an
-  approver or runner key, and no admin login once
-  [agent-identities.md](agent-identities.md) is live.
+  approver or runner key.
 - Three things together leak: private data, text from outside, and a way
   to send. Leave one out where the work allows; otherwise keep the private
   data to what the task needs and limit where it can send.

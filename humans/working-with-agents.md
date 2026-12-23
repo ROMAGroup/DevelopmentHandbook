@@ -58,8 +58,7 @@ error, never override one that refused.
   each record says which kind it was. No person has to review anything.
 - An author can't overrule another session's request for changes.
 - Today agents work through the studio lead's GitHub account, so that
-  check rests on trust. A plan for separate limited accounts is on hold:
-  [agent-identities.md](agent-identities.md).
+  check rests on trust.
 - Mistakes that repeat in merged PRs become handbook rules.
 
 ## When a new model comes out

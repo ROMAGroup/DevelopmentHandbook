@@ -12,20 +12,20 @@ this page passes ten.
 - Run: improvement run (10:07 AM), session_01DUMY7qFkPtZcXs8YspwbAf. Cut to a
   wrap-up minutes after it began: the studio lead asked to finish open work,
   fix the bugs found and stop until the usage reset of 2026-12-24.
-- All ten repos' suites run together on that morning's `main`s: all pass, no
-  red check anywhere. SourceControl's take longest, 9.5 minutes. `.github` has
-  no tests.
+- The seven repos with tests, run together on that morning's `main`s: all pass,
+  and `repo_standard.py` passes on ten. No red check anywhere. SourceControl's
+  take longest, 9.5 minutes. `.github` has no tests (#104).
 - Dashboard #81: a test for a tie the picture comparison never met, and a
-  timing test that no longer fails on a slow machine. Its reviews found that CI
-  picks its jobs by file names and missed three cases: changed demo data that a
+  timing test less likely to fail on a slow machine. Reviews of #53 and #81
+  found that CI picks its jobs by file names and missed three cases: changed demo data that a
   web test reads, moved files, and names with accents. #81 and #83 fix them;
-  each case is shown by the jobs' own shell on real commits, before and after.
+  the jobs' own shell on real commits shows each case caught.
 - AgentEvals #445 takes out the scoreboard's unused reviewer-account mode
   (#399): the same board from 36 real pull requests with and without it. A
   second change for #375 guards 22 more limits, most of them JunkMaxxer's,
   Driftlight's and `secure-code.md`'s, each taken out once and noticed by
-  `keep`, with 22 new situations. Both were waiting for their
-  separate reviews when this was written.
+  `keep`, with 22 new situations. Both were waiting for their separate
+  reviews when this was written.
 - Two items carried since 2026-12-18 were already done and are off the list:
   Firefox and Safari runs of the guide's pages, and names in demo ids.
 - Lesson: a plain copy of a Git worktree shares the original's Git state. A

@@ -62,5 +62,7 @@ session's review leaves out `-same-session`.
 - The `review-gate` status, not its job turning green.
 - Dependabot's PRs need no session line.
 
-Session ids are self-reported, so the gate stops mistakes, not cheats;
-the plan for real accounts, [agent-identities.md](agent-identities.md), is on hold.
+Session ids are self-reported, so the gate stops mistakes, not cheats. A
+separate reviewer account would show who reviewed, but it can't go with
+authors running their own review, so that plan was dropped (studio lead,
+2026-12-22).

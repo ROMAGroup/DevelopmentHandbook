@@ -103,7 +103,7 @@ separate session.
 | wonder whose decision it is, or change this handbook | [decisions.md](standards/decisions.md) |
 | need a real machine or a signed-in page | [where-work-runs.md](standards/where-work-runs.md) |
 | work in more than one repo | About's [working-across-repos.md](https://github.com/ROMAGroup/About/blob/main/working-across-repos.md) |
-| set up a repo or an agent account | [repos.md](standards/repos.md), [agent-identities.md](standards/agent-identities.md) |
+| set up a repo | [repos.md](standards/repos.md) |
 | run agents, or write instructions for them | [agents.md](areas/agents.md) |
 | find that ROMA's agents run on a new model | [model-upgrade.md](improvement/model-upgrade.md) |
 | run improvement cycles | [directive.md](improvement/directive.md) |

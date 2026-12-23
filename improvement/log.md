@@ -34,7 +34,10 @@ this page passes ten.
   before review and put back. Give a reviewer a clone, and read that diff after
   every merge of `main`.
 - Not done: #104 needs a licence chosen for `.github`; #106 loosens the gate,
-  so it is a security choice; JunkMaxxer #10; harder tune-up situations (#375).
+  so it is a security choice; JunkMaxxer #10. From #450's review, for #375:
+  a few single rules, such as registry edits, can still vanish unnoticed; six
+  new parts have no situation; one situation doesn't offer refusing a link,
+  which is what SourceControl does; harder situations.
 - Next: Driftlight's bots. In that day's playtest (`--matches 200`) light
   attacks alone beat the full bot in 169 of 196 decided matches, 28% of heavy
   attacks landed and no block was placed. A first draft that looks ahead before

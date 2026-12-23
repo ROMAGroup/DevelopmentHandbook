@@ -34,6 +34,15 @@ class Blockers(unittest.TestCase):
         for c in ({"name": "x", "status": "in_progress", "conclusion": None},
                   {"name": "x", "status": "completed", "conclusion": "failure"}):
             self.assertTrue(m.blockers(OPEN, GREEN + [c], GATE_OK, 0), c)
+        # Every other end GitHub has that isn't a pass, and one it may add.
+        for end in ("cancelled", "timed_out", "action_required", "stale", "startup_failure", None, "new"):
+            c = {"name": "x", "status": "completed", "conclusion": end}
+            self.assertEqual(m.blockers(OPEN, GREEN + [c], GATE_OK, 0), [f"check x ended {end}"])
+
+    def test_another_status_that_is_not_green_is_refused(self):
+        for state in ("pending", "failure", "error"):
+            self.assertEqual(m.blockers(OPEN, GREEN, GATE_OK + [{"context": "ci/x", "state": state}], 0),
+                             [f"status ci/x is {state}"])
 
     def test_a_head_none_of_the_repos_own_checks_passed_on_is_refused(self):
         # `[skip ci]` stops GitHub's workflows, not Apps; with no required
@@ -146,11 +155,13 @@ class Main(unittest.TestCase):
                 return pr
             if "/pulls/" in path and args[0] != "-X":
                 return {"state": others[int(path.rsplit("/", 1)[1])]}
+            size = 100 if "per_page=100" in path else 30  # as GitHub pages them
             if "/check-runs" in path:
-                return {"check_runs": checks}
+                return {"check_runs": checks[:size]}
             if "/statuses" in path:
-                return statuses
-            if "/compare/" in path:
+                return statuses[:size]
+            if "/compare/" in path:  # the other way round, behind is ahead
+                self.assertTrue(path.endswith("/compare/main..." + "a" * 40), path)
                 return {"behind_by": behind}
             if path.endswith("/branches/main"):
                 return {"protection": {"required_status_checks": {"contexts": list(required)}}}
@@ -172,6 +183,9 @@ class Main(unittest.TestCase):
         failed = [{"name": "check", "status": "completed", "conclusion": "failure"}]
         for bad in ({"behind": 1}, {"required": ["server"]}, {"statuses": pending},
                     {"statuses": []}, {"checks": failed}, {"checks": []},
+                    # The red one comes after GitHub's default page of 30.
+                    {"checks": GREEN * 30 + failed},
+                    {"statuses": GATE_OK * 30 + [{"context": "ci/x", "state": "failure"}]},
                     # A refusal recorded after the status went green.
                     {"gate_now": "failure"}, {"gate_now": "pending"}):
             self.run_main("ROMAGroup/X", code=1, **bad)
@@ -323,14 +337,16 @@ class Main(unittest.TestCase):
         import json
         from unittest import mock
         from types import SimpleNamespace as Out
-        sent = []
+        sent, clones, used = [], set(), set()
         record = {"schema": m.review_gate.SCHEMA, "repo": "ROMAGroup/X", "pr": 12, "head_sha": "a" * 40,
                   "reviewer": "session_other", "reviewed_at": "2026-12-21T10:00:00Z", "notes": ""}
 
         def run(args, **kw):
             sent.append(args)
             if args[:2] == ["git", "clone"]:
+                clones.add(args[-1])
                 return Out(returncode=0)
+            used.add(m.os.environ.get("GATE_GIT"))
             path = args[2].split("?")[0]
             answers = {
                 "repos/ROMAGroup/X/pulls/12": {"head": {"sha": "a" * 40}, "base": {"ref": "main"},
@@ -347,6 +363,7 @@ class Main(unittest.TestCase):
                 self.assertEqual(m.gate_now("ROMAGroup/X", 12), state)
         self.assertFalse([a for a in sent if a[0] == "gh" and len(a) != 3])  # plain reads only
         self.assertNotIn("GATE_GIT", m.os.environ)
+        self.assertEqual(used, clones)  # replayed with git, not the weaker patch comparison
 
     def test_fork_pr_never_deletes_a_same_named_base_branch(self):
         # The head branch lives in the fork; ROMAGroup/X's own `release`

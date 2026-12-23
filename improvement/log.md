@@ -25,12 +25,9 @@ this page passes ten.
 - Handbook #105: tests for the review gate's untested breaks (#102).
 - JunkMaxxer #14: work that finished in time failed its grade as "timed out"
   when a child it left behind outlived the deadline (#12).
-- All repos' checks together: pass, but for Dashboard's test above and one new
-  fault: with `CARGO_TARGET_DIR` set, AgentEvals gave an untouched start the
-  reference's full marks (12 of 12, not 1). Fixed in AgentEvals #427, in
-  review when this was written. Records don't say whether a past run had it set. One SourceControl
-  test runs as another user and failed in a folder only root can read; it
-  passed in one that isn't.
+- All repos' checks together: pass, but for Dashboard's test above and one in
+  AgentEvals, open as #427. One SourceControl test runs as another user and
+  failed in a folder only root can read; it passed in one that isn't.
 - Reviews asked for changes on every one of the five changes: leaked answers
   in the trials' folders, an arm left out in silence, late work that could
   pass a grade. The first eight baseline trials were thrown away for the leak.
@@ -40,9 +37,10 @@ this page passes ten.
   rode along with code had to come out again.
 - Not done: AgentEvals #333, #335, #375, #399; Dashboard #68 to #70;
   JunkMaxxer #10; Rivet #42, #44, #45, left alone for the security work
-  there. Three branches nobody needs stay (one each in Website, AgentEvals and
-  Dashboard): tags and deletions are refused from the cloud.
-- Next: those, #106, AgentEvals #428, and harder reviews for the comparison.
+  there. Three leftover branches stay, because tags and deletions are refused
+  from the cloud: Website `claude/project-thread-ezkg9z`, AgentEvals
+  `claude/roma-reviewer`, Dashboard `bot/guide-screenshots`.
+- Next: those, #106, AgentEvals #427 and #428, and harder reviews for the comparison.
 
 ## 2026-12-22 · All · Rivet really used, and its wrong answers fixed
 - Run: improvement run (10:07 AM), session_01DUMY7sJZsaSak1SUjXRNQy.

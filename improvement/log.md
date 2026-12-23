@@ -36,8 +36,7 @@ this page passes ten.
   this one noticed. Review records go in a pull request of their own: two that
   rode along with code had to come out again.
 - Not done: AgentEvals #333, #335, #375, #399; Dashboard #68 to #70;
-  JunkMaxxer #10; Rivet #42, #44, #45, left alone for the security work
-  there. Three leftover branches stay, because tags and deletions are refused
+  JunkMaxxer #10; Rivet #42, #44, #45, all left for later. Three leftover branches stay, because tags and deletions are refused
   from the cloud: Website `claude/project-thread-ezkg9z`, AgentEvals
   `claude/roma-reviewer`, Dashboard `bot/guide-screenshots`.
 - Next: those, #106, AgentEvals #427 and #428, and harder reviews for the comparison.

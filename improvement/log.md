@@ -21,11 +21,11 @@ this page passes ten.
   web test reads, moved files, and names with accents. #81 and #83 fix them;
   the jobs' own shell on real commits shows each case caught.
 - AgentEvals #445 takes out the scoreboard's unused reviewer-account mode
-  (#399): the same board from 36 real pull requests with and without it. A
-  second change for #375 guards 22 more limits, most of them JunkMaxxer's,
-  Driftlight's and `secure-code.md`'s, each taken out once and noticed by
-  `keep`, with 22 new situations. Both were waiting for their separate
-  reviews when this was written.
+  (#399): the same board from 36 real pull requests with and without it.
+  #450 (part of #375) guards 22 more limits, most of them JunkMaxxer's,
+  Driftlight's and `secure-code.md`'s: with each taken out in turn,
+  `tuneup keep` fails. It adds 22 situations; the current model gets all 70
+  right, so a small loss still wouldn't show.
 - Two items carried since 2026-12-18 were already done and are off the list:
   Firefox and Safari runs of the guide's pages, and names in demo ids.
 - Lesson: a plain copy of a Git worktree shares the original's Git state. A
@@ -37,8 +37,8 @@ this page passes ten.
   so it is a security choice; JunkMaxxer #10; harder tune-up situations (#375).
 - Next: Driftlight's bots. In that day's playtest (`--matches 200`) light
   attacks alone beat the full bot in 169 of 196 decided matches, 28% of heavy
-  attacks landed and no block was placed. A draft that looks ahead before a
-  heavy attack exists, not measured yet.
+  attacks landed and no block was placed. A first draft that looks ahead before
+  a heavy attack is in the run's notes, not measured.
 
 ## 2026-12-23 · All · Real work timed and graded, and a red main
 - Run: improvement run (8:07 PM on the 22nd), session_01DUMY7rfDZ3T2nZayBqj7e6.

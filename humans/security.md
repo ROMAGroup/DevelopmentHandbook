@@ -45,6 +45,11 @@ better than asking it to be careful.
 Today agents act through the studio lead's own GitHub account, so some of
 these limits rest on agents following the rules.
 
+## Our servers
+What we host has limits, so one visitor can't crowd out the rest, and backups
+we have tried to restore. Yours to decide: which machine, where backups go,
+who may reach it, and how long things are kept.
+
 ## Reading a security review
 Every change has a review, saved in AgentEvals under `reviews/approvals`.
 You can judge one without reading code:

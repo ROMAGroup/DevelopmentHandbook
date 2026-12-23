@@ -13,8 +13,10 @@ this page passes ten.
 - Asked by the studio lead: does a new model make real work faster or better?
   AgentEvals #407 and #416: `harness work` times and grades real reviews and
   fixes at every model upgrade. First baseline (28 trials): 44 of 50 known
-  defects found, 8 of 8 bugs fixed, 155 s a review, 215 s a fix. A fifth
-  faster would show next time, a tenth wouldn't; quality is near its ceiling.
+  defects found, 8 of 8 bugs fixed, 155 s a review, 215 s a fix (#425). It
+  compares models, side by side in one session, and not yet reworked
+  instructions: what that lacks is AgentEvals #428. A fifth faster would
+  show, a tenth wouldn't; quality is near its ceiling.
 - Dashboard's `main` went red at 02:48 UTC on a test that timed one call
   against another on a busy machine (#71). #76 takes the fastest of five, and
   takes the guide's pictures at a fixed date (#73): the bot no longer finds
@@ -25,8 +27,8 @@ this page passes ten.
   when a child it left behind outlived the deadline (#12).
 - All repos' checks together: pass, but for Dashboard's test above and one new
   fault: with `CARGO_TARGET_DIR` set, AgentEvals gave an untouched start the
-  reference's full marks (12 of 12, not 1). Fix in review when this was
-  written. Records don't say whether a past run had it set. One SourceControl
+  reference's full marks (12 of 12, not 1). Fixed in AgentEvals #427, in
+  review when this was written. Records don't say whether a past run had it set. One SourceControl
   test runs as another user and failed in a folder only root can read; it
   passed in one that isn't.
 - Reviews asked for changes on every one of the five changes: leaked answers
@@ -34,13 +36,13 @@ this page passes ten.
   pass a grade. The first eight baseline trials were thrown away for the leak.
 - Lessons: with several sessions in a repo, look at `main` again during a run,
   not only at its start; Dashboard's was red for an hour and a half before
-  this one noticed. A record in the same pull request as code was sent back:
-  keep them apart.
+  this one noticed. Review records go in a pull request of their own: two that
+  rode along with code had to come out again.
 - Not done: AgentEvals #333, #335, #375, #399; Dashboard #68 to #70;
   JunkMaxxer #10; Rivet #42, #44, #45, left alone for the security work
-  there. Two closed branches (Website, AgentEvals) stay: archive tags are
-  refused from the cloud.
-- Next: those, #106, and harder reviews for the comparison.
+  there. Three branches nobody needs stay (one each in Website, AgentEvals and
+  Dashboard): tags and deletions are refused from the cloud.
+- Next: those, #106, AgentEvals #428, and harder reviews for the comparison.
 
 ## 2026-12-22 · All · Rivet really used, and its wrong answers fixed
 - Run: improvement run (10:07 AM), session_01DUMY7sJZsaSak1SUjXRNQy.

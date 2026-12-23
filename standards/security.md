@@ -60,9 +60,10 @@ lead at once, then take them out.
 
 ## What GitHub watches
 Private vulnerability reporting, secret scanning, push protection and
-Dependabot are on in every code repo (studio lead, 2026-12-22); a new one
-gets them on the studio lead's yes. A push it blocks holds a key: take the
-key out, never bypass the block.
+Dependabot are on in every code repo (studio lead,
+2026-12-22). Never bypass a blocked push. A real key:
+[a secret got out](#a-secret-got-out). A fake one in a test: build it at run
+time. Either way rewrite the unpushed commits; a later one doesn't help.
 
 ## Dependencies and licences
 - A new dependency's licence must fit the repo's `LICENSE`; repos differ.

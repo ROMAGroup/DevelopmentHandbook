@@ -67,4 +67,4 @@ On in every code repo since December 22, 2026, and worth checking on a new one
 (Settings > Advanced Security): private vulnerability reporting (how outsiders
 tell us), secret scanning with push protection (stops a known key before it
 lands), and Dependabot (warns about unsafe libraries and proposes the fix).
-All are free for public repos. GitHub emails you what they find.
+All are free for public repos. Findings show in each repo's Security tab.

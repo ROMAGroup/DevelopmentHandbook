@@ -34,7 +34,9 @@ A game repo also starts from [templates/game/](../templates/game/); see
    only squash merging and turn on "Automatically delete head branches".
    Protect `main` with a rule nobody can bypass, admins included: a pull
    request with 0 approvals, the status `review-gate` (source: GitHub
-   Actions) and the repo's CI checks; no force pushes, no deletion.
+   Actions) and the repo's CI checks; no force pushes, no deletion. Turn on
+   private vulnerability reporting, secret scanning, push protection and
+   Dependabot.
 3. Add it to About's `repos.md` in a PR to About.
 
 ## Reference

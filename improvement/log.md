@@ -8,6 +8,41 @@ PRs; link them. Keep entries short. To pick up the work, read the newest two
 or three. Older ones: [log-archive.md](log-archive.md); move entries there when
 this page passes ten.
 
+## 2026-12-23 · All · Leftovers finished before a pause
+- Run: improvement run (10:07 AM), session_01DUMY7qFkPtZcXs8YspwbAf. Cut to a
+  wrap-up minutes after it began: the studio lead asked to finish open work,
+  fix the bugs found and stop until the usage reset of 2026-12-24.
+- The seven repos with tests, run together on that morning's `main`s: all pass,
+  and `repo_standard.py` passes on ten. No red check anywhere. SourceControl's
+  take longest, 9.5 minutes. `.github` has no tests (#104).
+- Dashboard #81: a test for a tie the picture comparison never met, and a
+  timing test less likely to fail on a slow machine. Reviews of #53 and #81
+  found that CI picks its jobs by file names and missed three cases: changed demo data that a
+  web test reads, moved files, and names with accents. #81 and #83 fix them;
+  the jobs' own shell on real commits shows each case caught.
+- AgentEvals #445 takes out the scoreboard's unused reviewer-account mode
+  (#399): the same board from 36 real pull requests with and without it.
+  #450 (part of #375) guards 22 more limits, most of them JunkMaxxer's,
+  Driftlight's and `secure-code.md`'s: with each taken out in turn,
+  `tuneup keep` fails. It adds 22 situations; the current model gets all 70
+  right, so a small loss still wouldn't show.
+- Two items carried since 2026-12-18 were already done and are off the list:
+  Firefox and Safari runs of the guide's pages, and names in demo ids.
+- Lesson: a plain copy of a Git worktree shares the original's Git state. A
+  reviewer's copy moved the author's branch pointer, and the next commit there
+  undid someone else's merged work. It was seen in the diff against `main`
+  before review and put back. Give a reviewer a clone, and read that diff after
+  every merge of `main`.
+- Not done: #104 needs a licence chosen for `.github`; #106 loosens the gate,
+  so it is a security choice; JunkMaxxer #10. From #450's review, for #375:
+  a few single rules, such as registry edits, can still vanish unnoticed; six
+  new parts have no situation; one situation doesn't offer refusing a link,
+  which is what SourceControl does; harder situations.
+- Next: Driftlight's bots. In that day's playtest (`--matches 200`) light
+  attacks alone beat the full bot in 169 of 196 decided matches, 28% of heavy
+  attacks landed and no block was placed. A first draft that looks ahead before
+  a heavy attack is in the run's notes, not measured.
+
 ## 2026-12-23 · All · Real work timed and graded, and a red main
 - Run: improvement run (8:07 PM on the 22nd), session_01DUMY7rfDZ3T2nZayBqj7e6.
 - Asked by the studio lead: does a new model make real work faster or better?
@@ -276,21 +311,3 @@ this page passes ten.
   session can't push tags or delete others' branches. `ydrmpb` holds the
   start of stack step 3 (`app/`); the next run should open it as a PR.
 - Next: `check` and the approvals ledger in Rust, then the CI switch.
-
-## 2026-12-20 · Rivet · milestones 2 to 7, each through independent review
-- Built: CI results and pushes (#28, #29), CI checks at risk (#31), why CI
-  failed (#32), collisions between open changes (#33), flow timing (#34)
-  and an MCP server for agents (#35); deploy script fix (#30).
-- Found: every milestone PR got "changes requested" at least once, all
-  for real defects: skipped jobs counted as failures, two workflows with
-  one job name called flaky, deleted files missed by collision checks,
-  the review-gate status counted as CI time. Most review rounds also
-  named rules no test caught; breaking each rule on purpose before
-  review found the same kind of gap the reviewer would.
-- Deploy: automatic deploys refuse because the running commit is unknown
-  (the first deploy was by hand, with no commit label on its image), and
-  migrations 4 to 6 would need the same run. The studio lead's hand run
-  with migrations=yes labels the image; after it, only schema changes
-  wait for a hand run.
-- Change: [rivet.md](../standards/rivet.md) names the new check run
-  sections and the MCP and flow commands.

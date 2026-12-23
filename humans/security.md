@@ -63,8 +63,8 @@ High means someone could really get in, see or lose something. Medium needs
 special conditions. Low is worth fixing, not worth stopping for.
 
 ## For the studio lead
-Settings that need your yes, on every repo that lacks them, under Settings > Advanced
-Security: private vulnerability reporting (how outsiders tell us), secret
-scanning with push protection (stops a known key before it lands), and
-Dependabot alerts (warns about unsafe libraries). All are free for public
-repos.
+On in every code repo since December 22, 2026, and worth checking on a new one
+(Settings > Advanced Security): private vulnerability reporting (how outsiders
+tell us), secret scanning with push protection (stops a known key before it
+lands), and Dependabot (warns about unsafe libraries and proposes the fix).
+All are free for public repos. Findings show in each repo's Security tab.

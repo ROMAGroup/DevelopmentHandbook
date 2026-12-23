@@ -54,8 +54,15 @@ lead at once, then take them out.
   red team gets the patch privately too. Then push, record and merge in one
   go. Until the fix is live, the PR, record and issues say what is fixed,
   not how to use the hole. Afterwards record it in full, so others learn it.
-- **Reported from outside:** never answer; pass it to the studio lead.
+- **Reported from outside** (a repo's Security tab): never answer; pass it
+  to the studio lead.
   Never open a public issue for one.
+
+## What GitHub watches
+Private vulnerability reporting, secret scanning, push protection and
+Dependabot are on in every code repo. Never bypass a blocked push. A real
+key: [a secret got out](#a-secret-got-out). A fake one in a test: build it at
+run time. Then rewrite the unpushed commits; a later one doesn't help.
 
 ## Dependencies and licences
 - A new dependency's licence must fit the repo's `LICENSE`; repos differ.
@@ -64,10 +71,6 @@ lead at once, then take them out.
 - Fix known vulnerabilities before new features.
 
 ## Open decisions
-- How outsiders report a hole. Default: GitHub's private vulnerability
-  reporting where it is on, otherwise the studio lead directly.
-- GitHub secret scanning, push protection and Dependabot alerts on every
-  repo. Default: yes; the studio lead turns them on.
 - Agents on the machine that will host SourceControl. Recommended: their
   workspaces run apart from the server's history and keys, builds get
   secrets masked in logs, and every settings change is recorded and can be

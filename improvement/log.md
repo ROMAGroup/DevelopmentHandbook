@@ -26,7 +26,9 @@ this page passes ten.
 - All repos' checks together: pass, but for Dashboard's test above and one new
   fault: with `CARGO_TARGET_DIR` set, AgentEvals gave an untouched start the
   reference's full marks (12 of 12, not 1). Fix in review when this was
-  written. Records don't say whether a past run had it set.
+  written. Records don't say whether a past run had it set. One SourceControl
+  test runs as another user and failed in a folder only root can read; it
+  passed in one that isn't.
 - Reviews asked for changes on every one of the five changes: leaked answers
   in the trials' folders, an arm left out in silence, late work that could
   pass a grade. The first eight baseline trials were thrown away for the leak.
@@ -35,8 +37,9 @@ this page passes ten.
   this one noticed. A record in the same pull request as code was sent back:
   keep them apart.
 - Not done: AgentEvals #333, #335, #375, #399; Dashboard #68 to #70;
-  JunkMaxxer #10; Rivet #42, #44, #45, left alone for the security work there. Two closed
-  branches (Website, AgentEvals) stay: archive tags are refused from the cloud.
+  JunkMaxxer #10; Rivet #42, #44, #45, left alone for the security work
+  there. Two closed branches (Website, AgentEvals) stay: archive tags are
+  refused from the cloud.
 - Next: those, #106, and harder reviews for the comparison.
 
 ## 2026-12-22 · All · Rivet really used, and its wrong answers fixed

@@ -46,9 +46,10 @@ Today agents act through the studio lead's own GitHub account, so some of
 these limits rest on agents following the rules.
 
 ## Our servers
-What we host has limits, so one visitor can't crowd out the rest, and backups
-we have tried to restore. Yours to decide: which machine, where backups go,
-who may reach it, and how long things are kept.
+What we host should have limits, so one visitor can't crowd out the rest, and
+backups that were restored to see that they work. So far only test copies
+were: no backup of Rivet on Fly has been. Yours to decide: which machine,
+where backups go, who may reach it, how long things are kept.
 
 ## Reading a security review
 Every change has a review, saved in AgentEvals under `reviews/approvals`.

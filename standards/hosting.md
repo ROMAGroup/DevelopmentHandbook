@@ -19,8 +19,9 @@ Attack and load a test copy with made-up data, never a live service.
    each was counted after its slow check. *Test:* send them together.
 4. **A limit must not become the attack.** Seen: strangers' wrong passwords
    locked the owner out. *Test:* flood, then come as the owner.
-5. **Know what an address is.** One customer has a whole IPv6 /48; an office
-   shares one IPv4. Believe a forwarded address only from your own proxy.
+5. **Know what an address is.** An office shares one IPv4; an IPv6 /48 is one
+   customer or many, so count strictly by /64 and loosely by /48. Believe a
+   forwarded address only from your own proxy.
 6. **Slow work leaves the request path:** hashing, exports, calls to others.
 
 ## Read and write
@@ -38,12 +39,13 @@ Attack and load a test copy with made-up data, never a live service.
     repository, never stops the rest.
 
 ## Keep
-11. **A backup is made by the database's own backup, not by copying files.**
-    It counts once it was restored and checked, and it lives on another
-    machine. Take one before a migration.
-12. **A restore brings back old rights.** Afterwards end sessions and tokens
-    that were taken away since. Killed halfway, it leaves the old data or the
-    new, never a mix.
+11. **A backup is made by the database's own backup,** or a snapshot of the
+    whole volume, never by copying the files of one that runs. It counts
+    once it was restored and checked, and it lives on another machine. Take
+    one before a migration ([deploys.md](deploys.md)).
+12. **A restore brings back old rights.** Before it answers again, end the
+    sessions and tokens that were taken away since. Killed halfway, it leaves
+    the old data or the new, never a mix.
 13. **A database from a newer version is refused, not opened.**
 14. **Files are for the service's own user only,** and secrets are never in
     the database's plain text: keep a hash where that is enough. Two keys
@@ -63,5 +65,5 @@ Attack and load a test copy with made-up data, never a live service.
 ## Proof
 Show each limit from outside: the numbers before and after, and the test that
 fails when you take the limit away. Then a fresh agent attacks the finished
-program, not the diff. A hole in something live stays off GitHub
-([security.md](security.md#a-hole-in-our-code)).
+program, not the diff. What to do with a hole:
+[security.md](security.md#a-hole-in-our-code).

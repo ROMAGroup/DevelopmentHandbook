@@ -97,6 +97,7 @@ separate session.
 | handle secrets, logins or dependencies, or find a leak or a hole | [security.md](standards/security.md) |
 | change CI, or a check became slow | [ci.md](standards/ci.md), [speed.md](standards/speed.md) |
 | deploy, version or release something | [deploys.md](standards/deploys.md), [releases.md](standards/releases.md) |
+| build or change something that stays running, answers a network or keeps a database | [hosting.md](standards/hosting.md) |
 | store people, roles, permissions or other records | [data-models.md](standards/data-models.md) |
 | clean up branches, or Git gets complicated | [git.md](standards/git.md) |
 | report, or write docs | [reporting.md](standards/reporting.md), [documentation.md](standards/documentation.md) |

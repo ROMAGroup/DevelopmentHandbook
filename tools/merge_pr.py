@@ -69,6 +69,10 @@ WAIT, POLL = 600, 10  # seconds for a record-only PR's checks, and between looks
 GATE_WAIT = 240
 
 
+def named(check: dict) -> tuple:
+    return check.get("name"), (check.get("app") or {}).get("slug")
+
+
 def blockers(pr: dict, checks: list, statuses: list, behind_by: int, required=()) -> list:
     """Every reason this PR may not merge now; empty means it may."""
     out = []
@@ -81,9 +85,15 @@ def blockers(pr: dict, checks: list, statuses: list, behind_by: int, required=()
     if not any(c.get("conclusion") == "success" and (c.get("app") or {}).get("slug") == "github-actions"
                and "review-gate" not in (c.get("name") or "") for c in checks):
         out.append("none of the repo's own checks has passed on the head")
+    # GitHub sometimes starts the same checks twice for one push, and the later
+    # set cancels the earlier: SourceControl #156 and #161 then ran it all again.
+    # `checks` are those of this head, so what the other set passed is the same.
+    passed = {named(c) for c in checks if c.get("status") == "completed" and c.get("conclusion") == "success"}
     for c in checks:
         if c.get("status") != "completed":
             out.append(f"check {c.get('name')} is {c.get('status')}")
+        elif c.get("conclusion") == "cancelled" and named(c) in passed:
+            continue
         elif c.get("conclusion") not in OK_CONCLUSIONS:
             out.append(f"check {c.get('name')} ended {c.get('conclusion')}")
     if not any(s.get("context") == "review-gate" for s in statuses):

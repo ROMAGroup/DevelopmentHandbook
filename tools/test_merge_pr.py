@@ -42,6 +42,22 @@ class Blockers(unittest.TestCase):
             c = {"name": "x", "status": "completed", "conclusion": end}
             self.assertEqual(m.blockers(OPEN, GREEN + [c], GATE_OK, 0), [f"check x ended {end}"])
 
+    def test_a_cancelled_check_counts_for_nothing_when_its_twin_passed(self):
+        # SourceControl #161: one push, two runs of ci, the first cancelled.
+        def check(end, name="x", app="github-actions", status="completed"):
+            return {"name": name, "status": status, "conclusion": end, "app": {"slug": app}}
+        gone, ok = check("cancelled"), check("success")
+        for checks in ([gone, ok], [ok, gone]):
+            self.assertEqual(m.blockers(OPEN, GREEN + checks, GATE_OK, 0), [])
+        for twin in (check("success", name="y"), check("success", app="other"), check("skipped"), check("neutral"),
+                     check("cancelled")):
+            self.assertIn("check x ended cancelled", m.blockers(OPEN, GREEN + [gone, twin], GATE_OK, 0), twin)
+        self.assertEqual(m.blockers(OPEN, GREEN + [gone, check(None, status="in_progress")], GATE_OK, 0),
+                         ["check x ended cancelled", "check x is in_progress"])
+        # Only a cancelled one: a failure stands, whatever else passed.
+        for end in ("failure", "timed_out", "stale"):
+            self.assertEqual(m.blockers(OPEN, GREEN + [check(end), ok], GATE_OK, 0), [f"check x ended {end}"])
+
     def test_another_status_that_is_not_green_is_refused(self):
         for state in ("pending", "failure", "error"):
             self.assertEqual(m.blockers(OPEN, GREEN, GATE_OK + [{"context": "ci/x", "state": state}], 0),

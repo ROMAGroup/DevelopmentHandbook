@@ -619,6 +619,24 @@ class Sabotage(unittest.TestCase):
                 self.assertEqual(self.git("worktree", "list").count("\n"), 2)
                 self.assertNotIn(tmp, subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
 
+    def test_a_copy_that_git_can_not_put_back_ends_it(self):
+        # It would keep the last break, which the next one would be blamed for.
+        git = self.tmp / "bin" / "git"
+        git.parent.mkdir()
+        git.write_text(f'#!/bin/sh\n[ "$1" != reset ] || {{ echo "no reset today" >&2; exit 3; }}\n'
+                       f'exec "{shutil.which("git")}" "$@"\n')
+        git.chmod(0o755)
+        was = self.record.read_text()
+        plan = self.tmp / "p.json"
+        plan.write_text(json.dumps([{"what": "x", "file": "a.py", "old": "n > 10", "new": "n > 9"}]))
+        p = subprocess.run([sys.executable, r.__file__, "sabotage", "--file", str(self.record), "--plan", str(plan),
+                            "--", sys.executable, "-m", "unittest", "test_a"], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=f"{git.parent}{os.pathsep}{os.environ['PATH']}"))
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("no reset today", p.stderr)
+        self.assertNotIn("caught", p.stdout)
+        self.assertEqual(self.record.read_text(), was)
+
     def test_no_key_or_path_becomes_public(self):
         key = "ghp_" + "a" * 36
         code, rec = self.go((f"with {key} in {Path.home()}/x", "a.py", "n > 10", "n > 9"))

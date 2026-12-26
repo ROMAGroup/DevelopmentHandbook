@@ -606,11 +606,11 @@ def sabotage(a):
             finally:
                 for at, _ in copies:
                     git("worktree", "remove", "--force", "--force", str(at), check=False)
-        still()
     finally:
         for n, was in before.items():
             if not stopped:
                 signal.signal(n, was)
+    still()
     path = Path(a.file)
     rec = json.loads(path.read_text(encoding="utf-8"))
     rec["evidence"]["commands"] += whole + [e for _, _, e in done]

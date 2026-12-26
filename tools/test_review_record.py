@@ -590,9 +590,10 @@ class Sabotage(unittest.TestCase):
                 plan.write_text(json.dumps([{"what": str(i), "file": "a.py", "old": "n > 10",
                                              "new": "n in (11,)" if breaks > 1 else "n > 9"} for i in range(breaks)]))
                 p = subprocess.Popen([sys.executable, r.__file__, "sabotage", "--file", str(self.record), "--plan", str(plan),
-                                      "--jobs", "2", "--", sys.executable, "-m", "unittest", "test_a"],
+                                      "--jobs", "2", "--", *(("sleep", "25") if when == "add" else
+                                                             (sys.executable, "-m", "unittest", "test_a"))],
                                      env=dict(os.environ, TMPDIR=tmp, PATH=path), stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, text=True)
+                                     stderr=subprocess.PIPE, text=True, start_new_session=True)
                 if when == "in a test":
                     for _ in range(2):
                         self.assertIn("unbroken", p.stdout.readline())
@@ -602,9 +603,16 @@ class Sabotage(unittest.TestCase):
                     time.sleep(0.01)
                 began = time.monotonic()
                 while p.poll() is None and time.monotonic() - began < 30:
-                    p.send_signal(number)  # again and again, also while it cleans up
+                    # As a terminal does, to all it runs in this session: again and
+                    # again, also while it cleans up. Once, where the tests are to begin yet.
+                    with contextlib.suppress(ProcessLookupError):
+                        os.killpg(p.pid, number)
+                    if when == "add":
+                        break
                     time.sleep(0.002)
-                self.assertIn("nothing was added", p.communicate(timeout=60)[1])
+                out, err = p.communicate(timeout=60)
+                self.assertIn("nothing was added", err)
+                self.assertNotIn("void", out)  # what a test says when it is ended
                 self.assertLess(time.monotonic() - began, 20)
                 self.assertNotEqual(p.returncode, 0)
                 self.assertEqual((os.listdir(tmp), self.record.read_text()), ([], was))

@@ -323,8 +323,8 @@ class Commands(unittest.TestCase):
             {"id": 6, "name": "slow", "conclusion": None}]}}
         with fake(listing):
             self.assertEqual(self.main("new", "--repo", "o/x", "--pr", "7", "--reviewer", "session_1", "--same-session",
-                                       "--dir", str(self.dir))[0], 0)
-        path = self.dir / f"o-x-7-{HEAD[:12]}-same-session.json"
+                                       "--dir", str(self.dir / "not/there"))[0], 0)
+        path = self.dir / "not/there" / f"o-x-7-{HEAD[:12]}-same-session.json"
         self.assertIn('"test": [388, 0]', path.read_text())
         rec = json.loads(path.read_text())
         self.assertEqual(rec["evidence"]["runs"], TRUE["evidence"]["runs"])

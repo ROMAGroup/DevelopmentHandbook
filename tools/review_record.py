@@ -358,6 +358,7 @@ def save(path, rec):
     text = json.dumps(rec, indent=1, ensure_ascii=False)
     # Counts on one line: agents read these files, and pay for each line.
     text = re.sub(r"\[\n\s+(\d+),\n\s+(\d+)\n\s+\]", r"[\1, \2]", text)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text + "\n", encoding="utf-8")
 
 

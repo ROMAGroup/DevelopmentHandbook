@@ -1,5 +1,7 @@
 """Tests for the handbook's tools. Run: python3 -m unittest discover -s tools"""
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -107,6 +109,37 @@ class CiBudget(unittest.TestCase):
         self.assertEqual(total, 200 + 250 + 200)
         self.assertEqual(len(errors), 1)
         self.assertIn("the run took 650s, waiting for a runner not counted", errors[0])
+
+    def test_jobs_that_did_not_run_again_keep_their_creation_time(self):
+        # "Re-run failed jobs" an hour later: GitHub lists the jobs of the
+        # first attempt as created then, after they ended.
+        first = [job("a", 100, 380, created=0), job("b", 390, 670, created=0), job("c", 680, 960, created=0)]
+        again = [{**j, "created_at": "2026-01-01T00:50:00Z", "run_attempt": 2} for j in first]
+        self.assertEqual(self.run_it([*again, SELF], attempt=2)[3], 840)  # unknown: waits count
+        jobs = ci_budget.with_created([*again, SELF], first)
+        errors, _, rows, total = self.run_it(jobs, attempt=2)
+        self.assertEqual((errors, len(rows), total), ([], 3, 280))
+        # A job that did run again keeps its own time, and one that needs others still adds up.
+        jobs = ci_budget.with_created([again[0], job("d", 3010, 3300, created=3000), SELF], first)
+        self.assertEqual(self.run_it(jobs, attempt=2)[3], 280 + 290)
+
+    def test_a_third_attempt_is_asked_about_in_the_first(self):
+        first = [job(n, a, a + 280, created=0) for n, a in (("a", 0), ("b", 281), ("c", 562))]
+        late = [{**j, "created_at": "2026-01-01T00:50:00Z"} for j in first]
+        attempts = {"1": first, "2": late, "3": late}
+        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "5", "GITHUB_RUN_ATTEMPT": "3"}
+
+        def run(fetch):
+            with mock.patch.dict(os.environ, env), mock.patch.object(ci_budget, "fetch_baseline", lambda *a: []), \
+                    mock.patch.object(ci_budget, "fetch_jobs", fetch), contextlib.redirect_stdout(io.StringIO()):
+                return ci_budget.main([])
+
+        def down(repo, run_id, attempt):
+            if attempt != "3":
+                raise OSError("no answer")
+            return attempts[attempt]
+        self.assertEqual(run(lambda repo, run_id, attempt: attempts[attempt]), 0)
+        self.assertEqual(run(down), 1)  # not known, so the waits count: 840s
 
     def test_overlapping_jobs_are_counted_once(self):
         jobs = [job("a", 0, 100), job("b", 50, 120), job("c", 60, 70), SELF]

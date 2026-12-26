@@ -14,8 +14,9 @@ this run's jobs from the GitHub API and:
 - warns (never fails) when a job took more than twice its usual time on the
   default branch, since shared runners are too noisy to fail on that.
 
-Time waiting for a runner is not counted, and after "Re-run failed jobs" only
-the jobs that ran again are measured. Standard library only.
+Time waiting for a runner is not counted. After "Re-run failed jobs" GitHub
+lists every job under the new attempt, so all are measured again. Standard
+library only.
 
     python3 tools/ci_budget.py --jobs-file jobs.json [--baseline-file b.json]
 
@@ -82,6 +83,22 @@ def seconds(start: str | None, end: str | None) -> float | None:
         return None
     parse = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
     return max(0.0, (parse(end) - parse(start)).total_seconds())
+
+
+def created_at(job: dict) -> str | None:
+    """When GitHub created the job. After "Re-run failed jobs" it says the
+    time of the re-run for every job, the ones it didn't run again too: a job
+    can't be created after it started, so there the time is unknown."""
+    created, started = job.get("created_at"), job.get("started_at")
+    return created if created and started and created <= started else None
+
+
+def with_created(jobs: list[dict], earlier: list[dict]) -> list[dict]:
+    """The jobs, with the creation time that an earlier attempt gave for the
+    ones that didn't run again."""
+    known = {(j.get("name"), j.get("started_at")): created_at(j) for j in earlier}
+    return [j if created_at(j) else {**j, "created_at": known.get((j.get("name"), j.get("started_at")))}
+            for j in jobs]
 
 
 def is_self(job: dict) -> bool:
@@ -171,7 +188,7 @@ def measure(jobs: list[dict], attempt: int | None = None) -> tuple[list[dict], l
             "seconds": secs,
             "start": job["started_at"],
             "end": job["completed_at"],
-            "created": job.get("created_at"),
+            "created": created_at(job),
             "slowest": max(steps, default=(0.0, ""), key=lambda s: s[0]),
         })
     return done, running
@@ -274,6 +291,13 @@ def main(argv: list[str] | None = None) -> int:
                 break
             time.sleep(5)
             jobs = fetch_jobs(repo, run_id, attempt_text)
+        try:
+            for before in range((attempt or 1) - 1, 0, -1):
+                if all(created_at(j) for j in jobs):
+                    break
+                jobs = with_created(jobs, fetch_jobs(repo, run_id, str(before)))
+        except API_ERRORS as e:
+            print(f"Can't tell when each job was created, so waits between jobs count: {e}")
         try:
             baseline = fetch_baseline(repo, run_id)
         except (*API_ERRORS, KeyError, ValueError) as e:

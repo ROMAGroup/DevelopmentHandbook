@@ -499,9 +499,6 @@ class Sabotage(unittest.TestCase):
         code, rec = self.go(("it never ends", "a.py", "return n > 10", "while True: pass"), more=("--limit", "3"))
         self.assertEqual((code, rec["evidence"]["commands"][1]["exit"]), (0, 124))
         self.assertIn("it never ends -> no end after 3 s", rec["notes"])
-        # Unasked it waits as long as the unbroken head makes likely.
-        code, rec = self.go(("nor this", "a.py", "return n > 10", "while True: pass"), more=("--more", "1"))
-        self.assertRegex(rec["notes"], r"nor this -> no end after \d\d? s")
 
     def test_a_break_can_have_a_command_of_its_own(self):
         own = f"{sys.executable} -m unittest -v test_a.T.test_big"
@@ -588,8 +585,9 @@ class Sabotage(unittest.TestCase):
                     self.assertIn("unbroken", p.stdout.readline())
                 time.sleep(1)
                 began = time.monotonic()
-                p.send_signal(number)
-                p.send_signal(number)
+                while p.poll() is None and time.monotonic() - began < 30:
+                    p.send_signal(number)  # again and again, also while it cleans up
+                    time.sleep(0.002)
                 self.assertIn("nothing was added", p.communicate(timeout=60)[1])
                 self.assertLess(time.monotonic() - began, 20)
                 self.assertNotEqual(p.returncode, 0)

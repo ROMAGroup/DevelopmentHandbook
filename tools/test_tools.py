@@ -1,5 +1,7 @@
 """Tests for the handbook's tools. Run: python3 -m unittest discover -s tools"""
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -15,13 +17,14 @@ import ci_budget  # noqa: E402
 import repo_standard  # noqa: E402
 
 
-def job(name, start, end, status="completed", conclusion="success", steps=(), attempt=None):
+def job(name, start, end, status="completed", conclusion="success", steps=(), attempt=None, created=None):
     stamp = lambda s: None if s is None else f"2026-01-01T00:{s // 60:02d}:{s % 60:02d}Z"
     return {
         "name": name,
         "run_attempt": attempt,
         "status": status,
         "conclusion": conclusion,
+        "created_at": stamp(created),
         "started_at": stamp(start),
         "completed_at": stamp(end),
         "steps": [
@@ -84,6 +87,60 @@ class CiBudget(unittest.TestCase):
         errors, _, _, total = self.run_it([job("a", 0, 100), job("b", 1000, 1100), SELF])
         self.assertEqual(total, 200)
         self.assertEqual(errors, [])
+
+    def test_jobs_that_start_apart_on_busy_machines_are_not_added_up(self):
+        # SourceControl's main, 2026-12-26: 13 jobs, all created at once, got
+        # their machines over ten minutes. One was always running: 605s.
+        times = [(57, 162), (119, 129), (214, 220), (387, 521), (396, 543), (458, 571), (487, 623),
+                 (553, 656), (610, 651), (611, 654), (619, 723), (657, 801), (673, 881)]
+        jobs = [job(f"j{i}", a, b, created=0) for i, (a, b) in enumerate(times)]
+        errors, _, _, total = self.run_it([*jobs, SELF])
+        self.assertEqual((errors, total), ([], 208))
+        # One job for which GitHub doesn't say it: the time with a job running.
+        jobs[3]["created_at"] = None
+        self.assertEqual(self.run_it([*jobs, SELF])[3], 605)
+
+    def test_jobs_that_need_each_other_are_added_up_without_their_waits(self):
+        # b needs a, d needs b and c; each waits 100s for a runner. GitHub
+        # says b was created a second before a ended.
+        jobs = [job("a", 100, 300, created=0), job("b", 400, 650, created=299),
+                job("c", 100, 160, created=0), job("d", 750, 950, created=651), SELF]
+        errors, _, _, total = self.run_it(jobs)
+        self.assertEqual(total, 200 + 250 + 200)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("the run took 650s, waiting for a runner not counted", errors[0])
+
+    def test_jobs_that_did_not_run_again_keep_their_creation_time(self):
+        # "Re-run failed jobs" an hour later: GitHub lists the jobs of the
+        # first attempt as created then, after they ended.
+        first = [job("a", 100, 380, created=0), job("b", 390, 670, created=0), job("c", 680, 960, created=0)]
+        again = [{**j, "created_at": "2026-01-01T00:50:00Z", "run_attempt": 2} for j in first]
+        self.assertEqual(self.run_it([*again, SELF], attempt=2)[3], 840)  # unknown: waits count
+        jobs = ci_budget.with_created([*again, SELF], first)
+        errors, _, rows, total = self.run_it(jobs, attempt=2)
+        self.assertEqual((errors, len(rows), total), ([], 3, 280))
+        # A job that did run again keeps its own time, and one that needs others still adds up.
+        ran = [job("d", 3010, 3300, created=3000), job("e", 3200, 3490, created=3000)]
+        jobs = ci_budget.with_created([again[0], *ran, SELF], first)
+        self.assertEqual(self.run_it(jobs, attempt=2)[3], 280 + 290)
+
+    def test_a_third_attempt_is_asked_about_in_the_first(self):
+        first = [job(n, a, a + 280, created=0) for n, a in (("a", 0), ("b", 281), ("c", 562))]
+        late = [{**j, "created_at": "2026-01-01T00:50:00Z"} for j in first]
+        attempts = {"1": first, "2": late, "3": late}
+        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "5", "GITHUB_RUN_ATTEMPT": "3"}
+
+        def run(fetch):
+            with mock.patch.dict(os.environ, env), mock.patch.object(ci_budget, "fetch_baseline", lambda *a: []), \
+                    mock.patch.object(ci_budget, "fetch_jobs", fetch), contextlib.redirect_stdout(io.StringIO()):
+                return ci_budget.main([])
+
+        def down(repo, run_id, attempt):
+            if attempt != "3":
+                raise OSError("no answer")
+            return attempts[attempt]
+        self.assertEqual(run(lambda repo, run_id, attempt: attempts[attempt]), 0)
+        self.assertEqual(run(down), 1)  # not known, so the waits count: 840s
 
     def test_overlapping_jobs_are_counted_once(self):
         jobs = [job("a", 0, 100), job("b", 50, 120), job("c", 60, 70), SELF]

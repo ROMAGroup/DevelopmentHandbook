@@ -492,7 +492,7 @@ def sabotage(a):
     head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     inside = subprocess.run(["git", "rev-parse", "--show-prefix"], capture_output=True, text=True, check=True).stdout.strip()
 
-    lock, running, stopped = threading.Lock(), set(), threading.Event()
+    running, stopped, lock = set(), [], threading.Lock()
 
     def end(p):
         """What the command started goes with it, but for a program that made
@@ -503,23 +503,29 @@ def sabotage(a):
             pass
 
     def stop(number, _):
-        for n in before:  # a second one would interrupt the cleaning up
-            signal.signal(n, signal.SIG_IGN)
-        stopped.set()
+        """Nothing is broken off: what runs is ended, and the rest stops by
+        itself, so that the copies are made whole and taken away whole."""
+        stopped.append(signal.Signals(number).name)
         for p in list(running):
             end(p)
-        raise SystemExit(f"stopped by {signal.Signals(number).name}: nothing was added to the record")
+
+    def still():
+        if stopped:
+            raise SystemExit(f"stopped by {stopped[0]}: nothing was added to the record")
+
+    def git(*args, cwd=None, check=True):
+        # Ctrl-C reaches what shares the terminal's session.
+        subprocess.run(["git", *args], cwd=cwd, check=check, capture_output=True, start_new_session=True)
 
     def go(copy, cmd):
         at, env = copy
         began = time.monotonic()
         with tempfile.TemporaryFile() as out:
-            with lock:
-                if stopped.is_set():
-                    raise SystemExit("stopped")
-                p = subprocess.Popen(cmd, cwd=at / inside, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                                     stderr=subprocess.STDOUT, start_new_session=True)
-                running.add(p)
+            p = subprocess.Popen(cmd, cwd=at / inside, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                 stderr=subprocess.STDOUT, start_new_session=True)
+            running.add(p)
+            if stopped:  # before `stop` could see this one
+                end(p)
             late = False
             try:
                 p.wait(a.limit)
@@ -531,8 +537,8 @@ def sabotage(a):
             out.seek(0)
             raw = out.read()
         # The next one finds the copy as the head has it, without what this left.
-        subprocess.run(["git", "reset", "-q", "--hard", head], cwd=at, check=True)
-        subprocess.run(["git", "clean", "-qffdx"], cwd=at, check=True)
+        git("reset", "-q", "--hard", head, cwd=at)
+        git("clean", "-qffdx", cwd=at)
         return "late" if late else p.returncode, *what_it_said(raw), time.monotonic() - began
 
     def entry(what, cmd, code, n, kept):
@@ -548,56 +554,64 @@ def sabotage(a):
     before = {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}
     for n in before:
         signal.signal(n, stop)
-    with tempfile.TemporaryDirectory(prefix="sabotage-", ignore_cleanup_errors=True) as tmp:
-        try:
-            # A build folder for each: two builds in one wait for each other, and
-            # in the reviewer's own the broken program would stay behind.
-            built = Path(os.environ.get("CARGO_TARGET_DIR") or Path(tmp) / "target")
-            for i in range(jobs):
-                at = Path(tmp) / str(i)
-                # Python would take a break of the same length for the file it knows.
-                env = dict(os.environ, CARGO_TARGET_DIR=str(built.absolute() / f"sabotage-{i}"),
-                           PYTHONDONTWRITEBYTECODE="1")
-                copies.append((at, env))
-                subprocess.run(["git", "worktree", "add", "-q", "--detach", str(at), head], check=True)
-            for one in plan:
-                broken_copy(copies[0][0], one)  # all of them can be made, before the first runs
-            whole = []
-            with ThreadPoolExecutor(jobs) as pool:
-                for cmd in commands:
-                    # In every copy at once, as the breaks will: tests that get in each
-                    # other's way, over a port or a file, show it here.
-                    for code, n, kept, _, secs in pool.map(lambda c, cmd=cmd: go(c, cmd), copies):
-                        print(f"unbroken: {shlex.join(cmd)}: exit {code}, {n} ({secs:.0f} s)", flush=True)
-                        if code != 0 or not n or not n[0] or n[1]:
-                            raise SystemExit("it doesn't pass on the unbroken head"
-                                             + (f" {jobs} times at once" if jobs > 1 else "")
-                                             + f", so breaks prove nothing:\n{kept}")
-                    whole.append(entry("", cmd, code, n, kept))
-                todo = iter(enumerate(plan))
+    try:
+        with tempfile.TemporaryDirectory(prefix="sabotage-", ignore_cleanup_errors=True) as tmp:
+            try:
+                # A build folder for each: two builds in one wait for each other, and
+                # in the reviewer's own the broken program would stay behind.
+                built = Path(os.environ.get("CARGO_TARGET_DIR") or Path(tmp) / "target")
+                for i in range(jobs):
+                    at = Path(tmp) / str(i)
+                    # Python would take a break of the same length for the file it knows.
+                    env = dict(os.environ, CARGO_TARGET_DIR=str(built.absolute() / f"sabotage-{i}"),
+                               PYTHONDONTWRITEBYTECODE="1")
+                    copies.append((at, env))
+                    git("worktree", "add", "-q", "--detach", str(at), head)
+                    still()
+                for one in plan:
+                    broken_copy(copies[0][0], one)  # all of them can be made, before the first runs
+                whole = []
+                with ThreadPoolExecutor(jobs) as pool:
+                    for cmd in commands:
+                        # In every copy at once, as the breaks will: tests that get in each
+                        # other's way, over a port or a file, show it here.
+                        for code, n, kept, _, secs in pool.map(lambda c, cmd=cmd: go(c, cmd), copies):
+                            still()
+                            print(f"unbroken: {shlex.join(cmd)}: exit {code}, {n} ({secs:.0f} s)", flush=True)
+                            if code != 0 or not n or not n[0] or n[1]:
+                                raise SystemExit("it doesn't pass on the unbroken head"
+                                                 + (f" {jobs} times at once" if jobs > 1 else "")
+                                                 + f", so breaks prove nothing:\n{kept}")
+                        whole.append(entry("", cmd, code, n, kept))
+                    todo = iter(enumerate(plan))
 
-                def work(copy):
-                    while not stopped.is_set():
-                        with lock:
-                            i, one = next(todo, (None, None))
-                        if one is None:
-                            return
-                        path, was = broken_copy(copy[0], one)
-                        path.write_bytes(was.replace(one["old"].encode(), one["new"].encode()))
-                        code, n, kept, text, secs = go(copy, its(one))
-                        # A test that hangs where it passed before has noticed.
-                        how, by = ("caught", f"no end after {a.limit} s") if code == "late" else verdict(code, n, text)
-                        code = 124 if code == "late" else code
-                        done[i] = (how, by, entry(f"with the break \"{one['what']}\"", its(one), code, n, kept)
-                                   | {"changed": [one["file"]]})
-                        print(f"{how}: {one['what']} -> {by} ({secs:.0f} s)", flush=True)
-                list(pool.map(work, copies))
-        finally:
-            for at, _ in copies:
-                subprocess.run(["git", "worktree", "remove", "--force", str(at)], capture_output=True)
-            for n, was in before.items():
-                if not stopped.is_set():  # else `tmp` is still to go
-                    signal.signal(n, was)
+                    def work(copy):
+                        while not stopped:
+                            with lock:
+                                i, one = next(todo, (None, None))
+                            if one is None:
+                                return
+                            path, was = broken_copy(copy[0], one)
+                            path.write_bytes(was.replace(one["old"].encode(), one["new"].encode()))
+                            code, n, kept, text, secs = go(copy, its(one))
+                            if stopped:
+                                return  # what a test says when it is ended is no finding
+                            # A test that hangs where it passed before has noticed.
+                            how, by = ("caught", f"no end after {a.limit} s") if code == "late" else verdict(code, n, text)
+                            code = 124 if code == "late" else code
+                            done[i] = (how, by, entry(f"with the break \"{one['what']}\"", its(one), code, n, kept)
+                                       | {"changed": [one["file"]]})
+                            print(f"{how}: {one['what']} -> {by} ({secs:.0f} s)", flush=True)
+                    list(pool.map(work, copies))
+                still()
+            finally:
+                for at, _ in copies:
+                    git("worktree", "remove", "--force", "--force", str(at), check=False)
+        still()
+    finally:
+        for n, was in before.items():
+            if not stopped:
+                signal.signal(n, was)
     path = Path(a.file)
     rec = json.loads(path.read_text(encoding="utf-8"))
     rec["evidence"]["commands"] += whole + [e for _, _, e in done]

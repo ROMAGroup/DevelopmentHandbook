@@ -8,6 +8,7 @@ import copy
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -574,16 +575,31 @@ class Sabotage(unittest.TestCase):
                                              .replace("odd(3)", "big(12)"))
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
         plan = self.tmp / "p.json"
-        plan.write_text(json.dumps([{"what": str(i), "file": "a.py", "old": "n > 10", "new": "n in (11,)"} for i in range(9)]))
         was = self.record.read_text()
-        for number in (signal.SIGTERM, signal.SIGINT):
-            with self.subTest(number), tempfile.TemporaryDirectory() as tmp:
+        # A git that is slow with worktrees, and says when it begins.
+        git, says = self.tmp / "bin" / "git", self.tmp / "says"
+        git.parent.mkdir()
+        git.write_text(f'#!/bin/sh\n[ "$1" != worktree ] || {{ echo "$2" >> "{says}"; sleep 0.2; }}\n'
+                       f'exec "{shutil.which("git")}" "$@"\n')
+        git.chmod(0o755)
+        path = f"{git.parent}{os.pathsep}{os.environ['PATH']}"
+        for number, when, breaks in ((signal.SIGINT, "add", 9), (signal.SIGTERM, "in a test", 9),
+                                     (signal.SIGINT, "in a test", 9), (signal.SIGINT, "remove", 1)):
+            with self.subTest(number=number, when=when), tempfile.TemporaryDirectory() as tmp:
+                says.write_text("")
+                plan.write_text(json.dumps([{"what": str(i), "file": "a.py", "old": "n > 10",
+                                             "new": "n in (11,)" if breaks > 1 else "n > 9"} for i in range(breaks)]))
                 p = subprocess.Popen([sys.executable, r.__file__, "sabotage", "--file", str(self.record), "--plan", str(plan),
                                       "--jobs", "2", "--", sys.executable, "-m", "unittest", "test_a"],
-                                     env=dict(os.environ, TMPDIR=tmp), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-                for _ in range(2):
-                    self.assertIn("unbroken", p.stdout.readline())
-                time.sleep(1)
+                                     env=dict(os.environ, TMPDIR=tmp, PATH=path), stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True)
+                if when == "in a test":
+                    for _ in range(2):
+                        self.assertIn("unbroken", p.stdout.readline())
+                    time.sleep(1)
+                began = time.monotonic()
+                while when not in says.read_text() + "in a test" and time.monotonic() - began < 30:
+                    time.sleep(0.01)
                 began = time.monotonic()
                 while p.poll() is None and time.monotonic() - began < 30:
                     p.send_signal(number)  # again and again, also while it cleans up

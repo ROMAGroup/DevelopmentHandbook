@@ -1,0 +1,402 @@
+"""False records, and whether tools/review_record.py sees it.
+
+GitHub is a table of answers, in the form its API has."""
+
+import base64
+import contextlib
+import copy
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import review_record as r  # noqa: E402
+
+HEAD, OLD, ELSEWHERE = "a" * 40, "b" * 40, "c" * 40
+LOG = ("2026-12-25T23:42:50.6Z test result: ok. 383 passed; 0 failed; 1 ignored; 0 measured\n"
+       "2026-12-25T23:42:51.6Z test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured\n")
+CODE = "fn a() {}\nfn b() {}\nfn guarded() -> bool {\n    true\n}\n" + "//\n" * 20
+
+
+def file(text):
+    return {"type": "file", "encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
+
+
+def run(sha, conclusion="success"):
+    return {"head_sha": sha, "conclusion": conclusion, "status": "completed"}
+
+
+GITHUB = {
+    "repos/o/x/pulls/7": {"head": {"sha": HEAD}},
+    "repos/o/x/pulls/7/commits": [{"sha": OLD}, {"sha": HEAD}],
+    "repos/o/x/actions/runs/51000000001": run(HEAD),
+    "repos/o/x/actions/runs/51000000002": run(OLD),
+    "repos/o/x/actions/runs/51000000003": run(HEAD, "failure"),
+    "repos/o/x/actions/runs/51000000001/jobs": {"jobs": [{"id": 1, "name": "test", "conclusion": "success"},
+                                                        {"id": 2, "name": "lint", "conclusion": "success"},
+                                                        {"id": 3, "name": "off", "conclusion": "skipped"}]},
+    "repos/o/x/actions/jobs/1/logs": LOG,
+    "repos/o/x/actions/jobs/2/logs": "fine",
+    f"repos/o/x/contents/src/a.rs?ref={HEAD}": file(CODE),
+    f"repos/o/x/contents/src?ref={HEAD}": [{"name": "a.rs"}],
+}
+TRUE = {
+    "schema": "roma.review-approval/1", "repo": "o/x", "pr": 7, "head_sha": HEAD, "reviewer": "session_1",
+    "reviewed_at": "2026-12-29T10:00:00Z", "result": "pass",
+    "notes": "388 tests pass in run 51000000001, and 12 tests pass here. See src/a.rs:3.",
+    "evidence": {
+        "runs": [{"id": 51000000001, "conclusion": "success", "head_sha": HEAD, "tests": {"test": [388, 0]}}],
+        "commands": [{"run": "cargo test", "head_sha": HEAD, "exit": 0, "tests": [12, 0],
+                      "said": "test result: ok. 12 passed; 0 failed"}],
+        "refs": [{"at": "src/a.rs:3", "says": "fn guarded() -> bool"}],
+        "findings": [{"blocks": False, "what": "b has no test", "at": "src/a.rs:2", "says": "fn b()",
+                      "shown_by": "cargo test"}],
+        "not_checked": ["macOS (paused)"],
+    },
+}
+
+
+def fake(answers=None, down=False):
+    table = GITHUB | (answers or {})
+
+    def gh(path, raw=False):
+        if down:
+            raise r.Unreadable(path)
+        return table.get(path.split("?per_page=")[0].split("&per_page=")[0])
+    return mock.patch.object(r, "gh", gh)
+
+
+class FalseRecords(unittest.TestCase):
+    def wrong(self, change, answers=None):
+        """The problems found once `change` made the true record false."""
+        rec = copy.deepcopy(TRUE)
+        change(rec, rec["evidence"])
+        with fake(answers):
+            return r.problems(rec)
+
+    def refused(self, change, *words):
+        errs = self.wrong(change)
+        self.assertEqual(len(errs), 1, errs)
+        for w in words:
+            self.assertIn(w, errs[0])
+
+    def test_a_true_record_holds(self):
+        self.assertEqual(self.wrong(lambda rec, e: None), [])
+
+    def test_a_head_that_is_not_the_prs(self):
+        def change(rec, e):
+            rec["head_sha"] = ELSEWHERE
+            for x in (*e["runs"], *e["commands"]):
+                x["head_sha"] = ELSEWHERE
+        self.refused(change, "head_sha ccccccccc is no commit of o/x#7")
+
+    def test_a_pr_that_does_not_exist(self):
+        self.refused(lambda rec, e: rec.update(pr=8), "no pull request 8")
+
+    def test_a_run_nobody_can_find(self):
+        def change(rec, e):
+            e["runs"].append({"id": 59999999999, "conclusion": "success", "head_sha": HEAD, "tests": {}})
+        self.refused(change, "run 59999999999 doesn't exist in o/x")
+
+    def test_a_failed_run_called_green(self):
+        def change(rec, e):
+            e["runs"].append({"id": 51000000003, "conclusion": "success", "head_sha": HEAD, "tests": {}})
+        self.refused(change, "ended failure, not success")
+
+    def test_a_run_that_has_not_ended_called_green(self):
+        now = {"repos/o/x/actions/runs/51000000001": {"head_sha": HEAD, "conclusion": None, "status": "in_progress"}}
+        self.assertIn("run 51000000001 ended in_progress, not success", self.wrong(lambda rec, e: None, now))
+
+    def test_a_run_on_another_commit(self):
+        def said_to_be_on_the_head(rec, e):
+            e["runs"].append({"id": 51000000002, "conclusion": "success", "head_sha": HEAD, "tests": {}})
+        self.refused(said_to_be_on_the_head, "ran on bbbbbbbbb, not on aaaaaaaaa")
+
+        def admitted(rec, e, **more):
+            e["runs"].append({"id": 51000000002, "conclusion": "success", "head_sha": OLD, "tests": {}} | more)
+        self.refused(admitted, "not on the head: say `why`")
+        self.refused(lambda rec, e: admitted(rec, e, why=" "), "not on the head: say `why`")
+        self.assertEqual(self.wrong(lambda rec, e: admitted(rec, e, why="only main came in since")), [])
+
+    def test_counts_that_the_log_does_not_have(self):
+        for said in ({"test": [389, 0]}, {"test": [388, 1]}, {"lint": [388, 0]}, {"none": [388, 0]}):
+            errs = self.wrong(lambda rec, e: e["runs"][0].update(tests=said))
+            self.assertTrue(any("its log says" in x for x in errs), (said, errs))
+
+    def test_a_command_whose_counts_are_made_up(self):
+        def change(rec, e):
+            e["commands"][0]["tests"] = [120, 0]
+            rec["notes"] = ""
+        self.refused(change, "says [120, 0] tests, but `said` shows [12, 0]")
+
+    def test_a_command_on_another_commit(self):
+        self.refused(lambda rec, e: e["commands"][0].update(head_sha=OLD), "commands[0]: ran on bbbbbbbbb")
+        self.assertEqual(self.wrong(lambda rec, e: e["commands"][0].update(head_sha=OLD, why="same files")), [])
+
+    def test_places_that_are_not_there(self):
+        for kind in ("refs", "findings"):
+            for at, says, words in (("src/b.rs:3", "fn", "src/b.rs doesn't exist"), ("src/a.rs:26", "//", "has 25 lines, not 26"),
+                                    ("src/a.rs:0", "fn", "not 0"), ("src:1", "a.rs", "src doesn't exist"),
+                                    ("src/a.rs", "fn", "not a path and a line"), ("src/a.rs:3", "", "is empty"),
+                                    ("src/a.rs:3", "fn unguarded()", "doesn't say 'fn unguarded()'"),
+                                    ("src/a.rs:12", "fn guarded()", "doesn't say"),
+                                    ("src/a.rs:1", "//", "doesn't say")):
+                with self.subTest(kind=kind, at=at, says=says):
+                    self.refused(lambda rec, e: e[kind][0].update(at=at, says=says), f"{kind}[0]: ", words)
+        # A quote a few lines off is still found.
+        self.assertEqual(self.wrong(lambda rec, e: e["refs"][0].update(at="src/a.rs:6")), [])
+
+    def test_a_finding_that_nothing_shows(self):
+        for by in ("I read the code", "", 51000000002):
+            self.refused(lambda rec, e: e["findings"][0].update(shown_by=by), "findings[0]: `shown_by`")
+        self.assertEqual(self.wrong(lambda rec, e: e["findings"][0].update(shown_by=51000000001)), [])
+        self.refused(lambda rec, e: e["findings"][0].update(what=" "), "`what` is empty")
+
+    def test_a_verdict_that_its_findings_contradict(self):
+        self.refused(lambda rec, e: e["findings"][0].update(blocks=True), "a pass with a finding that blocks: b has no test")
+        self.refused(lambda rec, e: rec.update(result="changes-requested"), "no finding that blocks")
+
+        def refusal(rec, e):
+            rec["result"] = "changes-requested"
+            e["findings"][0]["blocks"] = True
+        self.assertEqual(self.wrong(refusal), [])
+
+    def test_a_pass_of_which_nothing_ran_on_the_head(self):
+        def nothing(rec, e, **command):
+            e["runs"], rec["notes"] = [], ""
+            e["commands"][0].update(command)
+        self.assertEqual(self.wrong(nothing), [])  # the command alone is enough
+        for command in ({"exit": 1}, {"changed": ["src/a.rs"]}, {"head_sha": OLD, "why": "older"}):
+            self.refused(lambda rec, e: nothing(rec, e, **command), "nothing in the evidence ran on the head")
+
+        def failed_run(rec, e):
+            nothing(rec, e, exit=1)
+            e["runs"] = [{"id": 51000000003, "conclusion": "failure", "head_sha": HEAD, "tests": {}}]
+        self.refused(failed_run, "nothing in the evidence ran on the head")
+
+    def test_notes_that_say_more_than_the_evidence(self):
+        for more, words in ((" 545 app tests pass.", '"545 app tests pass", but no run or command'),
+                            (" All 1,213 passed.", "counted 1213"),
+                            (" Windows run 51000000002 is green.", "run 51000000002 is not in the evidence"),
+                            (" https://github.com/o/x/actions/runs/51000000009", "run 51000000009 is not"),
+                            (" And src/a.rs:99 is wrong.", "has 25 lines, not 99"),
+                            (" In crates/none.rs:4.", "crates/none.rs doesn't exist")):
+            with self.subTest(more):
+                self.refused(lambda rec, e: rec.update(notes=rec["notes"] + more), "notes: ", words)
+        for fine in (" 383 passed", " 388 passed; 12 tests pass.", " a.rs:99", " 27 of 31 were caught."):
+            errs = self.wrong(lambda rec, e: rec.update(notes=rec["notes"] + fine))
+            self.assertEqual(errs, [] if "383" not in fine else errs, fine)
+
+    def test_a_run_counts_by_job_and_as_a_whole(self):
+        jobs = {"jobs": [{"id": 1, "name": "test", "conclusion": "success"}, {"id": 4, "name": "app", "conclusion": "success"}]}
+        more = {"repos/o/x/actions/runs/51000000001/jobs": jobs, "repos/o/x/actions/jobs/4/logs": "7 tests passed."}
+
+        def change(rec, e):
+            e["runs"][0]["tests"]["app"] = [7, 0]
+            rec["notes"] = "7 app tests pass, 395 tests pass in all."
+        self.assertEqual(self.wrong(change, more), [])
+
+    def test_what_was_not_checked_is_said(self):
+        for left in (None, "macOS", [""], [1]):
+            self.refused(lambda rec, e: e.update(not_checked=left), "`not_checked`")
+        self.assertEqual(self.wrong(lambda rec, e: e.update(not_checked=[])), [])
+
+    def test_the_form(self):
+        self.refused(lambda rec, e: rec.pop("evidence"), "no `evidence`")
+        self.refused(lambda rec, e: rec.update(evidence=[]), "not an object")
+        self.refused(lambda rec, e: e.pop("runs"), "`runs` missing")
+        self.refused(lambda rec, e: e.update(extra=[]), "unknown field `extra`")
+        self.refused(lambda rec, e: e["runs"].append("51000000001"), "runs[1]: not an object")
+        self.refused(lambda rec, e: e["runs"][0].update(id=True), "`id` missing or of the wrong kind")
+        self.refused(lambda rec, e: e["runs"][0].update(conclusions="x"), "unknown field `conclusions`")
+        self.refused(lambda rec, e: e["findings"][0].update(blocks="no"), "`blocks` missing")
+        self.refused(lambda rec, e: e["commands"][0].update(why=1), "`why` is of the wrong kind")
+        self.refused(lambda rec, e: rec.update(head_sha="a" * 12), "full commit id")
+
+    def test_a_file_over_a_megabyte_is_read_too(self):
+        big = {f"repos/o/x/contents/src/a.rs?ref={HEAD}": {"type": "file", "encoding": "none", "content": "", "sha": "s"},
+               "repos/o/x/git/blobs/s": file(CODE)}
+        self.assertEqual(self.wrong(lambda rec, e: None, big), [])
+
+
+class Counts(unittest.TestCase):
+    def test_what_test_programs_say(self):
+        for text, want in ((LOG, [388, 0]), ("test result: FAILED. 3 passed; 2 failed; 0 ignored", [3, 2]),
+                           ("Ran 262 tests in 44.7s\n\nOK (skipped=1)\n", [261, 0]),
+                           ("2026-12-25T23:42:50.6Z Ran 5 tests in 1s\n2026-12-25T23:42:50.6Z \n"
+                            "2026-12-25T23:42:50.6Z FAILED (failures=1, errors=2)", [2, 3]),
+                           ("🎉 603 tests passed.", [603, 0]), ("❌ 600 tests passed, 3 failed.", [600, 3]),
+                           ("      Tests  2 failed | 214 passed (216)", [214, 2]),
+                           ("\x1b[2m      Tests \x1b[22m \x1b[1m\x1b[32m214 passed\x1b[39m\x1b[22m (214)", [214, 0]),
+                           ("built in 3 s", None)):
+            self.assertEqual(r.counts(text), want, text)
+
+
+class Commands(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        env = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"} | {
+            f"GIT_{who}_{what}": "t" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
+        patch = mock.patch.dict(os.environ, env)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(os.chdir, os.getcwd())
+        (self.dir / "repo").mkdir()
+        os.chdir(self.dir / "repo")
+        subprocess.run("git init -q -b main && echo 1 > a && git add a && git commit -qm x && git update-ref refs/base HEAD",
+                       shell=True, check=True)
+
+    def main(self, *args):
+        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with contextlib.redirect_stdout(out):
+            code = r.main(list(args))
+        out.flush()
+        return code, out.buffer.getvalue().decode()
+
+    def test_a_new_record_holds_what_github_knows(self):
+        listing = {f"repos/o/x/actions/runs?head_sha={HEAD}": {"workflow_runs": [
+            {"id": 51000000001, "name": "ci", "conclusion": "success"}, {"id": 5, "name": "review-gate", "conclusion": "success"},
+            {"id": 6, "name": "slow", "conclusion": None}]}}
+        with fake(listing):
+            self.assertEqual(self.main("new", "--repo", "o/x", "--pr", "7", "--reviewer", "session_1", "--same-session",
+                                       "--dir", str(self.dir))[0], 0)
+        path = self.dir / f"o-x-7-{HEAD[:12]}-same-session.json"
+        self.assertIn('"test": [388, 0]', path.read_text())
+        rec = json.loads(path.read_text())
+        self.assertEqual(rec["evidence"]["runs"], TRUE["evidence"]["runs"])
+        with fake():
+            self.assertTrue(r.problems(rec))  # no verdict yet
+            self.assertEqual(r.problems(rec | {"result": "pass", "notes": "read it"}), [])
+
+    def test_a_command_is_written_down_as_it_went(self):
+        path = self.dir / "rec.json"
+        path.write_text(json.dumps(TRUE))
+        code, out = self.main("run", "--file", str(path), "--", sys.executable, "-c",
+                              "print('test result: ok. 4 passed; 0 failed'); print('x' * 9000)")
+        self.assertEqual(code, 0)
+        self.assertIn("4 passed", out)
+        (Path("a")).write_text("2")
+        code, _ = self.main("run", "--file", str(path), "--why", "older", "--", sys.executable, "-c",
+                            "import sys; print('no', file=sys.stderr); sys.exit(3)")
+        self.assertEqual(code, 3)
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        first, second = json.loads(path.read_text())["evidence"]["commands"][1:]
+        self.assertEqual((first["exit"], first["tests"], first["head_sha"], first.get("changed")), (0, [4, 0], head, None))
+        self.assertEqual(r.counts(first["said"]), [4, 0])
+        self.assertEqual((second["exit"], second["tests"], second["said"], second["changed"], second["why"]),
+                         (3, None, "no", ["a"], "older"))
+
+    def test_only_records_this_change_adds_are_checked_in_ci(self):
+        folder = Path(r.review_gate.APPROVALS)
+        folder.mkdir(parents=True)
+        false = copy.deepcopy(TRUE)
+        false["evidence"]["runs"][0]["tests"] = {"test": [9999, 0]}
+        before = {k: v for k, v in TRUE.items() if k != "evidence"}
+
+        def add(name, rec):
+            (folder / name).write_text(json.dumps(rec))
+            subprocess.run("git add -A && git commit -qm x", shell=True, check=True)
+        add("was-there.json", false)
+        subprocess.run(["git", "update-ref", "refs/base", "HEAD"], check=True)
+        add("old.json", before | {"reviewed_at": "2026-12-27T23:59:59Z"})
+        with fake():
+            self.assertEqual(self.main("check", "--added", "refs/base")[0], 0)
+            # Whoever writes one now has the tool.
+            self.assertEqual(self.main("check", str(folder / "old.json"))[0], 1)
+            add("late.json", before)
+            code, out = self.main("check", "--added", "refs/base")
+            self.assertEqual(code, 1)
+            self.assertIn("late.json\n  - no `evidence`", out)
+            subprocess.run(["git", "update-ref", "refs/base", "HEAD"], check=True)
+            add("false.json", false)
+            code, out = self.main("check", "--added", "refs/base")
+        self.assertEqual((code, out.count("ok  "), out.count("WRONG  false.json")), (1, 0, 1), out)
+
+    def test_no_answer_is_no_pass(self):
+        path = self.dir / "rec.json"
+        path.write_text(json.dumps(TRUE))
+        with fake(down=True):
+            code, out = self.main("check", str(path))
+        self.assertEqual(code, 1)
+        self.assertIn("try again", out)
+        path.write_text("{")
+        self.assertEqual(self.main("check", str(path))[0], 1)
+
+
+class Delta(unittest.TestCase):
+    """What is left to read once a reviewed commit and main are left out."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        self.git("init", "-q", "-b", "main")
+        self.commit(a="1\n2\n3\n4\n5\n6\n7\n8\n9\n", doc="one\n")
+        self.git("checkout", "-qb", "pr")
+        self.reviewed = self.commit(a="1\n2\n3\n4\n5\n6\n7\n8\n9 pr\n", doc="one, pr\n")
+        self.git("checkout", "-q", "main")
+
+    def git(self, *args, ok=True):
+        r = subprocess.run(["git", "-C", self.dir, "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                           capture_output=True, text=True)
+        self.assertTrue(r.returncode == 0 or not ok, r.stderr)
+        return r.stdout.strip()
+
+    def commit(self, **files):
+        for name, text in files.items():
+            (Path(self.dir) / name).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        return self.git("rev-parse", "HEAD")
+
+    def left(self):
+        return r.beyond_main(self.dir, self.reviewed, self.git("rev-parse", "pr"), "main")
+
+    def join(self):
+        self.git("checkout", "-q", "pr")
+        self.git("merge", "-q", "--no-edit", "main", ok=False)
+
+    def test_main_alone_leaves_nothing(self):
+        self.commit(a="1 main\n2\n3\n4\n5\n6\n7\n8\n9\n", b="new on main\n")
+        self.join()
+        self.assertEqual(self.left(), "")
+
+    def test_later_work_is_all_that_is_shown(self):
+        self.commit(b="new on main\n")
+        self.join()
+        self.commit(a="1\n2 later\n3\n4\n5\n6\n7\n8\n9 pr\n")
+        self.assertIn("+2 later", self.left())
+        self.assertNotIn("new on main", self.left())
+        self.assertNotIn("9 pr\n+", self.left())
+
+    def test_a_resolved_conflict_is_shown(self):
+        self.commit(doc="one, main\n")
+        self.join()
+        self.commit(doc="one, pr and main\n")
+        self.assertIn("+one, pr and main", self.left())
+        self.assertNotIn("+9 pr", self.left())
+
+    def test_an_edit_slipped_into_a_merge_is_shown(self):
+        self.commit(b="new on main\n")
+        self.git("checkout", "-q", "pr")
+        self.git("merge", "-q", "--no-commit", "main")
+        self.commit(c="slipped in\n")
+        self.assertIn("+slipped in", self.left())
+
+    def test_rewritten_history_is_not_guessed_at(self):
+        self.git("branch", "-qf", "pr", "main")
+        with self.assertRaisesRegex(SystemExit, "read the whole change"):
+            self.left()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -21,12 +21,18 @@ would count you as its author. The author does that.
 each key new line in turn, see a test fail, put it back. A break that no test
 catches is a finding.
 
-A finding has a failing test or a concrete input that goes wrong; a suspicion
-is a question. Put the test in your report as a fenced block with its path, so
-the author can add it. A hole that people can reach on `main` today stays
-out of public records until its fix is live
-([security.md](security.md#a-hole-in-our-code)). Say what you ran and what you couldn't. "nit:" marks
-what may be skipped.
+A finding has a failing test or a concrete input that goes wrong, a place and a
+quote from it; a suspicion is a question. **It blocks** when it is a bug
+someone can meet, lost data, a hole, a false claim in the PR, a check that got
+weaker, or a new guard that no test notices when it breaks. Everything else is
+listed and doesn't hold the merge: no new round for it.
+
+Put the test in your report as a fenced block with its path, so the author can
+add it. A hole that people can reach on `main` today stays out of public
+records until its fix is live ([security.md](security.md#a-hole-in-our-code)).
+Run commands through `tools/review_record.py run`, so that the record holds
+what really happened, and say what you didn't check. In a later round read only
+what `tools/review_record.py delta` shows.
 
 On a PR that removes instructions or rules, account for each removed line:
 still said elsewhere, enforced by a tool, or no longer needed. A limit that

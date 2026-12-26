@@ -415,6 +415,106 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.main("check", str(path))[0], 1)
 
 
+class Sabotage(unittest.TestCase):
+    """On a small repository of its own, with real test runs."""
+
+    CODE = "def big(n):\n    return n > 10\n\n\ndef odd(n):\n    return n % 2 == 1\n"
+    TESTS = ("import unittest\nfrom a import big\n\n\nclass T(unittest.TestCase):\n"
+             "    def test_big(self):\n        self.assertTrue(big(11))\n        self.assertFalse(big(10))\n")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        (self.repo / "a.py").write_text(self.CODE)
+        (self.repo / "test_a.py").write_text(self.TESTS)
+        for c in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *c], cwd=self.repo, check=True)
+        self.record = self.tmp / "r.json"
+        self.record.write_text(json.dumps(TRUE | {"notes": "Read it.", "evidence": TRUE["evidence"] | {"commands": []}}))
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.repo)
+
+    def go(self, *breaks, command=(sys.executable, "-B", "-m", "unittest", "test_a"), more=()):
+        plan = self.tmp / "plan.json"
+        plan.write_text(json.dumps([dict(zip(("what", "file", "old", "new", "run"), b)) for b in breaks]))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = r.main(["sabotage", "--file", str(self.record), "--plan", str(plan), *more, "--", *command])
+        self.out = out.getvalue()
+        return code, json.loads(self.record.read_text())
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.repo, capture_output=True, text=True, check=True).stdout
+
+    def test_each_break_is_told_with_the_test_that_caught_it(self):
+        for jobs in ("1", "3"):
+            with self.subTest(jobs=jobs):
+                self.setUp()
+                code, rec = self.go(("the limit moves", "a.py", "n > 10", "n > 9"), ("odd is even", "a.py", "== 1", "== 0"),
+                                    ("it is no Python", "a.py", "def big(n):", "def big(n"), more=("--jobs", jobs))
+                self.assertEqual(code, 1)
+                self.assertIn("- the limit moves -> test_big\n", rec["notes"])
+                self.assertIn("- odd is even -> no test (NOT CAUGHT)", rec["notes"])
+                self.assertIn("1 of 3 breaks caught", self.out)
+                whole, *each = rec["evidence"]["commands"]
+                self.assertEqual((whole["exit"], whole["tests"], "changed" in whole), (0, [1, 0], False))
+                self.assertEqual([c["changed"] for c in each], [["a.py"]] * 3)
+                self.assertEqual([c["exit"] for c in each][:2], [1, 0])
+                self.assertTrue(rec["notes"].startswith("Read it."))
+                self.assertEqual(r.shape(rec["evidence"]), [])
+                # The checkout and its list of copies are as they were.
+                self.assertEqual((self.git("status", "--porcelain"), self.git("worktree", "list").count("\n")), ("", 1))
+
+    def test_a_break_is_undone_before_the_next(self):
+        two = [(f"no {n}", "a.py", "n > 10", f"n > {n}") for n in (8, 9)]
+        code, rec = self.go(*two, ("a word", "a.py", "def odd(n)", "def odd(m, n=0)"))
+        self.assertEqual([c["exit"] for c in rec["evidence"]["commands"]], [0, 1, 1, 0])
+
+    def test_a_break_that_builds_nothing_is_no_proof(self):
+        self.assertEqual(r.verdict(101, None, "error: could not compile `x`")[0], "void")
+        self.assertEqual(r.verdict(1, [3, 0], "")[0], "void")
+        self.assertEqual(r.verdict(0, [3, 0], "")[0], "missed")
+        self.assertEqual(r.verdict(1, [3, 1], ""), ("caught", "a test"))
+
+    def test_a_command_that_proves_nothing_is_refused(self):
+        one = ("the limit moves", "a.py", "n > 10", "n > 9")
+        for command in ((sys.executable, "-c", "print('fine')"), (sys.executable, "-m", "unittest", "test_none")):
+            with self.subTest(command), self.assertRaisesRegex(SystemExit, "breaks prove nothing"):
+                self.go(one, command=command)
+        self.assertEqual(json.loads(self.record.read_text())["evidence"]["commands"], [])
+
+    def test_a_break_has_to_be_a_break(self):
+        for b, why in ((("x", "a.py", "not there", ""), "0 times"), (("x", "a.py", "return", ""), "2 times"),
+                       (("x", "a.py", "n > 10", "n > 10"), "differ"), (("x", "b.py", "a", "b"), "no file"),
+                       (("x", "../r.json", "Read", "b"), "no file"), ((" ", "a.py", "n > 10", "b"), "what")):
+            with self.subTest(b), self.assertRaisesRegex(SystemExit, why):
+                self.go(b)
+
+    def test_a_break_that_hangs_was_noticed(self):
+        code, rec = self.go(("it never ends", "a.py", "return n > 10", "while True: pass"), more=("--limit", "3"))
+        self.assertEqual((code, rec["evidence"]["commands"][1]["exit"]), (0, 124))
+        self.assertIn("it never ends -> no end after 3 s", rec["notes"])
+
+    def test_a_break_can_have_a_command_of_its_own(self):
+        own = f"{sys.executable} -B -m unittest -v test_a.T.test_big"
+        code, rec = self.go(("the limit moves", "a.py", "n > 10", "n > 9", own), ("again", "a.py", "n > 10", "n > 8"))
+        self.assertEqual((code, len(rec["evidence"]["commands"])), (0, 4))
+        self.assertIn("test_a.T.test_big", rec["evidence"]["commands"][2]["run"])
+
+    def test_the_names_of_tests_that_failed(self):
+        self.assertEqual(r.failing(
+            "test a::b ... ok\ntest a::c ... FAILED\ntest crates/x/tests/y.rs z::d ... FAILED (0.1s): exit\n"
+            "test e - should panic ... FAILED\nFAIL: test_f (m.T.test_f)\nERROR: test_g (m.T.test_g) (n=1)\n"
+            " FAIL  src/a.test.ts > adds > one\n00:03 +1 -1: the screen shows it [E]\n"),
+            ["a::c", "z::d", "e", "test_f", "test_g", "src/a.test.ts > adds > one", "the screen shows it"])
+        self.assertEqual(r.failing(
+            "failures:\n\n---- t::a stdout ----\ntest other ... FAILED\n\nfailures:\n    t::a\n    t::b\n\n"
+            "test result: FAILED. 1 passed; 2 failed; 0 ignored\n"), ["t::a", "t::b"])
+
+
 class Delta(unittest.TestCase):
     """What is left to read once a reviewed commit and main are left out."""
 

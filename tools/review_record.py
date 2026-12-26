@@ -3,6 +3,7 @@ See standards/review-before-merge.md.
 
     python3 tools/review_record.py new --repo ROMAGroup/X --pr 12 [--same-session]
     python3 tools/review_record.py run --file <record.json> [--why TEXT] -- cargo test
+    python3 tools/review_record.py sabotage --file <record.json> --plan <breaks.json> [--jobs N] -- cargo test -p x
     python3 tools/review_record.py check <record.json>...
     python3 tools/review_record.py delta --repo ROMAGroup/X --pr 12   # in a checkout of X
     python3 tools/review_record.py check --added origin/main   # AgentEvals' CI
@@ -11,6 +12,14 @@ See standards/review-before-merge.md.
 how they ended and how many tests passed. `run` runs a command and adds what
 came of it, so nobody types a result by hand. What is left to write is the
 verdict, the notes and the findings.
+
+`sabotage` breaks the change in every way the plan lists, one at a time, runs
+the command on each, and writes which test caught it, or that none did, into the
+evidence and the notes. The plan is a list of {"what": in your words, "file",
+"old": text that is there once, "new"}, and "run" where one break has a command
+of its own. It works on copies of the head, never in your checkout. A break that
+doesn't build, or a command that doesn't pass on the unbroken head, proves
+nothing, and it says so.
 
 `delta` is what a later round reads: everything the head has that the reviewed
 commit and `main` together don't explain, a conflict's resolution included.
@@ -46,9 +55,12 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
@@ -93,6 +105,12 @@ CARGO = re.compile(r"test result: \w+\. (\d+) passed; (\d+) failed")
 UNITTEST = re.compile(r"^(?:\S+Z )?Ran (\d+) tests? in .*?^(?:\S+Z )?(OK|FAILED)(?: \((.*?)\))?", re.M | re.S)
 FLUTTER = re.compile(r"(\d+) tests? passed(?:, (\d+) failed)?")
 VITEST = re.compile(r"^(?:\S+Z )?\s*Tests\s+(?:(\d+) failed \| )?(\d+) passed", re.M)
+# How they name a test that failed.
+FAILED = (re.compile(r"^(?:\S+Z )?test (?:\S+ )?(\S+)(?: - should panic)? \.\.\. FAILED", re.M),
+          re.compile(r"^(?:\S+Z )?(?:FAIL|ERROR): (\w+) \(", re.M),
+          re.compile(r"^(?:\S+Z )?\s*(?:FAIL|×)\s+(\S.*? > .*?)(?: \d+ms)?$", re.M),
+          re.compile(r"^(?:\S+Z )?\d+:\d+ \+\d+(?: ~\d+)? -\d+: (.+) \[E\]$", re.M))
+CARGO_LIST = re.compile(r"^failures:\n((?:    \S+\n)+)\ntest result: FAILED", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -123,6 +141,39 @@ def for_everyone(text):
         if len(folder) > 1:
             text = text.replace(folder, short)
     return HOME.sub("~", SECRET.sub("<cut>", text))
+
+
+def what_it_said(raw):
+    """The tests a command's output counts, what of it is kept, and all of it."""
+    # Keys go before anything is shortened: half a key is no longer recognised.
+    text = ANSI.sub("", raw.decode("utf-8", "replace")).replace("\r", "\n")
+    n, text = counts(text), for_everyone(text)
+    # What the counts come from is kept, however much is said after it.
+    if n:
+        kept = "\n".join(m[0] for r in (CARGO, UNITTEST, VITEST, FLUTTER) for m in r.finditer(text))
+        kept = kept if counts(kept) == n and len(kept) <= SAID else f"test result: ok. {n[0]} passed; {n[1]} failed (added up)"
+    else:
+        kept = "\n".join(ln for ln in text.splitlines() if ln.strip())[-SAID:]
+    return n, kept, text
+
+
+def failing(text):
+    """The names of the tests that failed, as their programs say them."""
+    # Cargo lists them at the end. Before that comes what the tests said, which
+    # for a test of a test runner is full of others' names.
+    names = [n for m in CARGO_LIST.finditer(text) for n in m[1].split()]
+    names = names or [m[1] for r in FAILED for m in r.finditer(text)]
+    return list(dict.fromkeys(names))
+
+
+def verdict(exit_code, tests, text):
+    """How a break went: caught (with the tests that did), missed or void."""
+    if exit_code == 0:
+        return "missed", "no test"
+    if not tests or not tests[1]:
+        return "void", "it broke the build or the run, so no test judged it"
+    names = failing(text)
+    return "caught", ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "") or "a test"
 
 
 def shape(evidence):
@@ -401,16 +452,7 @@ def run(a):
             said += some
             sys.stdout.buffer.write(some)
             sys.stdout.flush()
-    # Keys go before anything is shortened: half a key is no longer recognised.
-    text = ANSI.sub("", said.decode("utf-8", "replace")).replace("\r", "\n")
-    n, text = counts(text), for_everyone(text)
-    # What the counts come from is kept, however much is said after it.
-    lines = [ln for ln in text.splitlines() if ln.strip()]
-    if n:
-        kept = "\n".join(m[0] for r in (CARGO, UNITTEST, VITEST, FLUTTER) for m in r.finditer(text))
-        kept = kept if counts(kept) == n and len(kept) <= SAID else f"test result: ok. {n[0]} passed; {n[1]} failed (added up)"
-    else:
-        kept = "\n".join(lines)[-SAID:]
+    n, kept, _ = what_it_said(said)
     rec = json.loads(path.read_text(encoding="utf-8"))
     done = {"run": for_everyone(shlex.join(command)), "head_sha": head, "exit": p.returncode, "tests": n,
             "said": kept}
@@ -419,6 +461,116 @@ def run(a):
     save(path, rec)
     print(f"\nadded to {path.name}, which becomes public:\n{json.dumps(done, indent=1, ensure_ascii=False)}")
     return done["exit"]
+
+
+def broken_copy(at, one):
+    """Puts one break in the copy at `at`. Gives the file and what it held."""
+    path = (at / one["file"]).resolve()
+    if at.resolve() not in path.parents or not path.is_file():
+        raise SystemExit(f"{one['what']}: no file {one['file']} in the head")
+    was = path.read_bytes()
+    n = was.count(one["old"].encode())
+    if n != 1 or one["old"] == one["new"]:
+        raise SystemExit(f"{one['what']}: `old` is {n} times in {one['file']}, and has to be there once and differ from `new`")
+    return path, was
+
+
+def sabotage(a):
+    command = a.command[1:] if a.command[:1] == ["--"] else a.command
+    plan = json.loads(Path(a.plan).read_text(encoding="utf-8"))
+    for one in plan:
+        if not isinstance(one, dict) or not all(isinstance(one.get(k), str) for k in ("what", "file", "old", "new")):
+            raise SystemExit("the plan is a list of objects with what, file, old and new")
+        if not one["what"].strip():
+            raise SystemExit("a break needs a `what`")
+    if not plan or not command:
+        raise SystemExit("no breaks in the plan, or no command after --")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    inside = subprocess.run(["git", "rev-parse", "--show-prefix"], capture_output=True, text=True, check=True).stdout.strip()
+
+    def go(at, cmd, env):
+        began = time.monotonic()
+        with tempfile.TemporaryFile() as out:
+            p = subprocess.Popen(cmd, cwd=at / inside, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                 stderr=subprocess.STDOUT, start_new_session=True)
+            late = False
+            try:
+                p.wait(a.limit)
+            except subprocess.TimeoutExpired:
+                late = True
+            # What it started goes with it.
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            p.wait()
+            out.seek(0)
+            raw = out.read()
+        return "late" if late else p.returncode, *what_it_said(raw), time.monotonic() - began
+
+    def entry(what, one, code, n, kept):
+        name = f"{what}: {shlex.join(one)}" if what else shlex.join(one)
+        return {"run": for_everyone(name), "head_sha": head, "exit": code, "tests": n, "said": kept}
+
+    jobs = max(1, min(a.jobs, len(plan)))
+    commands = list(dict.fromkeys(tuple(shlex.split(one["run"])) if one.get("run") else tuple(command) for one in plan))
+    done, copies = [None] * len(plan), []
+    with tempfile.TemporaryDirectory(prefix="sabotage-") as tmp:
+        try:
+            for i in range(jobs):
+                at = Path(tmp) / str(i)
+                subprocess.run(["git", "worktree", "add", "-q", "--detach", str(at), head], check=True)
+                env = dict(os.environ)
+                # Two builds in one folder wait for each other.
+                if jobs > 1 or "CARGO_TARGET_DIR" not in env:
+                    env["CARGO_TARGET_DIR"] = str(Path(env.get("CARGO_TARGET_DIR", Path(tmp) / "target")) / f"sabotage-{i}")
+                copies.append((at, env))
+            for one in plan:
+                broken_copy(copies[0][0], one)  # all of them can be made, before the first runs
+            whole = []
+            for cmd in commands:
+                code, n, kept, _, secs = go(copies[0][0], cmd, copies[0][1])
+                print(f"unbroken: {shlex.join(cmd)}: exit {code}, {n} ({secs:.0f} s)", flush=True)
+                if code != 0 or not n or not n[0] or n[1]:
+                    raise SystemExit(f"it doesn't pass on the unbroken head, so breaks prove nothing:\n{kept}")
+                whole.append(entry("", cmd, code, n, kept))
+            todo = iter(enumerate(plan))
+            lock = threading.Lock()
+
+            def work(copy):
+                at, env = copy
+                while True:
+                    with lock:
+                        i, one = next(todo, (None, None))
+                    if one is None:
+                        return
+                    path, was = broken_copy(at, one)
+                    path.write_bytes(was.replace(one["old"].encode(), one["new"].encode()))
+                    try:
+                        cmd = shlex.split(one["run"]) if one.get("run") else command
+                        code, n, kept, text, secs = go(at, cmd, env)
+                    finally:
+                        path.write_bytes(was)
+                    # A test that hangs where it passed before has noticed.
+                    how, by = ("caught", f"no end after {a.limit} s") if code == "late" else verdict(code, n, text)
+                    code = 124 if code == "late" else code
+                    done[i] = (how, by, entry(f"with the break \"{one['what']}\"", cmd, code, n, kept) | {"changed": [one["file"]]})
+                    print(f"{how}: {one['what']} -> {by} ({secs:.0f} s)", flush=True)
+            with ThreadPoolExecutor(jobs) as pool:
+                list(pool.map(work, copies))
+        finally:
+            for at, _ in copies:
+                subprocess.run(["git", "worktree", "remove", "--force", str(at)], capture_output=True)
+            subprocess.run(["git", "worktree", "prune"], capture_output=True)
+    path = Path(a.file)
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    rec["evidence"]["commands"] += whole + [e for _, _, e in done]
+    lines = [f"- {one['what']} -> {by}" + (" (NOT CAUGHT)" if how == "missed" else "") for one, (how, by, _) in zip(plan, done)]
+    rec["notes"] = for_everyone(rec["notes"].rstrip() + "\n\nSabotage, by `review_record.py sabotage`:\n" + "\n".join(lines)).lstrip()
+    save(path, rec)
+    bad = [one["what"] for one, (how, _, _) in zip(plan, done) if how != "caught"]
+    print(f"\n{len(plan) - len(bad)} of {len(plan)} breaks caught; added to {path.name}, which becomes public")
+    return 1 if bad else 0
 
 
 def check(a):
@@ -492,6 +644,12 @@ def main(argv=None):
     r.add_argument("--file", required=True)
     r.add_argument("--why", help="why a run on another commit than the head counts")
     r.add_argument("command", nargs=argparse.REMAINDER)
+    b = sub.add_parser("sabotage")
+    b.add_argument("--file", required=True)
+    b.add_argument("--plan", required=True, help="a JSON list of breaks: what, file, old, new")
+    b.add_argument("--jobs", type=int, default=1, help="breaks tried at the same time, each with a build of its own")
+    b.add_argument("--limit", type=int, default=900, help="seconds for one run")
+    b.add_argument("command", nargs=argparse.REMAINDER)
     c = sub.add_parser("check")
     c.add_argument("files", nargs="*")
     c.add_argument("--added", metavar="REF", help="also every record added since this commit")
@@ -501,7 +659,7 @@ def main(argv=None):
     d.add_argument("--since", help="the commit reviewed (default: the newest record's)")
     d.add_argument("--git", default=".", help="a checkout of the repo")
     a = ap.parse_args(argv)
-    return {"new": new, "run": run, "check": check, "delta": delta}[a.cmd](a)
+    return {"new": new, "run": run, "sabotage": sabotage, "check": check, "delta": delta}[a.cmd](a)
 
 
 if __name__ == "__main__":

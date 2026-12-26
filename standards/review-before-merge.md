@@ -43,10 +43,14 @@ A file in AgentEvals `reviews/approvals/`. `tools/review_record.py` makes it:
   call your own review independent.
 - `run --file <file> -- <command>` runs a command, adds what came of it and
   shows you what will be public.
+- `sabotage --file <file> --plan <breaks.json> -- <command>` tries each break of
+  a list on copies of the head and adds `break -> test that caught it` to the
+  notes. `--jobs` tries several at once; a `CARGO_TARGET_DIR` of its own, kept
+  between reviews, saves most of the build.
 - By hand: `result` (`pass` or `changes-requested`), the findings, what was
-  `not_checked`, and `notes`: what each round found, each sabotage as
-  `change -> failing test`. A hole still open on `main` in something running
-  stays out until its fix is live ([security.md](security.md#a-hole-in-our-code)).
+  `not_checked`, and `notes`: what each round found. A hole still open on
+  `main` in something running stays out until its fix is live
+  ([security.md](security.md#a-hole-in-our-code)).
 - `check <file>` compares every claim with GitHub: runs, counts, places,
   quotes. A record that fails it isn't merged. From 2026-12-28 every record
   needs its `evidence`.

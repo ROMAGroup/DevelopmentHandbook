@@ -5,8 +5,8 @@
 Runs as the last job of a workflow (.github/workflows/ci-budget.yml). It reads
 this run's jobs from the GitHub API and:
 - fails if any job ran longer than --max-job-seconds,
-- fails if the run took longer than --max-run-seconds, counting only the
-  time when at least one job was running,
+- fails if the run would take longer than --max-run-seconds with a machine
+  free for every job: its longest chain of jobs that waited for each other,
 - fails if a job other than this one is still running, because a job that is
   not in this job's `needs` would escape the budget,
 - fails if a job it needs failed, timed out or was cancelled, because this
@@ -31,12 +31,13 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 
 SELF = "ci-budget"  # the job name in .github/workflows/ci-budget.yml
 BASELINE_RUNS = 5
 SLOWER_RATIO = 2.0  # warn when a job takes this many times its usual time...
 SLOWER_SECONDS = 30  # ...and at least this many seconds more
+CREATED_LATE = 5  # seconds
 API_TRIES = 3
 FAILED = ("failure", "timed_out", "cancelled")  # job conclusions that fail the run
 # What a flaky connection raises (URLError and timeouts are OSErrors).
@@ -101,6 +102,32 @@ def busy_seconds(spans: list[tuple[str, str]]) -> float:
     return max(0.0, total)
 
 
+def chain_seconds(jobs: list[dict]) -> float:
+    """Seconds the run takes when no job waits for a runner: its longest chain
+    of jobs that each needed the one before. On busy machines jobs start
+    minutes apart, and all of that was counted: SourceControl's `main` failed
+    at 605s on 2026-12-26 with 13 jobs of 208s at most, none needing another.
+
+    GitHub creates a job when the last one it needs has ended, so a job may
+    have needed every job that ended by then. That can only count too much:
+    CREATED_LATE leaves room for clocks that differ by a second or two."""
+    parse = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
+    ended = []  # (when it ended, the seconds of its chain)
+    for job in sorted(jobs, key=lambda j: parse(j["start"])):
+        created = parse(job["created"]) + timedelta(seconds=CREATED_LATE)
+        before = max((s for end, s in ended if end <= created), default=0.0)
+        ended.append((parse(job["end"]), before + job["seconds"]))
+    return max((s for _, s in ended), default=0.0)
+
+
+def run_seconds(jobs: list[dict]) -> float:
+    """What the run took, without waiting for a runner. Never more than the
+    time with a job running, which also stands in when GitHub doesn't say
+    when each job was created."""
+    busy = busy_seconds([(j["start"], j["end"]) for j in jobs])
+    return min(busy, chain_seconds(jobs)) if all(j["created"] for j in jobs) else busy
+
+
 def this_attempt(jobs: list[dict], attempt: int | None) -> list[dict]:
     """Every job but this one, leaving out jobs carried over from an earlier
     attempt of the run (that attempt already checked them)."""
@@ -144,6 +171,7 @@ def measure(jobs: list[dict], attempt: int | None = None) -> tuple[list[dict], l
             "seconds": secs,
             "start": job["started_at"],
             "end": job["completed_at"],
+            "created": job.get("created_at"),
             "slowest": max(steps, default=(0.0, ""), key=lambda s: s[0]),
         })
     return done, running
@@ -198,10 +226,10 @@ def evaluate(jobs, baseline, max_job: float, max_run: float, attempt: int | None
         rows.append((name, secs, base, f"{step_name} ({step_secs:.0f}s)" if step_name else ""))
     total = None
     if done:
-        total = busy_seconds([(j["start"], j["end"]) for j in done])
+        total = run_seconds(done)
         if total > max_run:
             errors.append(
-                f"the run took {total:.0f}s with at least one job running, "
+                f"the run took {total:.0f}s, waiting for a runner not counted, "
                 f"over the {max_run:.0f}s budget."
             )
     return errors, warnings, rows, total

@@ -73,6 +73,29 @@ def fake(answers=None, down=False):
     return mock.patch.object(r, "gh", gh)
 
 
+class Asking(unittest.TestCase):
+    def ask(self, raw, *answers):
+        """(what `gh` gives back, the arguments of each call)."""
+        done = [subprocess.CompletedProcess([], code, out, err) for code, out, err in answers]
+        with mock.patch.object(r.subprocess, "run", side_effect=done) as run:
+            try:
+                got = r.gh("some/logs", raw=raw)
+            except r.Unreadable as e:
+                got = e
+        return got, [c.args[0][2:] for c in run.call_args_list]
+
+    def test_a_log_with_colours_is_read_by_a_newer_gh_too(self):
+        no = (1, b"", b"the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway")
+        log = b"\x1b[32mtest result: ok. 7 passed; 0 failed\x1b[0m"
+        got, calls = self.ask(True, no, (0, log, b""))
+        self.assertEqual((r.counts(got), calls), ([7, 0], [["some/logs"], ["--allow-escape-sequences", "some/logs"]]))
+        # An older one doesn't know the flag, so it isn't asked with it.
+        self.assertEqual(self.ask(True, (1, b"", b"HTTP 502"), (0, log, b""))[1], [["some/logs"]] * 2)
+        got, calls = self.ask(False, no, no, no)
+        self.assertIsInstance(got, r.Unreadable)
+        self.assertEqual(calls, [["some/logs"]] * 3)
+
+
 class FalseRecords(unittest.TestCase):
     def wrong(self, change, answers=None):
         """The problems found once `change` made the true record false."""

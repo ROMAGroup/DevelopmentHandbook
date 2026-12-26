@@ -13,21 +13,20 @@ at, written by capable models with green CI.
    wasn't, and `Affects: <Repo>` if another repo is touched. Put
    `Claude-Session: https://claude.ai/code/<session id>` in the description
    and every commit; without it nothing merges.
-2. **Have it reviewed.** Start a subagent with fresh context. Give it the PR
+2. **Have it reviewed.** Start a subagent with fresh context, not a session
+   that has done other work: each step re-reads all of it. Give it the PR
    link, [code-review.md](code-review.md) and any earlier records, not your
    reasoning. It reports and never edits your branch.
-3. **Fix what it finds**, push, and have the new head reviewed: earlier
-   failing tests first, then what changed. Drop a finding only with evidence,
-   in the notes.
-4. **Record the verdict** (below) and start the gate on the PR's repo:
-   `gh api -X POST repos/ROMAGroup/<r>/actions/workflows/review-gate.yml/dispatches -f ref=main`
-   (the handbook's own is `gate.yml`).
-5. **Merge**, once every open comment is acted on or answered, from a handbook
-   checkout:
-   `python3 tools/merge_pr.py --repo ROMAGroup/<r> --pr <n>`. It
-   squash-merges and deletes the branch, or says which rule fails. If the
-   branch is behind, merge `main` in; if there is a conflict, resolve it that
-   way too, never with a rebase of a shared branch.
+3. **Fix what blocks**, push, and have the new head reviewed: earlier failing
+   tests first, then only what `review_record.py delta` shows. Drop a finding
+   only with evidence, in the notes.
+4. **Record and merge** in one command, from a handbook checkout, once every
+   open comment is acted on or answered:
+   `python3 tools/merge_pr.py --repo ROMAGroup/<r> --pr <n> --record <file>`.
+   It checks the record, merges it into AgentEvals, starts the gate, and
+   squash-merges the PR, or says which rule fails. Run again, it goes on where
+   it stopped. If the branch is behind, merge `main` in; that keeps the pass.
+   A conflict is resolved that way too, never with a rebase of a shared branch.
 
 Merge no other way, auto-merge and GitHub's own button included: agents use an
 admin account that GitHub lets past some repos' rules. If `main` breaks after
@@ -38,25 +37,24 @@ Can't start a subagent, or your one AgentEvals branch holds the PR itself, so
 the record has no branch to go on? Ask another session for the review.
 
 ## The record
-One file in AgentEvals `reviews/approvals/`, by its own PR there, which you
-merge: a PR that only adds files under `reviews/` is the review and needs none.
-`merge_pr.py` brings such a PR up to date itself and waits for its checks.
-Name: `<owner>-<repo>-<pr>-<sha12>-same-session.json`, lower case; another
-session's review leaves out `-same-session`.
-`{"schema": "roma.review-approval/1", "repo", "pr", "head_sha",
-"reviewer", "reviewed_at", "result": "pass" | "changes-requested",
-"notes", "review_kind": "same-session"}`
-- `pr` is a number, `head_sha` all 40 characters, or the gate ignores the file.
-- `reviewer` is the session id. `review_kind` is `same-session` when that
-  session wrote any of the PR, and absent otherwise. Never call your own
-  review independent.
-- `notes`: what was run and found in every round, each sabotage as
+A file in AgentEvals `reviews/approvals/`. `tools/review_record.py` makes it:
+- `new --repo ROMAGroup/<r> --pr <n>` fills in the head, its CI runs and their
+  test counts; `--same-session` when your session wrote any of the PR. Never
+  call your own review independent.
+- `run --file <file> -- <command>` runs a command, adds what came of it and
+  shows you what will be public.
+- By hand: `result` (`pass` or `changes-requested`), the findings, what was
+  `not_checked`, and `notes`: what each round found, each sabotage as
   `change -> failing test`. A hole still open on `main` in something running
   stays out until its fix is live ([security.md](security.md#a-hole-in-our-code)).
+- `check <file>` compares every claim with GitHub: runs, counts, places,
+  quotes. A record that fails it isn't merged. From 2026-12-28 every record
+  needs its `evidence`.
 
 ## What the gate counts
 - A pass on the current head. Merging `main` in keeps it (the gate replays
-  the merge); any other commit, a conflict fix too, needs a new one.
+  the merge), so record as soon as the review is done; any other commit, a
+  conflict fix too, needs a new one.
 - Your own pass never clears another session's `changes-requested`. That
   lapses only when your changed lines differ: push the fix.
 - The `review-gate` status, not its job turning green.

@@ -1,9 +1,12 @@
 import base64
 import contextlib
 import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -334,8 +337,6 @@ class Main(unittest.TestCase):
     def test_the_gate_is_asked_again_from_the_records_and_posts_nothing(self):
         # gate_now() end to end but for GitHub and the clone: the refusal is
         # in AgentEvals, the status on the head is still green.
-        import json
-        from unittest import mock
         from types import SimpleNamespace as Out
         sent, clones, used = [], set(), set()
         record = {"schema": m.review_gate.SCHEMA, "repo": "ROMAGroup/X", "pr": 12, "head_sha": "a" * 40,
@@ -369,6 +370,170 @@ class Main(unittest.TestCase):
         # The head branch lives in the fork; ROMAGroup/X's own `release`
         # branch is a different branch and must survive the merge.
         self.assertEqual(self.run_main("someone/X"), [])
+
+
+class PutRecord(unittest.TestCase):
+    """--record, on a small GitHub that remembers what it is told."""
+    FILE = "reviews/approvals/romagroup-x-12-aaaaaaaaaaaa.json"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "rec.json"
+        self.write("pass")
+        self.branches = {"main": {}}  # name: {file: text} it adds to an empty main
+        self.ahead, self.prs, self.landed, self.dispatched, self.gate = {}, {}, [], [], [{"id": 1, "state": "pending"}]
+        self.wrong, self.land_code = [], 0
+
+    def write(self, result):
+        self.path.write_text(json.dumps({"repo": "ROMAGroup/X", "pr": 12, "head_sha": "a" * 40, "result": result,
+                                         "reviewer": "session_9"}))
+
+    def gh(self, *args):
+        path = [a for a in args if a.startswith("repos/")][0]
+        given = dict(a.split("=", 1) for f, a in zip(args, args[1:]) if f == "-f")
+        verb = args[1] if args[0] == "-X" else "GET"
+        missing = m.subprocess.CalledProcessError(1, "gh", "", "gh: Not Found (HTTP 404)")
+        if path == "repos/ROMAGroup/X/pulls/12":
+            return {"head": {"sha": "a" * 40, "ref": "mine"}}
+        if "/statuses" in path:
+            return [dict(s, context="review-gate") for s in self.gate]
+        if path.endswith("/dispatches"):
+            self.dispatched.append(path.split("/")[-2])
+            self.gate.append({"id": 2, "state": "success"})
+            return None
+        where, _, what = path.removeprefix("repos/ROMAGroup/AgentEvals/").partition("/")
+        if where == "contents" and verb == "PUT":
+            self.branches[given["branch"]][what] = base64.b64decode(given["content"]).decode()
+            self.message = given["message"]
+            return {}
+        if where == "contents":
+            name, branch = what.split("?ref=")
+            if name not in self.branches.get(branch, {}):
+                raise missing
+            return {"content": base64.b64encode(self.branches[branch][name].encode()).decode()}
+        if path.split("?")[0].endswith("/pulls"):
+            if verb == "POST":
+                self.prs[given["head"]] = 500
+                self.body = given["body"]
+                return {"number": 500}
+            branch = path.split(":")[-1]
+            return [{"number": self.prs[branch]}] if branch in self.prs else []
+        if where == "compare":
+            return {"ahead_by": self.ahead.get(what.split("...")[1], 0)}
+        if where == "git" and verb == "GET":
+            branch = what.removeprefix("ref/heads/")
+            if branch not in self.branches:
+                raise missing
+            return {"object": {"sha": "m"}}
+        if where == "git":  # a branch is made or moved to main
+            self.assertEqual(given["sha"], "m")
+            self.assertNotIn("force", str(args))
+            self.branches[given.get("ref", "refs/heads/" + what.split("heads/")[-1]).removeprefix("refs/heads/")] = {}
+            return {}
+        if where == "pulls" and "/files" in what:
+            return [{"filename": f, "status": "added"} for f in self.branches[next(iter(self.prs))]]
+        raise AssertionError(args)
+
+    def main(self, *more, repo="ROMAGroup/X"):
+        def land(repo, n, dry_run=False):
+            self.landed.append((repo, n))
+            return self.land_code if repo.endswith("AgentEvals") else 0
+        with mock.patch.object(m, "gh", self.gh), mock.patch.object(m, "land", land), \
+                mock.patch.object(m.review_record, "problems", lambda rec: self.wrong), \
+                mock.patch.object(m.time, "sleep", lambda s: None), \
+                mock.patch.object(sys, "argv", ["merge_pr.py", "--repo", repo, "--pr", "12", "--record", str(self.path), *more]), \
+                contextlib.redirect_stdout(io.StringIO()) as self.out:
+            return m.main()
+
+    def test_record_gate_and_merge_in_one_go(self):
+        self.assertEqual(self.main(), 0)
+        self.assertEqual(self.landed, [("ROMAGroup/AgentEvals", 500), ("ROMAGroup/X", 12)])
+        self.assertEqual(self.branches["mine"], {self.FILE: self.path.read_text()})
+        self.assertEqual(self.dispatched, ["review-gate.yml"])
+        for text in (self.message, self.body):
+            self.assertIn("Claude-Session: https://claude.ai/code/session_9", text)
+        self.assertIn("X #12 passes at aaaaaaaa", self.message)
+
+    def test_a_branch_that_was_merged_before_is_used_again(self):
+        self.branches["other"] = {"old": "x"}
+        self.assertEqual(self.main("--record-branch", "other"), 0)
+        self.assertEqual(self.branches["other"], {self.FILE: self.path.read_text()})
+
+    def test_a_record_never_goes_on_main_itself(self):
+        # A fork's pull request can come from a branch called main.
+        with self.assertRaisesRegex(SystemExit, "a branch of its own"):
+            self.main("--record-branch", "main")
+        self.assertEqual((self.branches, self.landed), ({"main": {}}, []))
+
+    def test_a_false_record_goes_nowhere(self):
+        self.wrong = ["run 5 ended failure, not success"]
+        with self.assertRaisesRegex(SystemExit, "run 5 ended failure"):
+            self.main()
+        self.assertEqual((self.branches, self.landed), ({"main": {}}, []))
+
+    def test_a_record_about_something_else_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "is about ROMAGroup/X#12, not ROMAGroup/Y#12"):
+            with mock.patch.object(self, "gh", lambda *a: {"head": {"ref": "mine"}}):
+                self.main(repo="ROMAGroup/Y")
+        self.assertEqual(self.landed, [])
+
+    def test_a_refusal_is_recorded_and_the_pr_stays_open(self):
+        self.write("changes-requested")
+        self.gate[0]["state"] = "success"  # from an earlier pass: it must turn red now
+        self.assertEqual(self.main(), 0)
+        self.assertEqual(self.landed, [("ROMAGroup/AgentEvals", 500)])
+        self.assertIn("needs changes", self.message)
+        self.assertEqual(self.dispatched, ["review-gate.yml"])
+
+    def test_other_work_on_the_branch_is_never_touched(self):
+        self.branches["mine"], self.ahead["mine"] = {"harness/a.py": "work"}, 3
+        with self.assertRaisesRegex(SystemExit, "3 commit"):
+            self.main()
+        self.prs["mine"] = 44
+        with self.assertRaisesRegex(SystemExit, "#44 is open from mine"):
+            self.main()
+        # Not even when the record is on it too.
+        self.branches["mine"][self.FILE] = self.path.read_text()
+        with self.assertRaisesRegex(SystemExit, "#44 is open from mine"):
+            self.main()
+        self.assertEqual(self.branches["mine"]["harness/a.py"], "work")
+        self.assertEqual(self.landed, [])
+
+    def test_a_second_try_goes_on_where_the_first_stopped(self):
+        self.land_code = 1
+        self.assertEqual(self.main(), 1)
+        self.assertEqual((self.landed, self.dispatched), ([("ROMAGroup/AgentEvals", 500)], []))
+        self.land_code = 0
+        self.assertEqual(self.main(), 0)  # its PR is still open
+        self.assertEqual(self.landed[-2:], [("ROMAGroup/AgentEvals", 500), ("ROMAGroup/X", 12)])
+        self.branches["main"] = self.branches.pop("mine")
+        self.prs.clear()
+        self.landed.clear()
+        self.assertEqual(self.main(), 0)  # main has the record, and the gate has said yes
+        self.assertEqual((self.landed, len(self.dispatched)), ([("ROMAGroup/X", 12)], 1))
+        self.branches["main"][self.FILE] += " "
+        with self.assertRaisesRegex(SystemExit, "never edited"):
+            self.main()
+
+    def test_a_gate_that_says_nothing_new_is_not_waited_for_forever(self):
+        clock = iter(range(0, 10_000, 100))
+        with mock.patch.object(m.time, "monotonic", lambda: next(clock)), \
+                mock.patch.object(self, "gate", mock.MagicMock(__iter__=lambda s: iter([{"id": 1, "state": "pending"}]))):
+            self.assertEqual(self.main(), 0)
+        self.assertIn("the gate said nothing new", self.out.getvalue())
+
+    def test_the_handbooks_own_gate_has_another_name(self):
+        seen = []
+
+        def gh(*args):
+            seen.append(args)
+            return {"head": {"sha": "s"}} if "/pulls/" in args[-1] else [] if "statuses" in args[-1] else None
+        clock = iter(range(0, 10_000, 100))
+        with mock.patch.object(m, "gh", gh), mock.patch.object(m.time, "sleep", lambda s: None), \
+                mock.patch.object(m.time, "monotonic", lambda: next(clock)), contextlib.redirect_stdout(io.StringIO()):
+            m.ask_gate("ROMAGroup/DevelopmentHandbook", 3, True)
+        self.assertTrue(any("/workflows/gate.yml/dispatches" in a for c in seen for a in c))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Squash-merge a PR only when every rule for merging holds.
 See standards/review-before-merge.md.
 
-    python3 tools/merge_pr.py --repo ROMAGroup/X --pr 12 [--dry-run]
+    python3 tools/merge_pr.py --repo ROMAGroup/X --pr 12 [--record <file>] [--dry-run]
 
 The only way an agent merges. GitHub does not stop a wrong merge by itself:
 agents act as an admin account, which some repos' branch rules let past
@@ -34,6 +34,12 @@ Rivet has posted nothing. Neither refuses: on 34 PRs of 2026-12-21 and 22,
 whether a test Rivet named was run.
 Then it squash-merges and deletes the branch.
 
+With `--record`, the review's record goes in first, in the same command: its
+claims are checked (review_record.py), it is merged into AgentEvals by a PR of
+its own, and the gate is started on this PR and waited for. Before, those were
+four steps in two or three sessions: a median of 8 minutes, and about 2
+million tokens in a session that did only the merging (2026-12-26).
+
 A PR that only adds review records is brought up to date by the tool itself:
 each such merge puts the others behind, so it updates the branch, waits for
 the checks and merges in one go. Pull before you push to that branch again.
@@ -41,6 +47,7 @@ Uses `gh api`; standard library only.
 """
 
 import argparse
+import base64
 import html
 import json
 import os
@@ -54,10 +61,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import review_gate  # noqa: E402
+import review_record  # noqa: E402
 
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 PASSPORT = "Rivet: Change Passport"
 WAIT, POLL = 600, 10  # seconds for a record-only PR's checks, and between looks
+GATE_WAIT = 240
 
 
 def blockers(pr: dict, checks: list, statuses: list, behind_by: int, required=()) -> list:
@@ -219,49 +228,140 @@ def unanswered(repo: str, pr: dict, checks: list) -> list:
             if not answered(n, pr.get("body") or "") and gh(f"repos/{repo}/pulls/{n}").get("state") == "open"]
 
 
+def found(path: str):
+    """What GitHub answers, or None when there is no such thing."""
+    try:
+        return gh(path)
+    except subprocess.CalledProcessError as e:
+        if "HTTP 404" in (e.stderr or ""):
+            return None
+        raise
+
+
+def put_record(path: Path, repo: str, n: int, branch: str) -> int:
+    """Opens the PR that adds the record to AgentEvals, on `branch`, and
+    returns its number; 0 when `main` has the record. Refuses with the reason."""
+    ledger = review_gate.LEDGER
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    if (rec.get("repo"), rec.get("pr")) != (repo, n):
+        raise SystemExit(f"{path.name} is about {rec.get('repo')}#{rec.get('pr')}, not {repo}#{n}")
+    wrong = review_record.problems(rec)
+    if wrong:
+        raise SystemExit("\n  - ".join([f"{path.name} says what doesn't hold:", *wrong]))
+    file = f"{review_gate.APPROVALS}/{review_record.file_name(rec)}"
+    text = path.read_bytes()
+    there = found(f"repos/{ledger}/contents/{file}?ref=main")
+    if there:
+        if base64.b64decode(there["content"]) == text:
+            return 0
+        raise SystemExit(f"{ledger} has another {file}: records are never edited")
+    main_sha = gh(f"repos/{ledger}/git/ref/heads/main")["object"]["sha"]
+    owner = ledger.split("/")[0]
+    for pr in gh(f"repos/{ledger}/pulls?state=open&head={owner}:{branch}"):
+        same = found(f"repos/{ledger}/contents/{file}?ref={branch}")
+        if same and base64.b64decode(same["content"]) == text and records_only(ledger, pr["number"]):
+            return pr["number"]  # an earlier try got this far
+        raise SystemExit(f"{ledger}#{pr['number']} is open from {branch}: merge it first, or give --record-branch")
+    if found(f"repos/{ledger}/git/ref/heads/{branch}"):
+        ahead = gh(f"repos/{ledger}/compare/main...{branch}")["ahead_by"]
+        if ahead:
+            raise SystemExit(f"{branch} in {ledger} has {ahead} commit(s) that main hasn't: give --record-branch")
+        gh("-X", "PATCH", f"repos/{ledger}/git/refs/heads/{branch}", "-f", f"sha={main_sha}")
+    else:
+        gh("-X", "POST", f"repos/{ledger}/git/refs", "-f", f"ref=refs/heads/{branch}", "-f", f"sha={main_sha}")
+    verdict = "passes" if rec["result"] == "pass" else "needs changes"
+    title = f"Review record: {repo.split('/')[1]} #{n} {verdict} at {rec['head_sha'][:8]}"
+    session = f"Claude-Session: https://claude.ai/code/{review_gate.reviewer_id(rec['reviewer'])}"
+    gh("-X", "PUT", f"repos/{ledger}/contents/{file}", "-f", f"message={title}\n\n{session}",
+       "-f", f"branch={branch}", "-f", f"content={base64.b64encode(text).decode()}")
+    return gh("-X", "POST", f"repos/{ledger}/pulls", "-f", f"title={title}", "-f", f"head={branch}", "-f", "base=main",
+              "-f", f"body=Only adds the record. Its claims were checked by review_record.py.\n\n{session}")["number"]
+
+
+def ask_gate(repo: str, n: int, passed: bool) -> None:
+    """Starts the gate on `repo` and waits for its word on the PR's head,
+    unless it has already said yes to a pass."""
+    def said():
+        head = gh(f"repos/{repo}/pulls/{n}")["head"]["sha"]
+        return next((s for s in latest_statuses(gh(f"repos/{repo}/commits/{head}/statuses?per_page=100"))
+                     if s.get("context") == review_gate.CONTEXT), {})
+    before = said()
+    if passed and before.get("state") == "success":
+        return
+    own = repo.lower() == "romagroup/developmenthandbook"
+    gh("-X", "POST", f"repos/{repo}/actions/workflows/{'gate' if own else 'review-gate'}.yml/dispatches", "-f", "ref=main")
+    until = time.monotonic() + GATE_WAIT
+    while time.monotonic() < until:
+        time.sleep(POLL)
+        if said().get("id") != before.get("id"):
+            return
+    print(f"note: the gate said nothing new in {GATE_WAIT} s")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repo", required=True)
     ap.add_argument("--pr", required=True, type=int)
+    ap.add_argument("--record", type=Path, help="the review's record: goes into AgentEvals first")
+    ap.add_argument("--record-branch", help="your branch in AgentEvals (default: named like the PR's)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
+    if a.record and a.dry_run:
+        ap.error("--dry-run puts no record in: check it with review_record.py")
+    if a.record:
+        branch = a.record_branch or gh(f"repos/{a.repo}/pulls/{a.pr}")["head"]["ref"]
+        if branch == "main":  # a fork's PR can come from a branch of that name
+            raise SystemExit("the record needs a branch of its own: give --record-branch")
+        number = put_record(a.record, a.repo, a.pr, branch)
+        if number and land(review_gate.LEDGER, number):
+            return 1
+        passed = json.loads(a.record.read_text(encoding="utf-8"))["result"] == "pass"
+        ask_gate(a.repo, a.pr, passed)
+        if not passed:
+            print(f"the record asks for changes, so {a.repo}#{a.pr} stays open")
+            return 0
+    return land(a.repo, a.pr, a.dry_run)
+
+
+def land(repo: str, n: int, dry_run: bool = False) -> int:
+    """Merges the PR if it may; 0 when it did."""
     until, updated = time.monotonic() + WAIT, set()
     while True:
         try:
-            pr, why, behind, wait = look(a.repo, a.pr)
+            pr, why, behind, wait = look(repo, n)
         except subprocess.CalledProcessError:
             if not updated or time.monotonic() > until:
                 raise
             time.sleep(POLL)  # one failed read doesn't end the wait
             continue
         head = pr["head"]["sha"]
-        if not why or not wait or a.dry_run or time.monotonic() > until:
+        if not why or not wait or dry_run or time.monotonic() > until:
             break
         if behind and head not in updated:
             updated.add(head)
-            print(f"{a.repo}#{a.pr} is {behind} commit(s) behind: updating the branch, then waiting for its checks")
+            print(f"{repo}#{n} is {behind} commit(s) behind: updating the branch, then waiting for its checks")
             try:
-                gh("-X", "PUT", f"repos/{a.repo}/pulls/{a.pr}/update-branch", "-f", f"expected_head_sha={head}")
+                gh("-X", "PUT", f"repos/{repo}/pulls/{n}/update-branch", "-f", f"expected_head_sha={head}")
             except subprocess.CalledProcessError as e:
                 why.append(f"GitHub can't update the branch: {(e.stderr or '').strip()[:200]}")
                 break
         time.sleep(POLL)
     if why:
-        print(f"not merging {a.repo}#{a.pr}:")
+        print(f"not merging {repo}#{n}:")
         for w in why:
             print(f"  - {w}")
         return 1
-    if a.dry_run:
-        print(f"{a.repo}#{a.pr} may merge (dry run)")
+    if dry_run:
+        print(f"{repo}#{n} may merge (dry run)")
         return 0
-    gh("-X", "PUT", f"repos/{a.repo}/pulls/{a.pr}/merge", "-f", "merge_method=squash", "-f", f"sha={head}")
+    gh("-X", "PUT", f"repos/{repo}/pulls/{n}/merge", "-f", "merge_method=squash", "-f", f"sha={head}")
     head_repo = ((pr["head"].get("repo") or {}).get("full_name") or "").lower()
-    if head_repo == a.repo.lower():  # a fork's branch is not ours to delete
+    if head_repo == repo.lower():  # a fork's branch is not ours to delete
         try:
-            gh("-X", "DELETE", f"repos/{a.repo}/git/refs/heads/{pr['head']['ref']}")
+            gh("-X", "DELETE", f"repos/{repo}/git/refs/heads/{pr['head']['ref']}")
         except subprocess.CalledProcessError:
             pass  # already deleted by the repository setting, or not allowed here
-    print(f"merged {a.repo}#{a.pr} (squash) at {head[:12]}")
+    print(f"merged {repo}#{n} (squash) at {head[:12]}")
     return 0
 
 

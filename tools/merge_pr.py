@@ -65,8 +65,26 @@ import review_record  # noqa: E402
 
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 PASSPORT = "Rivet: Change Passport"
+REMOTE = "https://github.com/{}"
 WAIT, POLL = 600, 10  # seconds for a record-only PR's checks, and between looks
 GATE_WAIT = 240
+
+
+def twins(checks: list, runs: list) -> set:
+    """The ids of the cancelled checks that say nothing, because the same job of
+    the same workflow, started by the same event, passed on this head. `runs`
+    are the head's workflow runs; a check of none of them has no twin.
+
+    GitHub sometimes starts a workflow twice for one push, and the later run
+    cancels the earlier: SourceControl #156 and #161 then ran it all again. A
+    job of another workflow may have the same name and do something else."""
+    of = {r.get("check_suite_id"): (r.get("path"), r.get("event")) for r in runs if r.get("path") and r.get("event")}
+
+    def job(c):
+        run = of.get((c.get("check_suite") or {}).get("id"))
+        return run and (c.get("name"), *run)
+    passed = {job(c) for c in checks if c.get("status") == "completed" and c.get("conclusion") == "success"} - {None}
+    return {c.get("id") for c in checks if c.get("conclusion") == "cancelled" and job(c) in passed}
 
 
 def blockers(pr: dict, checks: list, statuses: list, behind_by: int, required=()) -> list:
@@ -161,7 +179,7 @@ def gate_now(repo: str, n: int) -> str:
         return json.loads(out.stdout)
 
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["git", "clone", "-q", "--bare", f"https://github.com/{repo}", tmp], check=True)
+        subprocess.run(["git", "clone", "-q", "--bare", REMOTE.format(repo), tmp], check=True)
         old_api, old_git = review_gate.api, os.environ.get("GATE_GIT")
         review_gate.api, os.environ["GATE_GIT"] = api, tmp
         try:
@@ -198,6 +216,9 @@ def look(repo: str, n: int) -> tuple:
     head, base = pr["head"]["sha"], pr["base"]["ref"]
     records = records_only(repo, n)
     checks = gh(f"repos/{repo}/commits/{head}/check-runs?per_page=100")["check_runs"]
+    if any(c.get("conclusion") == "cancelled" for c in checks):
+        idle = twins(checks, gh(f"repos/{repo}/actions/runs?head_sha={head}&per_page=100")["workflow_runs"])
+        checks = [c for c in checks if c.get("id") not in idle]
     statuses = latest_statuses(gh(f"repos/{repo}/commits/{head}/statuses?per_page=100"))
     behind = int(gh(f"repos/{repo}/compare/{base}...{head}")["behind_by"])
     rules = (gh(f"repos/{repo}/branches/{base}").get("protection") or {}).get("required_status_checks") or {}
@@ -255,7 +276,6 @@ def put_record(path: Path, repo: str, n: int, branch: str) -> int:
         if base64.b64decode(there["content"]) == text:
             return 0
         raise SystemExit(f"{ledger} has another {file}: records are never edited")
-    main_sha = gh(f"repos/{ledger}/git/ref/heads/main")["object"]["sha"]
     owner = ledger.split("/")[0]
     for pr in gh(f"repos/{ledger}/pulls?state=open&head={owner}:{branch}"):
         same = found(f"repos/{ledger}/contents/{file}?ref={branch}")
@@ -266,16 +286,28 @@ def put_record(path: Path, repo: str, n: int, branch: str) -> int:
         ahead = gh(f"repos/{ledger}/compare/main...{branch}")["ahead_by"]
         if ahead:
             raise SystemExit(f"{branch} in {ledger} has {ahead} commit(s) that main hasn't: give --record-branch")
-        gh("-X", "PATCH", f"repos/{ledger}/git/refs/heads/{branch}", "-f", f"sha={main_sha}")
-    else:
-        gh("-X", "POST", f"repos/{ledger}/git/refs", "-f", f"ref=refs/heads/{branch}", "-f", f"sha={main_sha}")
     verdict = "passes" if rec["result"] == "pass" else "needs changes"
     title = f"Review record: {repo.split('/')[1]} #{n} {verdict} at {rec['head_sha'][:8]}"
     session = f"Claude-Session: https://claude.ai/code/{review_gate.reviewer_id(rec['reviewer'])}"
-    gh("-X", "PUT", f"repos/{ledger}/contents/{file}", "-f", f"message={title}\n\n{session}",
-       "-f", f"branch={branch}", "-f", f"content={base64.b64encode(text).decode()}")
+    push_file(ledger, branch, file, text, f"{title}\n\n{session}")
     return gh("-X", "POST", f"repos/{ledger}/pulls", "-f", f"title={title}", "-f", f"head={branch}", "-f", "base=main",
               "-f", f"body=Only adds the record. Its claims were checked by review_record.py.\n\n{session}")["number"]
+
+
+def push_file(repo: str, branch: str, file: str, text: bytes, message: str) -> None:
+    """Commits one new file on top of `main` and pushes it to `branch`. With
+    git, because a cloud session may not make a branch through the API."""
+    with tempfile.TemporaryDirectory() as tmp:
+        def git(*args):
+            subprocess.run(["git", "-C", tmp, *args], check=True, capture_output=True, text=True)
+        subprocess.run(["git", "clone", "-q", "--single-branch", "--branch=main", "--no-tags", REMOTE.format(repo), tmp],
+                       check=True, capture_output=True, text=True)
+        path = Path(tmp) / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text)
+        git("add", "--", file)
+        git("commit", "-q", "-m", message)
+        git("push", "-q", "origin", f"HEAD:refs/heads/{branch}")
 
 
 def ask_gate(repo: str, n: int, passed: bool) -> None:
@@ -366,4 +398,8 @@ def land(repo: str, n: int, dry_run: bool = False) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except subprocess.CalledProcessError as e:
+        cmd = e.cmd if isinstance(e.cmd, str) else " ".join(map(str, e.cmd))
+        sys.exit(f"{cmd[:200]}\nsaid: {(e.stderr or e.stdout or '').strip()[-1000:] or f'exit {e.returncode}'}")

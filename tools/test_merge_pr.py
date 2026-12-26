@@ -2,6 +2,8 @@ import base64
 import contextlib
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -41,6 +43,43 @@ class Blockers(unittest.TestCase):
         for end in ("cancelled", "timed_out", "action_required", "stale", "startup_failure", None, "new"):
             c = {"name": "x", "status": "completed", "conclusion": end}
             self.assertEqual(m.blockers(OPEN, GREEN + [c], GATE_OK, 0), [f"check x ended {end}"])
+
+    def test_a_cancelled_check_counts_for_nothing_when_its_twin_passed(self):
+        # SourceControl #161: one push, two runs of ci, the first cancelled.
+        ids = iter(range(1, 999))
+
+        def check(end, suite, name="x", status="completed"):
+            return {"id": next(ids), "name": name, "status": status, "conclusion": end, "check_suite": {"id": suite}}
+
+        def run(suite, path="ci.yml", event="pull_request"):
+            return {"check_suite_id": suite, "path": path, "event": event}
+        runs = [run(1), run(2), run(3, path="platforms.yml"), run(4, event="push"), run(5, path=None), run(6, path=None)]
+        gone, ok = check("cancelled", 1), check("success", 2)
+        self.assertEqual([m.twins(c, runs) for c in ([gone, ok], [ok, gone])], [{gone["id"]}] * 2)
+        # Another job, workflow or event; a suite no run has; no pass at all.
+        for twin in (check("success", 2, name="y"), check("success", 3), check("success", 4), check("success", 5),
+                     check("success", 99), check("skipped", 2), check("neutral", 2), check("cancelled", 2),
+                     check("failure", 2), check(None, 2, status="in_progress"), {"id": 0, "name": "x", "conclusion": "success"}):
+            self.assertEqual(m.twins([gone, twin], runs), set(), twin)
+        for suite in (5, 99):  # nothing says what the cancelled one was
+            self.assertEqual(m.twins([check("cancelled", suite), check("success", suite), check("success", 6)], runs), set())
+        # Only a cancelled one: a failure stands, whatever else passed.
+        for end in ("failure", "timed_out", "stale", None):
+            self.assertEqual(m.twins([check(end, 1), ok], runs), set(), end)
+
+    def test_only_the_cancelled_twin_is_left_out_of_what_a_merge_asks(self):
+        def check(id, end, suite):
+            return {"id": id, "name": "x", "status": "completed", "conclusion": end, "check_suite": {"id": suite}}
+        answers = {"pulls/7": dict(OPEN, head={"sha": "h"}, base={"ref": "main"}, body=""), "compare": {"behind_by": 0},
+                   "branches": {}, "statuses": GATE_OK,
+                   "actions/runs?head_sha=h&": {"workflow_runs": [{"check_suite_id": n, "path": p, "event": "pull_request"}
+                                                                  for n, p in ((1, "ci"), (2, "ci"), (3, "platforms"))]}}
+        for passed_in, why in ((2, []), (3, ["check x ended cancelled"])):
+            answers["check-runs"] = {"check_runs": GREEN + [check(1, "cancelled", 1), check(2, "success", passed_in)]}
+            with mock.patch.object(m, "gh", lambda p: next(v for k, v in answers.items() if k in p)), \
+                    mock.patch.object(m, "records_only", lambda *a: False), mock.patch.object(m, "unanswered", lambda *a: []), \
+                    mock.patch.object(m, "gate_now", lambda *a: "success"):
+                self.assertEqual(m.look("ROMAGroup/X", 7)[1], why)
 
     def test_another_status_that_is_not_green_is_refused(self):
         for state in ("pending", "failure", "error"):
@@ -256,6 +295,8 @@ class Main(unittest.TestCase):
                                        # Its warnings are about code: a record needs no answer.
                                        {"name": m.PASSPORT, "id": 1, "status": "completed", "conclusion": "neutral",
                                         "output": {"summary": SUMMARY}}]}
+            if "/actions/runs?" in path:
+                return {"workflow_runs": []}
             return {"behind_by": behind} if "/compare/" in path else GATE_OK if "/statuses" in path else {"state": "open"}
 
         def sleep(seconds):
@@ -403,10 +444,6 @@ class PutRecord(unittest.TestCase):
             self.gate.append({"id": 2, "state": "success"})
             return None
         where, _, what = path.removeprefix("repos/ROMAGroup/AgentEvals/").partition("/")
-        if where == "contents" and verb == "PUT":
-            self.branches[given["branch"]][what] = base64.b64decode(given["content"]).decode()
-            self.message = given["message"]
-            return {}
         if where == "contents":
             name, branch = what.split("?ref=")
             if name not in self.branches.get(branch, {}):
@@ -426,21 +463,20 @@ class PutRecord(unittest.TestCase):
             if branch not in self.branches:
                 raise missing
             return {"object": {"sha": "m"}}
-        if where == "git":  # a branch is made or moved to main
-            self.assertEqual(given["sha"], "m")
-            self.assertNotIn("force", str(args))
-            self.branches[given.get("ref", "refs/heads/" + what.split("heads/")[-1]).removeprefix("refs/heads/")] = {}
-            return {}
         if where == "pulls" and "/files" in what:
             return [{"filename": f, "status": "added"} for f in self.branches[next(iter(self.prs))]]
         raise AssertionError(args)
+
+    def push(self, repo, branch, file, text, message):
+        self.assertEqual(repo, "ROMAGroup/AgentEvals")
+        self.branches[branch], self.message = {file: text.decode()}, message
 
     def main(self, *more, repo="ROMAGroup/X"):
         def land(repo, n, dry_run=False):
             self.landed.append((repo, n))
             return self.land_code if repo.endswith("AgentEvals") else 0
         with mock.patch.object(m, "gh", self.gh), mock.patch.object(m, "land", land), \
-                mock.patch.object(m.review_record, "problems", lambda rec: self.wrong), \
+                mock.patch.object(m, "push_file", self.push), mock.patch.object(m.review_record, "problems", lambda rec: self.wrong), \
                 mock.patch.object(m.time, "sleep", lambda s: None), \
                 mock.patch.object(sys, "argv", ["merge_pr.py", "--repo", repo, "--pr", "12", "--record", str(self.path), *more]), \
                 contextlib.redirect_stdout(io.StringIO()) as self.out:
@@ -515,6 +551,37 @@ class PutRecord(unittest.TestCase):
         self.branches["main"][self.FILE] += " "
         with self.assertRaisesRegex(SystemExit, "never edited"):
             self.main()
+
+    def test_the_record_is_pushed_with_git_and_never_by_force(self):
+        def git(*args):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True,
+                                  capture_output=True, text=True).stdout
+        there = self.path.parent / "there"
+        git("init", "-q", "-b", "main", str(there))
+        (there / "old").write_text("old")
+        git("-C", str(there), "add", "-A")
+        git("-C", str(there), "commit", "-qm", "one")
+        git("-C", str(there), "branch", "merged-before")
+        git("-C", str(there), "commit", "-qm", "two", "--allow-empty")
+        with mock.patch.object(m, "REMOTE", "file://" + str(there)), mock.patch.dict(
+                os.environ, {f"GIT_{who}_{what}": "t" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}):
+            for branch in ("new", "merged-before"):
+                m.push_file("o/r", branch, "a/b.json", b"{}", "Title\n\nbody")
+                self.assertEqual(git("-C", str(there), "log", "-2", "--format=%B", branch).split("\n")[:3], ["Title", "", "body"])
+                self.assertEqual(git("-C", str(there), "diff", "--name-status", "main", branch), "A\ta/b.json\n")
+            # Somebody else's commit came in between.
+            with self.assertRaises(subprocess.CalledProcessError) as e:
+                m.push_file("o/r", "new", "a/c.json", b"{}", "Title")
+            self.assertIn("rejected", e.exception.stderr)
+        # What went wrong is said, without a traceback.
+        r = subprocess.run([sys.executable, m.__file__, "--repo", "o/r", "--pr", "1"], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=str(self.stand_in("echo 'gh: use git push instead' >&2; exit 1"))))
+        self.assertEqual((r.returncode, "use git push instead" in r.stderr, "Traceback" in r.stderr), (1, True, False), r.stderr)
+
+    def stand_in(self, does):
+        (self.path.parent / "gh").write_text(f"#!/bin/sh\n{does}\n")
+        (self.path.parent / "gh").chmod(0o755)
+        return self.path.parent
 
     def test_a_gate_that_says_nothing_new_is_not_waited_for_forever(self):
         clock = iter(range(0, 10_000, 100))

@@ -238,13 +238,18 @@ class Unreadable(Exception):
 
 def gh(path, raw=False):
     """What GitHub answers; None when it says there is no such thing."""
+    more = []
     for left in (2, 1, 0):
-        r = subprocess.run(["gh", "api", path], capture_output=True)
+        r = subprocess.run(["gh", "api", *more, path], capture_output=True)
         if r.returncode == 0:
             return r.stdout.decode("utf-8", "replace") if raw else json.loads(r.stdout)
         said = r.stderr.decode("utf-8", "replace")
         if re.search(r"HTTP (404|422)", said):
             return None
+        # A newer `gh`, as CI has, wants to hear that colours in a log are
+        # fine. Nothing here shows them, and `counts` takes them out.
+        if raw and "--allow-escape-sequences" in said:
+            more = ["--allow-escape-sequences"]
         if not left:
             raise Unreadable(f"{path}: {said.strip()[:200]}")
 
@@ -353,6 +358,7 @@ def save(path, rec):
     text = json.dumps(rec, indent=1, ensure_ascii=False)
     # Counts on one line: agents read these files, and pay for each line.
     text = re.sub(r"\[\n\s+(\d+),\n\s+(\d+)\n\s+\]", r"[\1, \2]", text)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text + "\n", encoding="utf-8")
 
 

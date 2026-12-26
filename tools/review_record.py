@@ -596,7 +596,8 @@ def sabotage(a):
             for at, _ in copies:
                 subprocess.run(["git", "worktree", "remove", "--force", str(at)], capture_output=True)
             for n, was in before.items():
-                signal.signal(n, was)
+                if not stopped.is_set():  # else `tmp` is still to go
+                    signal.signal(n, was)
     path = Path(a.file)
     rec = json.loads(path.read_text(encoding="utf-8"))
     rec["evidence"]["commands"] += whole + [e for _, _, e in done]

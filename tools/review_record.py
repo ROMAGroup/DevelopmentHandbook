@@ -514,8 +514,14 @@ def sabotage(a):
             raise SystemExit(f"stopped by {stopped[0]}: nothing was added to the record")
 
     def git(*args, cwd=None, check=True):
-        # Ctrl-C reaches what shares the terminal's session.
-        subprocess.run(["git", *args], cwd=cwd, check=check, capture_output=True, start_new_session=True)
+        # Ctrl-C reaches what shares the terminal's session, and for a moment
+        # git still does: ended then, it is asked again.
+        for _ in range(20):
+            done = subprocess.run(["git", *args], cwd=cwd, stdout=subprocess.DEVNULL, start_new_session=True)
+            if done.returncode >= 0 or not stopped:
+                break
+        if check:
+            done.check_returncode()
 
     def go(copy, cmd):
         at, env = copy

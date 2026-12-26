@@ -567,7 +567,6 @@ def sabotage(a):
                                PYTHONDONTWRITEBYTECODE="1")
                     copies.append((at, env))
                     git("worktree", "add", "-q", "--detach", str(at), head)
-                    still()
                 for one in plan:
                     broken_copy(copies[0][0], one)  # all of them can be made, before the first runs
                 whole = []

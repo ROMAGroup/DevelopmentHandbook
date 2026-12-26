@@ -170,8 +170,8 @@ def failing(text):
 
 def verdict(exit_code, tests, text):
     """How a break went: caught (with the tests that did), missed or void."""
-    # A pipe can end well with a failed test in it.
-    if exit_code == 0 and not (tests and tests[1]):
+    # A pipe can end well with a failed test in it, or with none that ran.
+    if exit_code == 0 and tests and tests[0] and not tests[1]:
         return "missed", "no test"
     names = failing(text)
     # A module that unittest can't import counts as a test that failed.
@@ -495,19 +495,22 @@ def sabotage(a):
     lock, running, stopped = threading.Lock(), set(), threading.Event()
 
     def end(p):
-        """Whatever the command started goes with it."""
+        """What the command started goes with it, but for a program that made
+        a session of its own."""
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
 
     def stop(number, _):
+        for n in before:  # a second one would interrupt the cleaning up
+            signal.signal(n, signal.SIG_IGN)
         stopped.set()
         for p in list(running):
             end(p)
         raise SystemExit(f"stopped by {signal.Signals(number).name}: nothing was added to the record")
 
-    def go(copy, cmd):
+    def go(copy, cmd, limit):
         at, env = copy
         began = time.monotonic()
         with tempfile.TemporaryFile() as out:
@@ -519,7 +522,7 @@ def sabotage(a):
                 running.add(p)
             late = False
             try:
-                p.wait(a.limit)
+                p.wait(limit)
             except subprocess.TimeoutExpired:
                 late = True
             end(p)
@@ -542,7 +545,9 @@ def sabotage(a):
     jobs = max(1, min(a.jobs, len(plan)))
     commands = [list(c) for c in dict.fromkeys(tuple(its(one)) for one in plan)]
     done, copies = [None] * len(plan), []
-    before = {n: signal.signal(n, stop) for n in (signal.SIGINT, signal.SIGTERM)}
+    before = {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}
+    for n in before:
+        signal.signal(n, stop)
     with tempfile.TemporaryDirectory(prefix="sabotage-", ignore_cleanup_errors=True) as tmp:
         try:
             # A build folder for each: two builds in one wait for each other, and
@@ -557,13 +562,14 @@ def sabotage(a):
                 subprocess.run(["git", "worktree", "add", "-q", "--detach", str(at), head], check=True)
             for one in plan:
                 broken_copy(copies[0][0], one)  # all of them can be made, before the first runs
-            whole = []
+            whole, longest = [], {}
             with ThreadPoolExecutor(jobs) as pool:
                 for cmd in commands:
                     # In every copy at once, as the breaks will: tests that get in each
                     # other's way, over a port or a file, show it here.
-                    for code, n, kept, _, secs in pool.map(lambda c, cmd=cmd: go(c, cmd), copies):
+                    for code, n, kept, _, secs in pool.map(lambda c, cmd=cmd: go(c, cmd, a.limit), copies):
                         print(f"unbroken: {shlex.join(cmd)}: exit {code}, {n} ({secs:.0f} s)", flush=True)
+                        longest[tuple(cmd)] = max(longest.get(tuple(cmd), 0), secs)
                         if code != 0 or not n or not n[0] or n[1]:
                             raise SystemExit("it doesn't pass on the unbroken head"
                                              + (f" {jobs} times at once" if jobs > 1 else "")
@@ -579,9 +585,11 @@ def sabotage(a):
                             return
                         path, was = broken_copy(copy[0], one)
                         path.write_bytes(was.replace(one["old"].encode(), one["new"].encode()))
-                        code, n, kept, text, secs = go(copy, its(one))
+                        # One that hangs is told early: it took so long unbroken.
+                        limit = min(a.limit, round(10 * longest[tuple(its(one))]) + a.more)
+                        code, n, kept, text, secs = go(copy, its(one), limit)
                         # A test that hangs where it passed before has noticed.
-                        how, by = ("caught", f"no end after {a.limit} s") if code == "late" else verdict(code, n, text)
+                        how, by = ("caught", f"no end after {limit} s") if code == "late" else verdict(code, n, text)
                         code = 124 if code == "late" else code
                         done[i] = (how, by, entry(f"with the break \"{one['what']}\"", its(one), code, n, kept)
                                    | {"changed": [one["file"]]})
@@ -678,7 +686,9 @@ def main(argv=None):
     b.add_argument("--file", required=True)
     b.add_argument("--plan", required=True, help="a JSON list of breaks: what, file, old, new")
     b.add_argument("--jobs", type=int, default=1, help="breaks tried at the same time, each with a build of its own")
-    b.add_argument("--limit", type=int, default=900, help="seconds for one run")
+    b.add_argument("--limit", type=int, default=900, help="seconds for one run at most")
+    b.add_argument("--more", type=int, default=60,
+                   help="a break has ten times what the unbroken head took, and these seconds more")
     b.add_argument("command", nargs=argparse.REMAINDER)
     c = sub.add_parser("check")
     c.add_argument("files", nargs="*")

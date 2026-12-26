@@ -499,6 +499,9 @@ class Sabotage(unittest.TestCase):
         code, rec = self.go(("it never ends", "a.py", "return n > 10", "while True: pass"), more=("--limit", "3"))
         self.assertEqual((code, rec["evidence"]["commands"][1]["exit"]), (0, 124))
         self.assertIn("it never ends -> no end after 3 s", rec["notes"])
+        # Unasked it waits as long as the unbroken head makes likely.
+        code, rec = self.go(("nor this", "a.py", "return n > 10", "while True: pass"), more=("--more", "1"))
+        self.assertRegex(rec["notes"], r"nor this -> no end after \d\d? s")
 
     def test_a_break_can_have_a_command_of_its_own(self):
         own = f"{sys.executable} -m unittest -v test_a.T.test_big"
@@ -549,6 +552,12 @@ class Sabotage(unittest.TestCase):
         # Beside a test that did fail it is no matter.
         self.assertEqual(r.verdict(1, [0, 2], "ERROR: m (unittest.loader._FailedTest.m)\nFAIL: test_b (n.T.test_b)\n")[0], "caught")
 
+    def test_a_pipe_hides_no_broken_build(self):
+        code, rec = self.go(("no Python", "a.py", "def big(n):", "def big(n"),
+                            command=("sh", "-c", f"{sys.executable} -m unittest test_a 2>&1 | cat"))
+        self.assertIn("no Python -> it broke the build", rec["notes"])
+        self.assertEqual((r.verdict(0, None, "")[0], r.verdict(0, [0, 0], "")[0]), ("void", "void"))
+
     def test_a_failed_test_before_a_pipe_counts(self):
         self.assertEqual(r.verdict(0, [3, 1], "FAIL: test_b (n.T.test_b)\n"), ("caught", "test_b"))
 
@@ -579,6 +588,7 @@ class Sabotage(unittest.TestCase):
                     self.assertIn("unbroken", p.stdout.readline())
                 time.sleep(1)
                 began = time.monotonic()
+                p.send_signal(number)
                 p.send_signal(number)
                 self.assertIn("nothing was added", p.communicate(timeout=60)[1])
                 self.assertLess(time.monotonic() - began, 20)

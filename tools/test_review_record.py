@@ -8,9 +8,12 @@ import copy
 import io
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -413,6 +416,245 @@ class Commands(unittest.TestCase):
         self.assertIn("try again", out)
         path.write_text("{")
         self.assertEqual(self.main("check", str(path))[0], 1)
+
+
+class Sabotage(unittest.TestCase):
+    """On a small repository of its own, with real test runs."""
+
+    CODE = "def big(n):\n    return n > 10\n\n\ndef odd(n):\n    return n % 2 == 1\n"
+    TESTS = ("import unittest\nfrom a import big\n\n\nclass T(unittest.TestCase):\n"
+             "    def test_big(self):\n        self.assertTrue(big(11))\n        self.assertFalse(big(10))\n")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        (self.repo / "a.py").write_text(self.CODE)
+        (self.repo / "test_a.py").write_text(self.TESTS)
+        for c in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", *c], cwd=self.repo, check=True)
+        self.record = self.tmp / "r.json"
+        self.record.write_text(json.dumps(TRUE | {"notes": "Read it.", "evidence": TRUE["evidence"] | {"commands": []}}))
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.repo)
+
+    def go(self, *breaks, command=(sys.executable, "-m", "unittest", "test_a"), more=()):
+        plan = self.tmp / "plan.json"
+        plan.write_text(json.dumps([dict(zip(("what", "file", "old", "new", "run"), b)) for b in breaks]))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = r.main(["sabotage", "--file", str(self.record), "--plan", str(plan), *more, "--", *command])
+        self.out = out.getvalue()
+        return code, json.loads(self.record.read_text())
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.repo, capture_output=True, text=True, check=True).stdout
+
+    def test_each_break_is_told_with_the_test_that_caught_it(self):
+        for jobs in ("1", "3"):
+            with self.subTest(jobs=jobs):
+                self.setUp()
+                code, rec = self.go(("the limit moves", "a.py", "n > 10", "n > 9"), ("odd is even", "a.py", "== 1", "== 0"),
+                                    ("it is no Python", "a.py", "def big(n):", "def big(n"), more=("--jobs", jobs))
+                self.assertEqual(code, 1)
+                self.assertIn("- the limit moves -> test_big\n", rec["notes"])
+                self.assertIn("- odd is even -> no test (NOT CAUGHT)", rec["notes"])
+                self.assertIn("1 of 3 breaks caught", self.out)
+                whole, *each = rec["evidence"]["commands"]
+                self.assertEqual((whole["exit"], whole["tests"], "changed" in whole), (0, [1, 0], False))
+                self.assertEqual([c["changed"] for c in each], [["a.py"]] * 3)
+                self.assertEqual([c["exit"] for c in each][:2], [1, 0])
+                self.assertTrue(rec["notes"].startswith("Read it."))
+                self.assertEqual(r.shape(rec["evidence"]), [])
+                # The checkout and its list of copies are as they were.
+                self.assertEqual((self.git("status", "--porcelain"), self.git("worktree", "list").count("\n")), ("", 1))
+
+    def test_a_break_is_undone_before_the_next(self):
+        two = [(f"no {n}", "a.py", "n > 10", f"n > {n}") for n in (8, 9)]
+        code, rec = self.go(*two, ("a word", "a.py", "def odd(n)", "def odd(m, n=0)"))
+        self.assertEqual([c["exit"] for c in rec["evidence"]["commands"]], [0, 1, 1, 0])
+
+    def test_a_break_that_builds_nothing_is_no_proof(self):
+        self.assertEqual(r.verdict(101, None, "error: could not compile `x`")[0], "void")
+        self.assertEqual(r.verdict(1, [3, 0], "")[0], "void")
+        self.assertEqual(r.verdict(0, [3, 0], "")[0], "missed")
+        self.assertEqual(r.verdict(1, [3, 1], ""), ("caught", "a test"))
+
+    def test_a_command_that_proves_nothing_is_refused(self):
+        one = ("the limit moves", "a.py", "n > 10", "n > 9")
+        for command in ((sys.executable, "-c", "print('fine')"), (sys.executable, "-m", "unittest", "test_none")):
+            with self.subTest(command), self.assertRaisesRegex(SystemExit, "breaks prove nothing"):
+                self.go(one, command=command)
+        self.assertEqual(json.loads(self.record.read_text())["evidence"]["commands"], [])
+
+    def test_a_break_has_to_be_a_break(self):
+        for b, why in ((("x", "a.py", "not there", ""), "0 times"), (("x", "a.py", "return", ""), "2 times"),
+                       (("x", "a.py", "n > 10", "n > 10"), "differ"), (("x", "b.py", "a", "b"), "no file"),
+                       (("x", str(self.record), "Read it", "b"), "no file"), ((" ", "a.py", "n > 10", "b"), "what")):
+            with self.subTest(b), self.assertRaisesRegex(SystemExit, why):
+                self.go(b)
+
+    def test_a_break_that_hangs_was_noticed(self):
+        code, rec = self.go(("it never ends", "a.py", "return n > 10", "while True: pass"), more=("--limit", "3"))
+        self.assertEqual((code, rec["evidence"]["commands"][1]["exit"]), (0, 124))
+        self.assertIn("it never ends -> no end after 3 s", rec["notes"])
+
+    def test_a_break_can_have_a_command_of_its_own(self):
+        own = f"{sys.executable} -m unittest -v test_a.T.test_big"
+        code, rec = self.go(("the limit moves", "a.py", "n > 10", "n > 9", own), ("again", "a.py", "n > 10", "n > 8"))
+        self.assertEqual((code, len(rec["evidence"]["commands"])), (0, 4))
+        self.assertIn("test_a.T.test_big", rec["evidence"]["commands"][2]["run"])
+
+    def test_a_break_of_the_same_length_is_no_old_file(self):
+        # Python knows a compiled file by its time in seconds and its length.
+        some = [(f"{i}", "a.py", "n > 10", "n > 1" + "19"[i % 2]) for i in range(4)] + [("same", "a.py", "== 1", "!= 0")] * 4
+        code, rec = self.go(*some)
+        self.assertEqual([c["exit"] for c in rec["evidence"]["commands"]], [0] + [1] * 4 + [0] * 4)
+
+    def test_what_one_break_leaves_the_next_does_not_find(self):
+        (self.repo / ".gitignore").write_text("kept\n")
+        (self.repo / "test_a.py").write_text(self.TESTS + (
+            "        import os\n        self.assertFalse(os.path.exists('kept'))\n"
+            "        self.assertFalse(os.path.exists('new'))\n").replace("        import", "    def test_left(self):\n        import")
+            + "    def tearDown(self):\n        if not big(11):\n            open('kept', 'w').close(); open('new', 'w').close()\n")
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y")
+        code, rec = self.go(("bad", "a.py", "n > 10", "n > 99"), ("not seen", "a.py", "== 1", "!= 0"))
+        self.assertIn("- not seen -> no test (NOT CAUGHT)", rec["notes"])
+
+    def test_the_reviewers_own_build_folder_is_left_alone(self):
+        (self.repo / "test_a.py").write_text(self.TESTS + "        import os\n        d = os.environ['CARGO_TARGET_DIR']\n"
+                                             "        os.makedirs(d, exist_ok=True)\n        open(d + '/x', 'w').close()\n")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
+        for jobs in ("1", "2"):
+            own = self.tmp / f"target{jobs}"
+            with mock.patch.dict(os.environ, {"CARGO_TARGET_DIR": str(own)}):
+                self.go(("a", "a.py", "n > 10", "n > 9"), ("b", "a.py", "n > 10", "n > 8"), more=("--jobs", jobs))
+            self.assertEqual(sorted(p.name for p in own.iterdir()), ["sabotage-0", "sabotage-1"][:int(jobs)])
+
+    def test_tests_that_get_in_each_others_way_are_not_run_at_once(self):
+        lock = self.tmp / "lock"
+        (self.repo / "test_a.py").write_text(self.TESTS + (
+            f"        import os, time\n        os.mkdir({str(lock)!r})\n        time.sleep(1)\n        os.rmdir({str(lock)!r})\n"))
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
+        two = ("a", "a.py", "n > 10", "n > 9"), ("b", "a.py", "== 1", "!= 0")
+        with self.assertRaisesRegex(SystemExit, "2 times at once, so breaks prove nothing"):
+            self.go(*two, more=("--jobs", "2"))
+
+    def test_a_module_that_cannot_be_read_was_judged_by_no_test(self):
+        code, rec = self.go(("no Python", "a.py", "def big(n):", "def big(n"), command=(sys.executable, "-m", "unittest", "discover"))
+        self.assertIn("no Python -> it broke the build", rec["notes"])
+        self.assertEqual(code, 1)
+        # Beside a test that did fail it is no matter.
+        self.assertEqual(r.verdict(1, [0, 2], "ERROR: m (unittest.loader._FailedTest.m)\nFAIL: test_b (n.T.test_b)\n")[0], "caught")
+
+    def test_a_pipe_hides_no_broken_build(self):
+        code, rec = self.go(("no Python", "a.py", "def big(n):", "def big(n"),
+                            command=("sh", "-c", f"{sys.executable} -m unittest test_a 2>&1 | cat"))
+        self.assertIn("no Python -> it broke the build", rec["notes"])
+        self.assertEqual((r.verdict(0, None, "")[0], r.verdict(0, [0, 0], "")[0]), ("void", "void"))
+
+    def test_a_failed_test_before_a_pipe_counts(self):
+        self.assertEqual(r.verdict(0, [3, 1], "FAIL: test_b (n.T.test_b)\n"), ("caught", "test_b"))
+
+    def test_in_a_folder_of_the_repo(self):
+        (self.repo / "in").mkdir()
+        for f in ("a.py", "test_a.py"):
+            self.git("mv", f, f"in/{f}")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y")
+        os.chdir(self.repo / "in")
+        self.assertEqual(self.go(("the limit moves", "in/a.py", "n > 10", "n > 9"))[0], 0)
+
+    def test_stopped_it_leaves_nothing_and_records_nothing(self):
+        # A folder that is away for now is another's worktree all the same.
+        self.git("worktree", "add", "-q", "--detach", str(self.tmp / "other"))
+        (self.tmp / "other").rename(self.tmp / "away")
+        (self.repo / "test_a.py").write_text(self.TESTS + "        import time\n        time.sleep(0 if odd(3) else 600)\n"
+                                             .replace("odd(3)", "big(12)"))
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
+        plan = self.tmp / "p.json"
+        was = self.record.read_text()
+        # A git that is slow with worktrees, and says when it begins.
+        git, says = self.tmp / "bin" / "git", self.tmp / "says"
+        git.parent.mkdir()
+        git.write_text(f'#!/bin/sh\n[ "$1" != worktree ] || {{ echo "$2" >> "{says}"; sleep 0.2; }}\n'
+                       f'exec "{shutil.which("git")}" "$@"\n')
+        git.chmod(0o755)
+        path = f"{git.parent}{os.pathsep}{os.environ['PATH']}"
+        for number, when, breaks in ((signal.SIGINT, "add", 9), (signal.SIGTERM, "in a test", 9),
+                                     (signal.SIGINT, "in a test", 9), (signal.SIGINT, "remove", 1)):
+            with self.subTest(number=number, when=when), tempfile.TemporaryDirectory() as tmp:
+                says.write_text("")
+                plan.write_text(json.dumps([{"what": str(i), "file": "a.py", "old": "n > 10",
+                                             "new": "n in (11,)" if breaks > 1 else "n > 9"} for i in range(breaks)]))
+                p = subprocess.Popen([sys.executable, r.__file__, "sabotage", "--file", str(self.record), "--plan", str(plan),
+                                      "--jobs", "2", "--", *(("sleep", "25") if when == "add" else
+                                                             (sys.executable, "-m", "unittest", "test_a"))],
+                                     env=dict(os.environ, TMPDIR=tmp, PATH=path), stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True, start_new_session=True)
+                if when == "in a test":
+                    for _ in range(2):
+                        self.assertIn("unbroken", p.stdout.readline())
+                    time.sleep(1)
+                began = time.monotonic()
+                while when not in says.read_text() + "in a test" and time.monotonic() - began < 30:
+                    time.sleep(0.01)
+                began = time.monotonic()
+                while p.poll() is None and time.monotonic() - began < 30:
+                    # As a terminal does, to all it runs in this session: again and
+                    # again, also while it cleans up. Once, where the tests are to begin yet.
+                    with contextlib.suppress(ProcessLookupError):
+                        os.killpg(p.pid, number)
+                    if when == "add":
+                        break
+                    time.sleep(0.002)
+                out, err = p.communicate(timeout=60)
+                self.assertIn("nothing was added", err)
+                self.assertNotIn("void", out)  # what a test says when it is ended
+                self.assertLess(time.monotonic() - began, 20)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertEqual((os.listdir(tmp), self.record.read_text()), ([], was))
+                self.assertEqual(self.git("worktree", "list").count("\n"), 2)
+                self.assertNotIn(tmp, subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
+
+    def test_a_copy_that_git_can_not_put_back_ends_it(self):
+        # It would keep the last break, which the next one would be blamed for.
+        git = self.tmp / "bin" / "git"
+        git.parent.mkdir()
+        git.write_text(f'#!/bin/sh\n[ "$1" != reset ] || {{ echo "no reset today" >&2; exit 3; }}\n'
+                       f'exec "{shutil.which("git")}" "$@"\n')
+        git.chmod(0o755)
+        was = self.record.read_text()
+        plan = self.tmp / "p.json"
+        plan.write_text(json.dumps([{"what": "x", "file": "a.py", "old": "n > 10", "new": "n > 9"}]))
+        p = subprocess.run([sys.executable, r.__file__, "sabotage", "--file", str(self.record), "--plan", str(plan),
+                            "--", sys.executable, "-m", "unittest", "test_a"], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=f"{git.parent}{os.pathsep}{os.environ['PATH']}"))
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("no reset today", p.stderr)
+        self.assertNotIn("caught", p.stdout)
+        self.assertEqual(self.record.read_text(), was)
+
+    def test_no_key_or_path_becomes_public(self):
+        key = "ghp_" + "a" * 36
+        code, rec = self.go((f"with {key} in {Path.home()}/x", "a.py", "n > 10", "n > 9"))
+        text = json.dumps(rec)
+        self.assertNotIn(key, text)
+        self.assertNotIn(str(self.tmp), text)
+        self.assertEqual(r.not_for_everyone(rec), [])
+
+    def test_the_names_of_tests_that_failed(self):
+        self.assertEqual(r.verdict(1, [0, 5], "".join(f"FAIL: test_{i} (m.T)\n" for i in range(5)))[1], "test_0, test_1, test_2 and 2 more")
+        self.assertEqual(r.failing(
+            "test a::b ... ok\ntest a::c ... FAILED\ntest crates/x/tests/y.rs z::d ... FAILED (0.1s): exit\n"
+            "test e - should panic ... FAILED\nFAIL: test_f (m.T.test_f)\nERROR: test_g (m.T.test_g) (n=1)\n"
+            " FAIL  src/a.test.ts > adds > one\n00:03 +1 -1: the screen shows it [E]\n"),
+            ["a::c", "z::d", "e", "test_f", "test_g", "src/a.test.ts > adds > one", "the screen shows it"])
+        self.assertEqual(r.failing(
+            "failures:\n\n---- t::a stdout ----\ntest other ... FAILED\n\nfailures:\n    t::a\n    t::b\n\n"
+            "test result: FAILED. 1 passed; 2 failed; 0 ignored\n"), ["t::a", "t::b"])
 
 
 class Delta(unittest.TestCase):

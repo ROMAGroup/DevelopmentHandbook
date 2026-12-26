@@ -19,7 +19,9 @@ would count you as its author. The author does that.
 
 **Sabotage it** in every review (studio lead, 2026-12-12): break each fix and
 each key new line in turn, see a test fail, put it back. A break that no test
-catches is a finding.
+catches is a finding. Write them all down first, then let
+`tools/review_record.py sabotage` try them in one go: it tells a caught break
+from one that only stopped the build, and writes the result into the record.
 
 A finding has a failing test or a concrete input that goes wrong, a place and a
 quote from it; a suspicion is a question. **It blocks** when it is a

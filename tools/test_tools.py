@@ -120,7 +120,8 @@ class CiBudget(unittest.TestCase):
         errors, _, rows, total = self.run_it(jobs, attempt=2)
         self.assertEqual((errors, len(rows), total), ([], 3, 280))
         # A job that did run again keeps its own time, and one that needs others still adds up.
-        jobs = ci_budget.with_created([again[0], job("d", 3010, 3300, created=3000), SELF], first)
+        ran = [job("d", 3010, 3300, created=3000), job("e", 3200, 3490, created=3000)]
+        jobs = ci_budget.with_created([again[0], *ran, SELF], first)
         self.assertEqual(self.run_it(jobs, attempt=2)[3], 280 + 290)
 
     def test_a_third_attempt_is_asked_about_in_the_first(self):

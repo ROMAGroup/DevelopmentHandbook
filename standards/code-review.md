@@ -22,11 +22,12 @@ each key new line in turn, see a test fail, put it back. A break that no test
 catches is a finding.
 
 A finding has a failing test or a concrete input that goes wrong, a place and a
-quote from it; a suspicion is a question. **It blocks** when it is a bug
-someone can meet, lost data, a hole, a false claim in the PR, a check, rule or
+quote from it; a suspicion is a question. **It blocks** when it is a
+bug, lost data, a hole, a false claim in the PR, a check, rule or
 limit that got weaker or disappeared, a missing test for the change itself, a
-broken rule of the handbook or the repo, or a budget made worse. Everything
-else is listed and doesn't hold the merge: no new round for it.
+broken rule of the handbook or the repo, or a budget made worse. The rest,
+like wording or tidiness, is listed and doesn't hold the merge (studio lead,
+2026-12-25): no new round for it.
 
 Put the test in your report as a fenced block with its path, so the author can
 add it. A hole that people can reach on `main` today stays out of public

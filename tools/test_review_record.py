@@ -339,6 +339,19 @@ class Commands(unittest.TestCase):
         self.assertTrue(done["run"].endswith("~/arg"), done["run"])
         self.assertIn("which becomes public", out)
 
+    def test_no_part_of_a_key_becomes_public(self):
+        # One that starts before the part that is kept, and one of many lines.
+        path = self.dir / "rec.json"
+        for shown in ("'ghp_' + 'Zq9' * 12 + ' ' + 'x' * (r.SAID - 20)",
+                      "'-----BEGIN PRIVATE KEY-----\\n' + 'Zq9Zq9\\n' * 9 + '-----END PRIVATE KEY-----\\nafter'",
+                      "'-----BEGIN RSA PRIVATE KEY-----\\n' + 'Zq9Zq9\\n' * 200"):
+            path.write_text(json.dumps(TRUE))
+            self.main("run", "--file", str(path), "--", sys.executable, "-c",
+                      f"print({shown.replace('r.SAID', str(r.SAID))})")
+            said = json.loads(path.read_text())["evidence"]["commands"][-1]["said"]
+            self.assertNotIn("Zq9", said)
+            self.assertIn("<cut>" if "x" not in shown else "xxx", said)
+
     @mock.patch.object(r, "now", lambda: "2026-12-27T12:00:00Z")
     def test_only_records_this_change_adds_are_checked_in_ci(self):
         folder = Path(r.review_gate.APPROVALS)

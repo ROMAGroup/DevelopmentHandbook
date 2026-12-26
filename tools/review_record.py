@@ -83,7 +83,7 @@ COUNT = re.compile(
 # cut, and `check` refuses a record that holds one.
 SECRET = re.compile(
     r"\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bsk-[\w-]{20,}|\bxox[abeoprs]-[\w-]{10,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"
-    r"|\bAIza[\w-]{35}|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+|\bsc-[a-z]+-key-v\d+:\S+|-----BEGIN [A-Z ]*PRIVATE KEY"
+    r"|\bAIza[\w-]{35}|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+|\bsc-[a-z]+-key-v\d+:\S+|-----BEGIN [A-Z ]*PRIVATE KEY(?s:.*?-----END|.*)"
     r"|(?i:\b(?:authorization|bearer|password|passwd|secret|token|api[_-]?key)\b\"?\s*[:=]\s*\"?(?:bearer |basic )?[\w+/.=-]{12,})")
 HOME = re.compile(r"(?:/home/|/Users/|[A-Za-z]:\\+Users\\+)[\w.-]+|/root(?=/)")
 CLOSED = {"romagroup/sourcecontrol"}  # its code may not be quoted in another repo
@@ -395,8 +395,9 @@ def run(a):
             said += some
             sys.stdout.buffer.write(some)
             sys.stdout.flush()
+    # Keys go before anything is shortened: half a key is no longer recognised.
     text = ANSI.sub("", said.decode("utf-8", "replace")).replace("\r", "\n")
-    n = counts(text)
+    n, text = counts(text), for_everyone(text)
     # What the counts come from is kept, however much is said after it.
     lines = [ln for ln in text.splitlines() if ln.strip()]
     if n:
@@ -406,7 +407,7 @@ def run(a):
         kept = "\n".join(lines)[-SAID:]
     rec = json.loads(path.read_text(encoding="utf-8"))
     done = {"run": for_everyone(shlex.join(command)), "head_sha": head, "exit": p.returncode, "tests": n,
-            "said": for_everyone(kept)}
+            "said": kept}
     done |= ({"changed": changed[:20]} if changed else {}) | ({"why": a.why} if a.why else {})
     rec["evidence"]["commands"].append(done)
     save(path, rec)

@@ -310,6 +310,8 @@ def main() -> int:
         ap.error("--dry-run puts no record in: check it with review_record.py")
     if a.record:
         branch = a.record_branch or gh(f"repos/{a.repo}/pulls/{a.pr}")["head"]["ref"]
+        if branch == "main":  # a fork's PR can come from a branch of that name
+            raise SystemExit("the record needs a branch of its own: give --record-branch")
         number = put_record(a.record, a.repo, a.pr, branch)
         if number and land(review_gate.LEDGER, number):
             return 1

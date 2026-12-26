@@ -21,7 +21,8 @@ With nothing left, the pass still holds and no round is needed.
 - every cited CI run exists, ended as stated, ran on that head (or says `why`
   another commit's run counts), and its tests passed and failed as counted,
 - every place named, in a finding, a ref or the notes, exists at that head,
-  and the text quoted from it is there,
+  and the text quoted from it is there (SourceControl's code is never quoted),
+- nothing in it looks like a key or is a machine's own path: records are public,
 - every finding names what shows it: a command or a run that is in the record,
 - a pass has something that ran on the head and no finding that blocks, and a
   refusal has one that does,
@@ -35,7 +36,7 @@ Evidence in a record (all five lists, any may be empty):
   refs         {at: "path:line", says: "text on that line"}
   findings     {blocks, what, at, says, shown_by: a command's `run` or a run's id}
   not_checked  ["macOS (paused)", ...]
-Records from before EVIDENCE_FROM need none. Uses `gh api`; standard library only.
+Until EVIDENCE_FROM a record may lack it. Uses `gh api`; standard library only.
 """
 
 import argparse
@@ -44,8 +45,10 @@ import datetime as dt
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
@@ -67,8 +70,24 @@ SHAPE = {
 PLACE = re.compile(r"(?<![\w/.@-])((?:[\w.-]+/)+[\w.-]+\.[A-Za-z]{1,5}|[\w-]+\.(?:rs|py|tsx?|dart|sh|md|ya?ml|toml|go|m?js|css|sql|lean))"
                    r":(\d+)\b")
 RUN_ID = re.compile(r"(?<![\w.])(\d{11})(?![\w.]\w)")
-COUNT = re.compile(r"(?<![\d,.])(\d{1,3}(?:,\d{3})+|\d+) "
-                   r"(?:(?:[\w-]+ ){0,2}tests? (?:pass|passed|passes|OK|green)|pass|passed)\b")
+# A number of tests said to have passed, however it is worded: "12 tests pass",
+# "Ran 12 tests, OK", "All 12 unit tests are green", "passed 12 tests", "12 passed".
+# "7 of 12 pass" is about something else.
+N = r"(?<![\d,.#])(\d{1,3}(?:,\d{3})+|\d+)"
+WELL = r"(?:OK|green|pass|passed|passes|succeeded|0 failed)\b"
+COUNT = re.compile(
+    rf"{N} (?:[\w'-]+ ){{0,3}}tests\b(?=(?:(?!\.\s|[;\n]| [1-9]).){{0,30}}\b{WELL})"
+    rf"|\b(?:ran|passed|all|passes)[: ]+(?:all )?{N} (?:[\w'-]+ ){{0,3}}tests\b"
+    rf"|(?<!of ){N} (?:pass|passed)\b", re.I)
+# What must not get into a public repo. A line that shows one of these keys is
+# cut, and `check` refuses a record that holds one.
+SECRET = re.compile(
+    r"\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bsk-[\w-]{20,}|\bxox[abeoprs]-[\w-]{10,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"
+    r"|\bAIza[\w-]{35}|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+|\bsc-[a-z]+-key-v\d+:\S+|-----BEGIN [A-Z ]*PRIVATE KEY"
+    r"|(?i:\b(?:authorization|bearer|password|passwd|secret|token|api[_-]?key)\b\"?\s*[:=]\s*\"?(?:bearer |basic )?[\w+/.=-]{12,})")
+HOME = re.compile(r"(?:/home/|/Users/|[A-Za-z]:\\+Users\\+)[\w.-]+|/root(?=/)")
+CLOSED = {"romagroup/sourcecontrol"}  # its code may not be quoted in another repo
+
 # What test programs say: cargo; unittest; flutter; vitest and jest; go test -json says none.
 CARGO = re.compile(r"test result: \w+\. (\d+) passed; (\d+) failed")
 UNITTEST = re.compile(r"^(?:\S+Z )?Ran (\d+) tests? in .*?^(?:\S+Z )?(OK|FAILED)(?: \((.*?)\))?", re.M | re.S)
@@ -91,6 +110,19 @@ def counts(text):
     found += [(int(p), int(f or 0)) for f, p in VITEST.findall(text)]
     found += [(int(p), int(f or 0)) for p, f in FLUTTER.findall(text)]
     return [sum(p for p, _ in found), sum(f for _, f in found)] if found else None
+
+
+def for_everyone(text):
+    """`text` without this machine's folders and without anything that looks
+    like a key. Also what the environment holds under such a name."""
+    for name, value in os.environ.items():
+        if len(value) >= 8 and re.search(r"TOKEN|SECRET|PASSW|KEY|CREDENTIAL", name, re.I):
+            text = text.replace(value, "<cut>")
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    for folder, short in ((top, "."), (os.getcwd(), "."), (tempfile.gettempdir(), "<tmp>"), (str(Path.home()), "~")):
+        if len(folder) > 1:
+            text = text.replace(folder, short)
+    return HOME.sub("~", SECRET.sub("<cut>", text))
 
 
 def shape(evidence):
@@ -152,13 +184,29 @@ def by_itself(rec):
             errs.append(f"commands[{i}]: says {c['tests']} tests, but `said` shows {counts(c['said'])}")
     known = told(e)
     for m in COUNT.finditer(rec["notes"]):
-        n = int(m[1].replace(",", ""))
+        n = int(next(g for g in m.groups() if g).replace(",", ""))
         if n not in known:
-            errs.append(f"notes: \"{m[0]}\", but no run or command in the evidence counted {n}")
+            errs.append(f"notes: \"{m[0]}\", but no run or command in the evidence counted {n} "
+                        "(one from an earlier commit goes in with `why`)")
     ids = {r["id"] for r in e["runs"]}
     errs += [f"notes: run {n} is not in the evidence" for n in dict.fromkeys(RUN_ID.findall(rec["notes"]))
              if int(n) not in ids]
     return errs
+
+
+def not_for_everyone(rec):
+    """What a public repo must not get. Never says the key itself."""
+    def texts(x):
+        if isinstance(x, (dict, list)):
+            for y in (*x, *x.values()) if isinstance(x, dict) else x:
+                yield from texts(y)
+        elif isinstance(x, str):
+            yield x
+    text = "\n".join(texts(rec))
+    errs = ["it holds something that looks like a key or a password: take it out, and have it revoked if it is real"] \
+        if SECRET.search(text) else []
+    m = HOME.search(text)
+    return errs + ([f"it holds a machine's own path ({m[0]})"] if m else [])
 
 
 def place_wrong(at, says, read):
@@ -255,6 +303,8 @@ def against_github(rec):
         if real is None:
             errs.append(f"run {r['id']} doesn't exist in {where}")
             continue
+        if "gate" in (real.get("name") or ""):
+            errs.append(f"run {r['id']} is the review gate's: it says nothing about the code")
         if real["conclusion"] != r["conclusion"]:
             errs.append(f"run {r['id']} ended {real['conclusion'] or real['status']}, not {r['conclusion']}")
         if real["head_sha"] != r["head_sha"]:
@@ -268,7 +318,10 @@ def against_github(rec):
     read = reader(repo, head)
     for kind in ("refs", "findings"):
         for i, x in enumerate(e[kind]):
-            why = place_wrong(x["at"], x["says"], read)
+            closed = repo.lower() in CLOSED
+            if closed and x["says"].strip():
+                errs.append(f"{kind}[{i}]: {repo}'s code isn't open: name the place and leave `says` empty")
+            why = place_wrong(x["at"], None if closed else x["says"], read)
             errs += [f"{kind}[{i}]: {why}"] if why else []
     for path, line in dict.fromkeys(PLACE.findall(rec["notes"])):
         if "/" in path:  # a bare name can be in any folder
@@ -284,9 +337,9 @@ def problems(rec, needed=True):
     if errs:
         return errs
     if "evidence" not in rec:
-        old = not needed and rec["reviewed_at"] < EVIDENCE_FROM
+        old = not needed and max(now(), rec["reviewed_at"]) < EVIDENCE_FROM
         return [] if old else ["no `evidence`: start the record with tools/review_record.py new"]
-    return shape(rec["evidence"]) or by_itself(rec) + against_github(rec)
+    return shape(rec["evidence"]) or not_for_everyone(rec) + by_itself(rec) + against_github(rec)
 
 
 # ---------- commands ----------
@@ -352,11 +405,12 @@ def run(a):
     else:
         kept = "\n".join(lines)[-SAID:]
     rec = json.loads(path.read_text(encoding="utf-8"))
-    done = {"run": " ".join(command), "head_sha": head, "exit": p.returncode, "tests": n, "said": kept}
+    done = {"run": for_everyone(shlex.join(command)), "head_sha": head, "exit": p.returncode, "tests": n,
+            "said": for_everyone(kept)}
     done |= ({"changed": changed[:20]} if changed else {}) | ({"why": a.why} if a.why else {})
     rec["evidence"]["commands"].append(done)
     save(path, rec)
-    print(f"added to {path.name}: exit {done['exit']}, tests {n}")
+    print(f"\nadded to {path.name}, which becomes public:\n{json.dumps(done, indent=1, ensure_ascii=False)}")
     return done["exit"]
 
 

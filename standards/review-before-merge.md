@@ -41,14 +41,15 @@ A file in AgentEvals `reviews/approvals/`. `tools/review_record.py` makes it:
 - `new --repo ROMAGroup/<r> --pr <n>` fills in the head, its CI runs and their
   test counts; `--same-session` when your session wrote any of the PR. Never
   call your own review independent.
-- `run --file <file> -- <command>` runs a command and adds what came of it.
+- `run --file <file> -- <command>` runs a command, adds what came of it and
+  shows you what will be public.
 - By hand: `result` (`pass` or `changes-requested`), the findings, what was
   `not_checked`, and `notes`: what each round found, each sabotage as
   `change -> failing test`. A hole still open on `main` in something running
   stays out until its fix is live ([security.md](security.md#a-hole-in-our-code)).
 - `check <file>` compares every claim with GitHub: runs, counts, places,
-  quotes. AgentEvals' CI refuses a record that fails it, and from 2026-12-28
-  one without `evidence`.
+  quotes. A record that fails it isn't merged. From 2026-12-28 every record
+  needs its `evidence`.
 
 ## What the gate counts
 - A pass on the current head. Merging `main` in keeps it (the gate replays

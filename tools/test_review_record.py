@@ -182,7 +182,7 @@ class FalseRecords(unittest.TestCase):
         self.refused(failed_run, "nothing in the evidence ran on the head")
 
     def test_notes_that_say_more_than_the_evidence(self):
-        for more, words in ((" 545 app tests pass.", '"545 app tests pass", but no run or command'),
+        for more, words in ((" 545 app tests pass.", '"545 app tests", but no run or command'),
                             (" All 1,213 passed.", "counted 1213"),
                             (" Windows run 51000000002 is green.", "run 51000000002 is not in the evidence"),
                             (" https://github.com/o/x/actions/runs/51000000009", "run 51000000009 is not"),
@@ -190,9 +190,41 @@ class FalseRecords(unittest.TestCase):
                             (" In crates/none.rs:4.", "crates/none.rs doesn't exist")):
             with self.subTest(more):
                 self.refused(lambda rec, e: rec.update(notes=rec["notes"] + more), "notes: ", words)
+        for more in ("Ran 999 tests, OK.", "999 unit tests, all green.", "All 999 tests are green.", "It passed 999 tests.",
+                     "`cargo test`: 999 passed; 0 failed.", "On the head: 999 tests of its parts, 0 failed.", "999 of our tests pass"):
+            with self.subTest(more):
+                self.refused(lambda rec, e: rec.update(notes=rec["notes"] + " " + more), "notes: ", "counted 999")
+        for fine in (" 7 of 8 pass.", " It adds 5 tests. CI is green.", " 2 tests, 3 lines; all passed.", " It has 2 new tests, 3 checks pass.", " The 8 s test passes."):
+            self.assertEqual(self.wrong(lambda rec, e: rec.update(notes=rec["notes"] + fine)), [], fine)
         for fine in (" 383 passed", " 388 passed; 12 tests pass.", " a.rs:99", " 27 of 31 were caught."):
             errs = self.wrong(lambda rec, e: rec.update(notes=rec["notes"] + fine))
             self.assertEqual(errs, [] if "383" not in fine else errs, fine)
+
+    def test_what_a_public_repo_must_not_get(self):
+        for held, words in (("ghp_" + "a" * 36, "looks like a key"), ("-----BEGIN RSA PRIVATE KEY-----", "looks like a key"),
+                            ("sc-approver-key-v1:abcdef", "looks like a key"), ('password = "correcthorsebattery"', "looks like a key"),
+                            ("in /home/someone/repo/a.rs", "own path (/home/someone)"), ("C:\\Users\\someone\\x", "own path"),
+                            ("/Users/someone/x", "own path"), ("in /root/x", "own path")):
+            with self.subTest(held):
+                errs = self.wrong(lambda rec, e: rec.update(notes=rec["notes"] + " " + held))
+                self.assertEqual(len(errs), 1, errs)
+                self.assertIn(words, errs[0])
+                self.assertNotIn("a" * 36, errs[0])
+        self.refused(lambda rec, e: e["findings"][0].update(what="see /home/someone/x"), "own path")
+
+    def test_closed_code_is_named_and_never_quoted(self):
+        with mock.patch.object(r, "CLOSED", {"o/x"}):
+            self.assertEqual(len(self.wrong(lambda rec, e: None)), 2)
+
+            def bare(rec, e):
+                e["refs"][0]["says"] = e["findings"][0]["says"] = ""
+            self.assertEqual(self.wrong(bare), [])
+            self.refused(lambda rec, e: (bare(rec, e), e["refs"][0].update(at="src/a.rs:99")), "has 25 lines, not 99")
+        self.assertIn("romagroup/sourcecontrol", r.CLOSED)
+
+    def test_the_gates_own_run_is_no_evidence(self):
+        gate = {"repos/o/x/actions/runs/51000000001": run(HEAD) | {"name": "review-gate"}}
+        self.assertIn("run 51000000001 is the review gate's", self.wrong(lambda rec, e: None, gate)[0])
 
     def test_a_run_counts_by_job_and_as_a_whole(self):
         jobs = {"jobs": [{"id": 1, "name": "test", "conclusion": "success"}, {"id": 4, "name": "app", "conclusion": "success"}]}
@@ -295,6 +327,19 @@ class Commands(unittest.TestCase):
         self.assertEqual((second["exit"], second["tests"], second["said"], second["changed"], second["why"]),
                          (3, None, "no", ["a"], "older"))
 
+    def test_what_a_command_said_is_public(self):
+        path = self.dir / "rec.json"
+        path.write_text(json.dumps(TRUE))
+        with mock.patch.dict(os.environ, {"MY_TOKEN": "plain words"}):
+            _, out = self.main("run", "--file", str(path), "--", sys.executable, "-c",
+                               "import os; print(os.getcwd()); print('key ghp_' + 'a' * 36, os.environ['MY_TOKEN'], '/home/me/x')",
+                               "/home/me/arg")
+        done = json.loads(path.read_text())["evidence"]["commands"][-1]
+        self.assertEqual(done["said"], ".\nkey <cut> <cut> ~/x")
+        self.assertTrue(done["run"].endswith("~/arg"), done["run"])
+        self.assertIn("which becomes public", out)
+
+    @mock.patch.object(r, "now", lambda: "2026-12-27T12:00:00Z")
     def test_only_records_this_change_adds_are_checked_in_ci(self):
         folder = Path(r.review_gate.APPROVALS)
         folder.mkdir(parents=True)
@@ -312,6 +357,8 @@ class Commands(unittest.TestCase):
             self.assertEqual(self.main("check", "--added", "refs/base")[0], 0)
             # Whoever writes one now has the tool.
             self.assertEqual(self.main("check", str(folder / "old.json"))[0], 1)
+            with mock.patch.object(r, "now", lambda: "2026-12-28T00:00:00Z"):  # dated back
+                self.assertEqual(self.main("check", "--added", "refs/base")[0], 1)
             add("late.json", before)
             code, out = self.main("check", "--added", "refs/base")
             self.assertEqual(code, 1)

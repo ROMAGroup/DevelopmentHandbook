@@ -460,6 +460,12 @@ class PutRecord(unittest.TestCase):
         self.assertEqual(self.main("--record-branch", "other"), 0)
         self.assertEqual(self.branches["other"], {self.FILE: self.path.read_text()})
 
+    def test_a_record_never_goes_on_main_itself(self):
+        # A fork's pull request can come from a branch called main.
+        with self.assertRaisesRegex(SystemExit, "a branch of its own"):
+            self.main("--record-branch", "main")
+        self.assertEqual((self.branches, self.landed), ({"main": {}}, []))
+
     def test_a_false_record_goes_nowhere(self):
         self.wrong = ["run 5 ended failure, not success"]
         with self.assertRaisesRegex(SystemExit, "run 5 ended failure"):

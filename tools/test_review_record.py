@@ -647,7 +647,7 @@ class Sabotage(unittest.TestCase):
     def test_a_break_that_is_caught_only_once_is_not_caught(self):
         # Run 1 is the unbroken one. A test fails in run 2 for no break's sake; in run 3 none, another or the same.
         for fails, other, name, both in (("n == 2", "n == 9", "other", False), ("n == 2", "n == 3", "other", False),
-                                         ("n == 2", "n == 3", "chance", False), ("n in (2, 3)", "n == 9", "other", True)):
+                                         ("n in (2, 3)", "n == 9", "other", True)):
             with self.subTest(fails=fails, other=other, name=name):
                 self.setUp()
                 count = self.tmp / "count"
@@ -773,27 +773,6 @@ class T(unittest.TestCase):
         self.assertEqual(r.failing(
             "failures:\n\n---- t::a stdout ----\ntest other ... FAILED\n\nfailures:\n    t::a\n    t::b\n\n"
             "test result: FAILED. 1 passed; 2 failed; 0 ignored\n"), ["t::a", "t::b"])
-
-    def test_the_same_test_is_one_of_the_same_place(self):
-        def cargo(name, program, quiet=False):
-            before = "" if quiet else f"     Running tests/{program}.rs (target/debug/deps/{program}-0123)\n"
-            return (f"{before}\nfailures:\n\n---- {name} stdout ----\nFAIL: test_x (t.T.test_x)\n\nfailures:\n    {name}\n\n"
-                    f"test result: FAILED. 1 passed; 1 failed; 0 ignored\n\n"
-                    f"error: test failed, to rerun pass `--test {program}`\n")
-        good = "     Running tests/z.rs (target/debug/deps/z-0123)\ntest result: ok. 3 passed; 0 failed\n"
-        for quiet in (False, True):
-            with self.subTest(quiet=quiet):
-                a = r.exactly(cargo("works", "a", quiet))
-                self.assertEqual((a, a & r.exactly(cargo("works", "b", quiet))), ({"works (--test a)"}, set()))
-                self.assertFalse(a & r.exactly(cargo("other", "a", quiet)))
-                self.assertEqual(r.exactly(good + cargo("works", "a", quiet) + good + cargo("works", "b", quiet)),
-                                 {"works (--test a)", "works (--test b)"})
-        # Its own word for the program where the last line is missing.
-        self.assertEqual(r.exactly(good + cargo("works", "a").split("error: test")[0]), {"works (tests/a.rs)"})
-        line = "2026-01-0{}T00:00:00Z test crates/x/tests/{}.rs z::d ... FAILED"
-        self.assertEqual(r.exactly(line.format(1, "y")), r.exactly(line.format(2, "y")))
-        self.assertFalse(r.exactly(line.format(1, "y")) & r.exactly(line.format(1, "x")))
-        self.assertEqual(r.exactly(" FAIL  src/a.test.ts > adds > one 12ms\n"), r.exactly(" FAIL  src/a.test.ts > adds > one 9ms\n"))
 
 
 class Delta(unittest.TestCase):

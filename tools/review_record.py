@@ -22,8 +22,9 @@ doesn't build, or a command that doesn't pass on the unbroken head, proves
 nothing, and it says so. With `--jobs` the unbroken head has to pass in all copies at once.
 After each break its copy is put back, ignored files too, and on Linux all that
 the command started is ended, also what outlives it. A break counts as caught
-when the same test fails twice, the second time after all others had their first
-turn: one that fails once can fail for another break's sake, or by chance.
+when a test of the same name fails twice, the second time after all others had
+their first turn: one that fails once can fail for another break's sake, or by
+chance. One that often fails by chance can still do so twice: read who caught it.
 
 `delta` is what a later round reads: everything the head has that the reviewed
 commit and `main` together don't explain, a conflict's resolution included.
@@ -112,13 +113,10 @@ FLUTTER = re.compile(r"(\d+) tests? passed(?:, (\d+) failed)?")
 VITEST = re.compile(r"^(?:\S+Z )?\s*Tests\s+(?:(\d+) failed \| )?(\d+) passed", re.M)
 # How they name a test that failed.
 FAILED = (re.compile(r"^(?:\S+Z )?test (?:\S+ )?(\S+)(?: - should panic)? \.\.\. FAILED", re.M),
-          re.compile(r"^(?:\S+Z )?(?:FAIL|ERROR): (\w+) \(.*?\)", re.M),
+          re.compile(r"^(?:\S+Z )?(?:FAIL|ERROR): (\w+) \(", re.M),
           re.compile(r"^(?:\S+Z )?\s*(?:FAIL|×)\s+(\S.*? > .*?)(?: \d+ms)?$", re.M),
           re.compile(r"^(?:\S+Z )?\d+:\d+ \+\d+(?: ~\d+)? -\d+: (.+) \[E\]$", re.M))
 NOT_IMPORTED = re.compile(r"^(?:\S+Z )?ERROR: \S+ \(unittest\.loader\._FailedTest\b.*$", re.M)
-RERUN = re.compile(r"^(?:\S+Z )?error: test failed, to rerun pass `(.*)`$", re.M)
-RUNNING = re.compile(r"^(?:\S+Z )?\s*(?:Running(?: unittests)?|Doc-tests) (\S+)", re.M)
-STAMP = re.compile(r"^\S+Z ")
 CARGO_LIST = re.compile(r"^failures:\n((?:    \S+\n)+)\ntest result: FAILED", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -173,23 +171,6 @@ def failing(text):
     names = [n for m in CARGO_LIST.finditer(text) for n in m[1].split()]
     names = names or [m[1] for r in FAILED for m in r.finditer(text)]
     return list(dict.fromkeys(names))
-
-
-def exactly(text):
-    """The same to compare, with what else tells one test from another of the
-    same name: its class, its file or its test program. A module that can't be
-    imported is no test."""
-    text = NOT_IMPORTED.sub("", text)
-    lists, found, begin = list(CARGO_LIST.finditer(text)), set(), 0
-    for i, m in enumerate(lists):
-        end = lists[i + 1].start() if i + 1 < len(lists) else len(text)
-        # Cargo names the program after what it said, and before it unless told to be quiet.
-        where = RERUN.search(text, m.end(), end) or next(iter(list(RUNNING.finditer(text, begin, m.start()))[-1:]), None)
-        found |= {f"{n} ({where[1] if where else ''})" for n in m[1].split()}
-        begin = m.end()
-    if lists:
-        return found
-    return {STAMP.sub("", m[0 if r in FAILED[:2] else 1]) for r in FAILED for m in r.finditer(text)}
 
 
 # Runs a command and, when it is over or this gets a SIGTERM, ends all that it
@@ -684,7 +665,7 @@ def sabotage(a):
                         code, n, kept, text, secs = go(copy, its(one))
                         # A test that hangs where it passed before has noticed.
                         how, by = ("caught", f"no end after {a.limit} s") if code == "late" else verdict(code, n, text)
-                        names = {by} if code == "late" else exactly(text)
+                        names = {by} if code == "late" else set(failing(NOT_IMPORTED.sub("", text)))
                         code = 124 if code == "late" else code
                         said = entry(f"with the break \"{one['what']}\"{again}", its(one), code, n, kept)
                         return how, by, names, said | {"changed": [one["file"]]}, secs
@@ -702,7 +683,7 @@ def sabotage(a):
                                 _, first, at_first, entries = done[i]
                                 both = names & at_first
                                 if how == "caught" and (both or not names | at_first):
-                                    by = first if both == at_first else named(sorted(both))
+                                    by = named(sorted(both))
                                 else:
                                     how, by = "unsure", f"{first} failed once and not again"
                                 done[i] = (how, by, names, entries + [said])
@@ -711,8 +692,10 @@ def sabotage(a):
                                 how = "caught once" if how == "caught" else how
                             print(f"{how}: {one['what']} -> {by} ({secs:.0f} s)", flush=True)
                     list(pool.map(work, copies))
-                    # A test can fail for something else: another run beside it,
-                    # or chance. So each break is tried twice, with others beside it.
+                    # A test can fail for something else: another run beside it, or
+                    # chance. So what caught a break is asked again, with others
+                    # beside it. (By name. Two tests of one name that fail by chance,
+                    # one each time, pass for the same: as rare as one that does twice.)
                     todo = iter([(i, plan[i]) for i, d in reversed(list(enumerate(done))) if d and d[0] == "caught"])
                     list(pool.map(work, copies))
             finally:

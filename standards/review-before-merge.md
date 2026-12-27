@@ -45,8 +45,9 @@ A file in AgentEvals `reviews/approvals/`. `tools/review_record.py` makes it:
   shows you what will be public.
 - `sabotage --file <file> --plan <breaks.json> -- <command>` tries each break of
   a list on copies of the head and adds `break -> test that caught it` to the
-  notes. `--jobs` tries several at once; a `CARGO_TARGET_DIR` of its own, kept
-  between reviews, saves most of the build.
+  notes; the same test has to fail twice. `--jobs` tries several at once, but
+  leave it out where a test looks at all programs of the machine. A
+  `CARGO_TARGET_DIR` of its own, kept between reviews, saves most of the build.
 - By hand: `result` (`pass` or `changes-requested`), the findings, what was
   `not_checked`, and `notes`: what each round found. A hole still open on
   `main` in something running stays out until its fix is live

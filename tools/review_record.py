@@ -20,7 +20,10 @@ evidence and the notes. The plan is a list of {"what": in your words, "file",
 of its own. It works on copies of the head, never in your checkout. A break that
 doesn't build, or a command that doesn't pass on the unbroken head, proves
 nothing, and it says so. With `--jobs` the unbroken head has to pass in all copies at once.
-After each break its copy is put back, ignored files too.
+After each break its copy is put back, ignored files too, and on Linux all that
+the command started is ended, also what outlives it. A break counts as caught
+when the same test fails twice, the second time after all others had their first
+turn: one that fails once can fail for another break's sake, or by chance.
 
 `delta` is what a later round reads: everything the head has that the reviewed
 commit and `main` together don't explain, a conflict's resolution included.
@@ -51,6 +54,7 @@ Until EVIDENCE_FROM a record may lack it. Uses `gh api`; standard library only.
 
 import argparse
 import base64
+import contextlib
 import datetime as dt
 import json
 import os
@@ -168,6 +172,61 @@ def failing(text):
     return list(dict.fromkeys(names))
 
 
+# Runs a command and, when it is over or this gets a SIGTERM, ends all that it
+# started, also what made a session of its own or outlived its parent: on Linux
+# such a program comes to this one instead of to init.
+KEEPER = r"""
+import ctypes, os, signal, subprocess, sys, time
+linux = sys.platform == "linux"
+if linux and ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0):  # PR_SET_CHILD_SUBREAPER
+    sys.exit("can't keep hold of what the command starts")
+p, over = None, []
+def stop(*_):
+    over.append(1)
+    if p:
+        p.kill()
+signal.signal(signal.SIGTERM, stop)
+p = subprocess.Popen(sys.argv[1:])
+if over:
+    p.kill()
+code = p.wait()
+def below():
+    of = {}
+    for d in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{d}/stat", "rb") as f:
+                of.setdefault(int(f.read().rpartition(b")")[2].split()[1]), []).append(int(d))
+        except OSError:
+            pass
+    found = [os.getpid()]
+    for one in found:
+        found += of.get(one, [])
+    return found[1:]
+until = time.monotonic() + 20
+while linux and (left := below()):
+    if time.monotonic() > until:
+        os._exit(LEFT)
+    for one in left:
+        try:
+            os.kill(one, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    try:
+        while os.waitpid(-1, os.WNOHANG)[0]:
+            pass
+    except ChildProcessError:
+        pass
+    time.sleep(0.002)
+sys.exit(code if code >= 0 else 128 - code)
+"""
+LEFT = 251
+
+
+def named(names):
+    names = list(names)
+    return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "") or "a test"
+
+
 def verdict(exit_code, tests, text):
     """How a break went: caught (with the tests that did), missed or void."""
     # A pipe can end well with a failed test in it, or with none that ran.
@@ -177,7 +236,7 @@ def verdict(exit_code, tests, text):
     # A module that unittest can't import counts as a test that failed.
     if not tests or not tests[1] or (NOT_IMPORTED.search(text) and not failing(NOT_IMPORTED.sub("", text))):
         return "void", "it broke the build or the run, so no test judged it"
-    return "caught", ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "") or "a test"
+    return "caught", named(names)
 
 
 def shape(evidence):
@@ -495,12 +554,10 @@ def sabotage(a):
     running, stopped, lock = set(), [], threading.Lock()
 
     def end(p):
-        """What the command started goes with it, but for a program that made
-        a session of its own."""
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
+        """`KEEPER` then ends what the command started. Not on Linux, that is
+        only what stayed in its process group."""
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            p.terminate() if sys.platform == "linux" else os.killpg(p.pid, signal.SIGKILL)
 
     def stop(number, _):
         """Nothing is broken off: what runs is ended, and the rest stops by
@@ -527,8 +584,9 @@ def sabotage(a):
         at, env = copy
         began = time.monotonic()
         with tempfile.TemporaryFile() as out:
-            p = subprocess.Popen(cmd, cwd=at / inside, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                                 stderr=subprocess.STDOUT, start_new_session=True)
+            p = subprocess.Popen([sys.executable, "-I", "-c", KEEPER.replace("LEFT", str(LEFT)), *cmd], cwd=at / inside,
+                                 env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
             running.add(p)
             if stopped:  # before `stop` could see this one
                 end(p)
@@ -540,6 +598,8 @@ def sabotage(a):
             end(p)
             p.wait()
             running.discard(p)
+            if p.returncode == LEFT:
+                raise SystemExit(f"{shlex.join(cmd)}: something it started can't be ended, so what comes next proves nothing")
             out.seek(0)
             raw = out.read()
         # The next one finds the copy as the head has it, without what this left.
@@ -590,25 +650,43 @@ def sabotage(a):
                         whole.append(entry("", cmd, code, n, kept))
                     todo = iter(enumerate(plan))
 
+                    def tried(copy, one, again=""):
+                        path, was = broken_copy(copy[0], one)
+                        path.write_bytes(was.replace(one["old"].encode(), one["new"].encode()))
+                        code, n, kept, text, secs = go(copy, its(one))
+                        # A test that hangs where it passed before has noticed.
+                        how, by = ("caught", f"no end after {a.limit} s") if code == "late" else verdict(code, n, text)
+                        names = {by} if code == "late" else set(failing(text))
+                        code = 124 if code == "late" else code
+                        said = entry(f"with the break \"{one['what']}\"{again}", its(one), code, n, kept)
+                        return how, by, names, said | {"changed": [one["file"]]}, secs
+
                     def work(copy):
                         while not stopped:
                             with lock:
                                 i, one = next(todo, (None, None))
                             if one is None:
                                 return
-                            path, was = broken_copy(copy[0], one)
-                            path.write_bytes(was.replace(one["old"].encode(), one["new"].encode()))
-                            code, n, kept, text, secs = go(copy, its(one))
+                            how, by, names, said, secs = tried(copy, one, ", again" if done[i] else "")
                             if stopped:
                                 return  # what a test says when it is ended is no finding
-                            # A test that hangs where it passed before has noticed.
-                            how, by = ("caught", f"no end after {a.limit} s") if code == "late" else verdict(code, n, text)
-                            code = 124 if code == "late" else code
-                            done[i] = (how, by, entry(f"with the break \"{one['what']}\"", its(one), code, n, kept)
-                                       | {"changed": [one["file"]]})
+                            if done[i]:  # caught once: by the same test again?
+                                _, first, at_first, entries = done[i]
+                                both = sorted(names & at_first)
+                                if how == "caught" and (both or not names | at_first):
+                                    by = named(both)
+                                else:
+                                    how, by = "unsure", f"{first} failed once and not again"
+                                done[i] = (how, by, names, entries + [said])
+                            else:
+                                done[i] = (how, by, names, [said])
+                                how = "caught once" if how == "caught" else how
                             print(f"{how}: {one['what']} -> {by} ({secs:.0f} s)", flush=True)
                     list(pool.map(work, copies))
-                still()
+                    # A test can fail for something else: another run beside it,
+                    # or chance. So each break is tried twice, with others beside it.
+                    todo = iter([(i, plan[i]) for i, d in reversed(list(enumerate(done))) if d and d[0] == "caught"])
+                    list(pool.map(work, copies))
             finally:
                 for at, _ in copies:
                     git("worktree", "remove", "--force", "--force", str(at), check=False)
@@ -619,11 +697,11 @@ def sabotage(a):
     still()
     path = Path(a.file)
     rec = json.loads(path.read_text(encoding="utf-8"))
-    rec["evidence"]["commands"] += whole + [e for _, _, e in done]
-    lines = [f"- {one['what']} -> {by}" + (" (NOT CAUGHT)" if how == "missed" else "") for one, (how, by, _) in zip(plan, done)]
+    rec["evidence"]["commands"] += whole + [e for d in done for e in d[3]]
+    lines = [f"- {one['what']} -> {by}" + (" (NOT CAUGHT)" if how in ("missed", "unsure") else "") for one, (how, by, *_) in zip(plan, done)]
     rec["notes"] = for_everyone(rec["notes"].rstrip() + "\n\nSabotage, by `review_record.py sabotage`:\n" + "\n".join(lines)).lstrip()
     save(path, rec)
-    bad = [one["what"] for one, (how, _, _) in zip(plan, done) if how != "caught"]
+    bad = [one["what"] for one, (how, *_) in zip(plan, done) if how != "caught"]
     print(f"\n{len(plan) - len(bad)} of {len(plan)} breaks caught; added to {path.name}, which becomes public")
     return 1 if bad else 0
 

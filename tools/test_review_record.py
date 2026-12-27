@@ -464,8 +464,10 @@ class Sabotage(unittest.TestCase):
                 self.assertIn("1 of 3 breaks caught", self.out)
                 whole, *each = rec["evidence"]["commands"]
                 self.assertEqual((whole["exit"], whole["tests"], "changed" in whole), (0, [1, 0], False))
-                self.assertEqual([c["changed"] for c in each], [["a.py"]] * 3)
-                self.assertEqual([c["exit"] for c in each][:2], [1, 0])
+                self.assertEqual([c["changed"] for c in each], [["a.py"]] * 4)
+                # The one that was caught, twice.
+                self.assertEqual([c["exit"] for c in each][:3], [1, 1, 0])
+                self.assertIn('with the break "the limit moves", again: ', each[1]["run"])
                 self.assertTrue(rec["notes"].startswith("Read it."))
                 self.assertEqual(r.shape(rec["evidence"]), [])
                 # The checkout and its list of copies are as they were.
@@ -474,7 +476,7 @@ class Sabotage(unittest.TestCase):
     def test_a_break_is_undone_before_the_next(self):
         two = [(f"no {n}", "a.py", "n > 10", f"n > {n}") for n in (8, 9)]
         code, rec = self.go(*two, ("a word", "a.py", "def odd(n)", "def odd(m, n=0)"))
-        self.assertEqual([c["exit"] for c in rec["evidence"]["commands"]], [0, 1, 1, 0])
+        self.assertEqual([c["exit"] for c in rec["evidence"]["commands"]], [0, 1, 1, 1, 1, 0])
 
     def test_a_break_that_builds_nothing_is_no_proof(self):
         self.assertEqual(r.verdict(101, None, "error: could not compile `x`")[0], "void")
@@ -504,14 +506,14 @@ class Sabotage(unittest.TestCase):
     def test_a_break_can_have_a_command_of_its_own(self):
         own = f"{sys.executable} -m unittest -v test_a.T.test_big"
         code, rec = self.go(("the limit moves", "a.py", "n > 10", "n > 9", own), ("again", "a.py", "n > 10", "n > 8"))
-        self.assertEqual((code, len(rec["evidence"]["commands"])), (0, 4))
+        self.assertEqual((code, len(rec["evidence"]["commands"])), (0, 6))
         self.assertIn("test_a.T.test_big", rec["evidence"]["commands"][2]["run"])
 
     def test_a_break_of_the_same_length_is_no_old_file(self):
         # Python knows a compiled file by its time in seconds and its length.
         some = [(f"{i}", "a.py", "n > 10", "n > 1" + "19"[i % 2]) for i in range(4)] + [("same", "a.py", "== 1", "!= 0")] * 4
         code, rec = self.go(*some)
-        self.assertEqual([c["exit"] for c in rec["evidence"]["commands"]], [0] + [1] * 4 + [0] * 4)
+        self.assertEqual([c["exit"] for c in rec["evidence"]["commands"]], [0] + [1] * 8 + [0] * 4)
 
     def test_what_one_break_leaves_the_next_does_not_find(self):
         (self.repo / ".gitignore").write_text("kept\n")
@@ -571,8 +573,13 @@ class Sabotage(unittest.TestCase):
         # A folder that is away for now is another's worktree all the same.
         self.git("worktree", "add", "-q", "--detach", str(self.tmp / "other"))
         (self.tmp / "other").rename(self.tmp / "away")
-        (self.repo / "test_a.py").write_text(self.TESTS + "        import time\n        time.sleep(0 if odd(3) else 600)\n"
-                                             .replace("odd(3)", "big(12)"))
+        (self.repo / "test_a.py").write_text(self.TESTS + """        if not big(12):
+            import os, subprocess, sys, time
+            # One with a session of its own, that `ps` shows as this run's.
+            subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", os.environ["TMPDIR"]],
+                             start_new_session=sys.platform == "linux")
+            time.sleep(600)
+""")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
         plan = self.tmp / "p.json"
         was = self.record.read_text()
@@ -618,6 +625,49 @@ class Sabotage(unittest.TestCase):
                 self.assertEqual((os.listdir(tmp), self.record.read_text()), ([], was))
                 self.assertEqual(self.git("worktree", "list").count("\n"), 2)
                 self.assertNotIn(tmp, subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
+
+    @unittest.skipUnless(sys.platform == "linux", "elsewhere only its process group is ended")
+    def test_what_a_break_leaves_running_is_blamed_on_no_other(self):
+        # The program it leaves has a session of its own and outlives its parent.
+        mark = f"left-by-{self.tmp.name}"
+        (self.repo / "test_a.py").write_text(self.TESTS + f"""
+    def test_nothing_runs(self):
+        import subprocess
+        self.assertNotIn("{mark}", subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
+""")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
+        leaves = (f'__import__("subprocess").Popen(["sh", "-c", "setsid sh -c \'sleep 600; : {mark}\' &"]).wait() or n % 2 == 1')
+        code, rec = self.go(("it leaves a program", "a.py", "    return n > 10", f"    odd = lambda n: {leaves}\n    odd(n)\n    return n > 9"),
+                            ("nobody asks about odd", "a.py", "== 1", "== 0"))
+        self.assertEqual(code, 1)
+        self.assertIn("- it leaves a program -> test_big", rec["notes"])
+        self.assertIn("- nobody asks about odd -> no test (NOT CAUGHT)", rec["notes"])
+        self.assertNotIn(mark, subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
+
+    def test_a_break_that_is_caught_only_once_is_not_caught(self):
+        # One test fails the first time after the unbroken run, for no break's sake; another each second time.
+        for fails, both in (("n == 2", False), ("n in (2, 3)", True)):
+            with self.subTest(fails):
+                self.setUp()
+                count = self.tmp / "count"
+                (self.repo / "test_a.py").write_text(self.TESTS + f"""
+    def test_chance(self):
+        with open({str(count)!r}, "a+") as f:
+            f.write("x")
+            n = f.tell()
+        self.assertFalse({fails})
+""")
+                self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
+                code, rec = self.go(("nobody asks about odd", "a.py", "== 1", "== 0"))
+                self.assertEqual(code, 0 if both else 1)
+                self.assertIn("odd -> " + ("test_chance" if both else "test_chance failed once and not again (NOT CAUGHT)"),
+                              rec["notes"])
+
+    def test_what_can_not_be_ended_ends_it(self):
+        was = self.record.read_text()
+        with mock.patch.object(r, "KEEPER", "import sys; sys.exit(LEFT)"), self.assertRaisesRegex(SystemExit, "can't be ended"):
+            self.go(("the limit moves", "a.py", "n > 10", "n > 9"))
+        self.assertEqual(self.record.read_text(), was)
 
     def test_a_copy_that_git_can_not_put_back_ends_it(self):
         # It would keep the last break, which the next one would be blamed for.

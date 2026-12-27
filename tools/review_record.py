@@ -25,8 +25,8 @@ the command started is ended, also what outlives it. A break counts as caught
 when a test of the same name fails twice, the second time after all others had
 their first turn: one that fails once can fail for another break's sake, or by
 chance. It can't tell apart from a catch: a test that fails by chance twice, two
-of one name, or whose output names none, that do so in turn, and a file that a break left outside its copy,
-which every later run finds. So read who caught it.
+of one name, or whose output names none, that do so in turn, and a file that a
+break left outside its copy, which every later run finds. So read who caught it.
 
 `delta` is what a later round reads: everything the head has that the reviewed
 commit and `main` together don't explain, a conflict's resolution included.

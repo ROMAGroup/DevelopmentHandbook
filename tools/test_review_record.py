@@ -646,9 +646,10 @@ class Sabotage(unittest.TestCase):
 
     def test_a_break_that_is_caught_only_once_is_not_caught(self):
         # Run 1 is the unbroken one. A test fails in run 2 for no break's sake; in run 3 none, another or the same.
-        for fails, other, name, both in (("n == 2", "n == 9", "other", False), ("n == 2", "n == 3", "other", False),
-                                         ("n in (2, 3)", "n == 9", "other", True)):
-            with self.subTest(fails=fails, other=other, name=name):
+        once = "test_chance failed once and not again (NOT CAUGHT)"
+        for fails, other, said in (("n == 2", "n == 9", once), ("n == 2", "n == 3", once), ("n in (2, 3)", "n == 9", "test_chance"),
+                                   ("n in (2, 3)", "n == 2", "test_chance"), ("n == 3", "n in (2, 3)", "test_other")):
+            with self.subTest(fails=fails, other=other):
                 self.setUp()
                 count = self.tmp / "count"
                 (self.repo / "test_a.py").write_text(self.TESTS + f"""
@@ -660,15 +661,14 @@ class Sabotage(unittest.TestCase):
 
 
 class U(unittest.TestCase):
-    def test_{name}(self):
+    def test_other(self):
         n = len(open({str(count)!r}).read())
         self.assertFalse({other})
 """)
                 self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
                 code, rec = self.go(("nobody asks about odd", "a.py", "== 1", "== 0"))
-                self.assertEqual(code, 0 if both else 1)
-                self.assertIn("odd -> " + ("test_chance" if both else "test_chance failed once and not again (NOT CAUGHT)"),
-                              rec["notes"])
+                self.assertEqual(code, int(said == once))
+                self.assertTrue(rec["notes"].endswith(f"odd -> {said}"), rec["notes"])
 
     def test_what_can_not_be_ended_ends_it(self):
         was = self.record.read_text()
@@ -773,6 +773,8 @@ class T(unittest.TestCase):
         self.assertEqual(r.failing(
             "failures:\n\n---- t::a stdout ----\ntest other ... FAILED\n\nfailures:\n    t::a\n    t::b\n\n"
             "test result: FAILED. 1 passed; 2 failed; 0 ignored\n"), ["t::a", "t::b"])
+        self.assertEqual(r.failing("failures:\n    src/lib.rs - big (line 3)\n\ntest result: FAILED. 0 passed; 1 failed\n"),
+                         ["src/lib.rs - big (line 3)"])
 
 
 class Delta(unittest.TestCase):

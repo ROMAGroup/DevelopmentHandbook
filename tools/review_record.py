@@ -24,7 +24,9 @@ After each break its copy is put back, ignored files too, and on Linux all that
 the command started is ended, also what outlives it. A break counts as caught
 when a test of the same name fails twice, the second time after all others had
 their first turn: one that fails once can fail for another break's sake, or by
-chance. One that often fails by chance can still do so twice: read who caught it.
+chance. It can't tell apart from a catch: a test that fails by chance twice, two
+of one name, or whose output names none, that do so in turn, and a file that a break left outside its copy,
+which every later run finds. So read who caught it.
 
 `delta` is what a later round reads: everything the head has that the reviewed
 commit and `main` together don't explain, a conflict's resolution included.
@@ -117,7 +119,7 @@ FAILED = (re.compile(r"^(?:\S+Z )?test (?:\S+ )?(\S+)(?: - should panic)? \.\.\.
           re.compile(r"^(?:\S+Z )?\s*(?:FAIL|×)\s+(\S.*? > .*?)(?: \d+ms)?$", re.M),
           re.compile(r"^(?:\S+Z )?\d+:\d+ \+\d+(?: ~\d+)? -\d+: (.+) \[E\]$", re.M))
 NOT_IMPORTED = re.compile(r"^(?:\S+Z )?ERROR: \S+ \(unittest\.loader\._FailedTest\b.*$", re.M)
-CARGO_LIST = re.compile(r"^failures:\n((?:    \S+\n)+)\ntest result: FAILED", re.M)
+CARGO_LIST = re.compile(r"^failures:\n((?:    \S.*\n)+)\ntest result: FAILED", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -168,7 +170,7 @@ def failing(text):
     """The names of the tests that failed, as their programs say them."""
     # Cargo lists them at the end. Before that comes what the tests said, which
     # for a test of a test runner is full of others' names.
-    names = [n for m in CARGO_LIST.finditer(text) for n in m[1].split()]
+    names = [n for m in CARGO_LIST.finditer(text) for n in m[1].replace("    ", "").splitlines()]
     names = names or [m[1] for r in FAILED for m in r.finditer(text)]
     return list(dict.fromkeys(names))
 
@@ -682,7 +684,7 @@ def sabotage(a):
                             if done[i]:  # caught once: by the same test again?
                                 _, first, at_first, entries = done[i]
                                 both = names & at_first
-                                if how == "caught" and (both or not names | at_first):
+                                if how == "caught" and (both or not names | at_first):  # some output names none
                                     by = named(sorted(both))
                                 else:
                                     how, by = "unsure", f"{first} failed once and not again"

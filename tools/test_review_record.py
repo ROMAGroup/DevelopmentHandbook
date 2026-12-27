@@ -670,6 +670,15 @@ class U(unittest.TestCase):
                 self.assertEqual(code, int(said == once))
                 self.assertTrue(rec["notes"].endswith(f"odd -> {said}"), rec["notes"])
 
+    def test_one_whose_output_names_none_is_caught_when_it_fails_twice(self):
+        (self.repo / "run.sh").write_text('if grep -q "n > 10" a.py; then echo "test result: ok. 1 passed; 0 failed"; exit 0; fi\n'
+                                          'echo "test result: FAILED. 0 passed; 1 failed"; exit 1\n')
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y")
+        code, rec = self.go(("the limit moves", "a.py", "n > 10", "n > 9"), command=("sh", "run.sh"))
+        self.assertEqual(code, 0)
+        self.assertIn("- the limit moves -> a test", rec["notes"])
+
     def test_what_can_not_be_ended_ends_it(self):
         was = self.record.read_text()
         # (As if the 20 seconds were over: whatever is left then is there still.)
@@ -712,6 +721,15 @@ class T(unittest.TestCase):
         # What outlived its parent is let go once it has ended.
         gone = "p=$(sh -c 'sleep 60 >/dev/null & echo $!'); kill -9 $p; for i in $(seq 500); do kill -0 $p || exit 0; sleep 0.01; done; exit 1"
         self.assertEqual(self.kept("sh", "-c", gone).returncode, 0)
+
+    @unittest.skipUnless(sys.platform == "linux", "elsewhere only its process group is ended")
+    def test_a_stop_while_the_command_starts_is_heard(self):
+        start = "p = subprocess.Popen("
+        self.assertEqual(r.KEEPER.count(start), 1)
+        with mock.patch.object(r, "KEEPER", r.KEEPER.replace(start, "os.kill(os.getpid(), signal.SIGTERM)\n" + start)):
+            began = time.monotonic()
+            self.assertEqual(self.kept("sleep", "30").returncode, 137)
+        self.assertLess(time.monotonic() - began, 20)
 
     @unittest.skipUnless(sys.platform == "linux", "elsewhere only its process group is ended")
     def test_a_stop_after_the_command_has_ended_changes_nothing(self):

@@ -116,6 +116,7 @@ FAILED = (re.compile(r"^(?:\S+Z )?test (?:\S+ )?(\S+)(?: - should panic)? \.\.\.
           re.compile(r"^(?:\S+Z )?\s*(?:FAIL|×)\s+(\S.*? > .*?)(?: \d+ms)?$", re.M),
           re.compile(r"^(?:\S+Z )?\d+:\d+ \+\d+(?: ~\d+)? -\d+: (.+) \[E\]$", re.M))
 NOT_IMPORTED = re.compile(r"^(?:\S+Z )?ERROR: \S+ \(unittest\.loader\._FailedTest\b.*$", re.M)
+CLASSED = re.compile(r"^(?:\S+Z )?(?:FAIL|ERROR): (\w+ \(.*?\))", re.M)
 CARGO_LIST = re.compile(r"^failures:\n((?:    \S+\n)+)\ntest result: FAILED", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -172,9 +173,18 @@ def failing(text):
     return list(dict.fromkeys(names))
 
 
+def exactly(text):
+    """The same to compare: two unittest classes can have a test of one name,
+    and a module that can't be imported is no test."""
+    text = NOT_IMPORTED.sub("", text)
+    return set(CLASSED.findall(text)) or set(failing(text))
+
+
 # Runs a command and, when it is over or this gets a SIGTERM, ends all that it
 # started, also what made a session of its own or outlived its parent: on Linux
-# such a program comes to this one instead of to init.
+# such a program comes to this one instead of to init. The command has a session
+# of its own, so that `kill 0` in it doesn't reach this one. If something can't
+# be ended this ends itself by a signal, which it does for nothing else.
 KEEPER = r"""
 import ctypes, os, signal, subprocess, sys, time
 linux = sys.platform == "linux"
@@ -184,12 +194,11 @@ p, over = None, []
 def stop(*_):
     over.append(1)
     if p:
-        p.kill()
+        os.kill(p.pid, signal.SIGKILL)
 signal.signal(signal.SIGTERM, stop)
-p = subprocess.Popen(sys.argv[1:])
+p = subprocess.Popen(sys.argv[1:], start_new_session=linux)
 if over:
     p.kill()
-code = p.wait()
 def below():
     of = {}
     for d in filter(str.isdigit, os.listdir("/proc")):
@@ -202,10 +211,17 @@ def below():
     for one in found:
         found += of.get(one, [])
     return found[1:]
+if not linux:
+    sys.exit(p.wait() % 256)
+# Whoever comes here is let go when it has ended, as init does.
+while (ended := os.wait())[0] != p.pid:
+    pass
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+code = os.waitstatus_to_exitcode(ended[1])
 until = time.monotonic() + 20
-while linux and (left := below()):
+while left := below():
     if time.monotonic() > until:
-        os._exit(LEFT)
+        os.kill(os.getpid(), signal.SIGKILL)
     for one in left:
         try:
             os.kill(one, signal.SIGKILL)
@@ -219,7 +235,6 @@ while linux and (left := below()):
     time.sleep(0.002)
 sys.exit(code if code >= 0 else 128 - code)
 """
-LEFT = 251
 
 
 def named(names):
@@ -584,7 +599,7 @@ def sabotage(a):
         at, env = copy
         began = time.monotonic()
         with tempfile.TemporaryFile() as out:
-            p = subprocess.Popen([sys.executable, "-I", "-c", KEEPER.replace("LEFT", str(LEFT)), *cmd], cwd=at / inside,
+            p = subprocess.Popen([sys.executable, "-I", "-c", KEEPER, *cmd], cwd=at / inside,
                                  env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
                                  start_new_session=True)
             running.add(p)
@@ -598,7 +613,7 @@ def sabotage(a):
             end(p)
             p.wait()
             running.discard(p)
-            if p.returncode == LEFT:
+            if p.returncode < 0 and sys.platform == "linux" and not stopped:
                 raise SystemExit(f"{shlex.join(cmd)}: something it started can't be ended, so what comes next proves nothing")
             out.seek(0)
             raw = out.read()
@@ -656,7 +671,7 @@ def sabotage(a):
                         code, n, kept, text, secs = go(copy, its(one))
                         # A test that hangs where it passed before has noticed.
                         how, by = ("caught", f"no end after {a.limit} s") if code == "late" else verdict(code, n, text)
-                        names = {by} if code == "late" else set(failing(text))
+                        names = {by} if code == "late" else exactly(text)
                         code = 124 if code == "late" else code
                         said = entry(f"with the break \"{one['what']}\"{again}", its(one), code, n, kept)
                         return how, by, names, said | {"changed": [one["file"]]}, secs
@@ -672,9 +687,9 @@ def sabotage(a):
                                 return  # what a test says when it is ended is no finding
                             if done[i]:  # caught once: by the same test again?
                                 _, first, at_first, entries = done[i]
-                                both = sorted(names & at_first)
+                                both = names & at_first
                                 if how == "caught" and (both or not names | at_first):
-                                    by = named(both)
+                                    by = named(dict.fromkeys(n.split(" (")[0] for n in sorted(both)))
                                 else:
                                     how, by = "unsure", f"{first} failed once and not again"
                                 done[i] = (how, by, names, entries + [said])

@@ -646,8 +646,9 @@ class Sabotage(unittest.TestCase):
 
     def test_a_break_that_is_caught_only_once_is_not_caught(self):
         # Run 1 is the unbroken one. A test fails in run 2 for no break's sake; in run 3 none, another or the same.
-        for fails, other, both in (("n == 2", "n == 9", False), ("n == 2", "n == 3", False), ("n in (2, 3)", "n == 9", True)):
-            with self.subTest(fails=fails, other=other):
+        for fails, other, name, both in (("n == 2", "n == 9", "other", False), ("n == 2", "n == 3", "other", False),
+                                         ("n == 2", "n == 3", "chance", False), ("n in (2, 3)", "n == 9", "other", True)):
+            with self.subTest(fails=fails, other=other, name=name):
                 self.setUp()
                 count = self.tmp / "count"
                 (self.repo / "test_a.py").write_text(self.TESTS + f"""
@@ -657,7 +658,9 @@ class Sabotage(unittest.TestCase):
             n = f.tell()
         self.assertFalse({fails})
 
-    def test_other(self):
+
+class U(unittest.TestCase):
+    def test_{name}(self):
         n = len(open({str(count)!r}).read())
         self.assertFalse({other})
 """)
@@ -669,9 +672,51 @@ class Sabotage(unittest.TestCase):
 
     def test_what_can_not_be_ended_ends_it(self):
         was = self.record.read_text()
-        with mock.patch.object(r, "KEEPER", "import sys; sys.exit(LEFT)"), self.assertRaisesRegex(SystemExit, "can't be ended"):
-            self.go(("the limit moves", "a.py", "n > 10", "n > 9"))
+        # (As if the 20 seconds were over: whatever is left then is there still.)
+        with mock.patch.object(r, "KEEPER", r.KEEPER.replace("+ 20", "- 1")), \
+                self.assertRaisesRegex(SystemExit, "can't be ended"):
+            self.go(("the limit moves", "a.py", "n > 10", "n > 9"),
+                    command=("sh", "-c", f"setsid sleep 5 & {sys.executable} -m unittest test_a"))
         self.assertEqual(self.record.read_text(), was)
+
+    def test_a_module_that_is_not_imported_is_no_second_failure(self):
+        # The same two, and one test program that the break keeps from being read.
+        count = self.tmp / "count"
+        (self.repo / "test_b.py").write_text("from a import odd\nfrom test_a import T\n")
+        (self.repo / "test_a.py").write_text(f"""import unittest
+
+class T(unittest.TestCase):
+    def test_chance(self):
+        with open({str(count)!r}, "a+") as f:
+            f.write("x")
+            n = f.tell()
+        self.assertNotEqual(n, 3)
+
+    def test_other(self):
+        self.assertNotEqual(len(open({str(count)!r}).read()), 4)
+""")
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y")
+        code, rec = self.go(("no odd", "a.py", "def odd(n)", "def odt(n)"), command=(sys.executable, "-m", "unittest", "test_a", "test_b"))
+        self.assertIn("- no odd -> test_b failed once and not again (NOT CAUGHT)", rec["notes"].replace("test_chance, ", "").replace(", test_chance", ""))
+
+    def kept(self, *command):
+        return subprocess.run([sys.executable, "-I", "-c", r.KEEPER, *command], timeout=60, capture_output=True, text=True)
+
+    @unittest.skipUnless(sys.platform == "linux", "elsewhere only its process group is ended")
+    def test_the_command_can_do_nothing_to_its_keeper(self):
+        for command, code in (("exit 251", 251), ("kill -9 $$", 137), ("kill -9 0", 137), ("sleep 60 & exit 3", 3),
+                              ("trap 'trap \"\" TERM; kill 0' EXIT; sleep 60 & exit 0", 0)):
+            with self.subTest(command):
+                self.assertEqual(self.kept("sh", "-c", command).returncode, code)
+        # What outlived its parent is let go once it has ended.
+        gone = "p=$(sh -c 'sleep 60 >/dev/null & echo $!'); kill -9 $p; for i in $(seq 500); do kill -0 $p || exit 0; sleep 0.01; done; exit 1"
+        self.assertEqual(self.kept("sh", "-c", gone).returncode, 0)
+
+    @unittest.skipUnless(sys.platform == "linux", "elsewhere only its process group is ended")
+    def test_a_command_that_stops_its_own_group_has_an_end(self):
+        code, rec = self.go(("it stops", "a.py", "    return n > 10", "    __import__('os').kill(0, 19)"), more=("--limit", "2"))
+        self.assertIn("- it stops -> no end after 2 s", rec["notes"])
 
     def test_a_copy_that_git_can_not_put_back_ends_it(self):
         # It would keep the last break, which the next one would be blamed for.

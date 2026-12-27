@@ -725,6 +725,14 @@ class T(unittest.TestCase):
         self.assertNotIn(self.tmp.name, subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
 
     @unittest.skipUnless(sys.platform == "linux", "elsewhere only its process group is ended")
+    def test_one_that_the_list_misses_is_ended_all_the_same(self):
+        # As when it forks while the list is made.
+        blind = "def below(n=[]):\n    n.append(1)\n    if len(n) < 3:\n        return []\n"
+        with mock.patch.object(r, "KEEPER", r.KEEPER.replace("def below():\n", blind)):
+            self.kept("sh", "-c", f"setsid sh -c 'sleep 60; : {self.tmp.name}' &")
+        self.assertNotIn(self.tmp.name, subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
+
+    @unittest.skipUnless(sys.platform == "linux", "elsewhere only its process group is ended")
     def test_a_command_that_stops_its_own_group_has_an_end(self):
         code, rec = self.go(("it stops", "a.py", "    return n > 10", "    __import__('os').kill(0, 19)"), more=("--limit", "2"))
         self.assertIn("- it stops -> no end after 2 s", rec["notes"])

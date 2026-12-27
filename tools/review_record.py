@@ -112,11 +112,13 @@ FLUTTER = re.compile(r"(\d+) tests? passed(?:, (\d+) failed)?")
 VITEST = re.compile(r"^(?:\S+Z )?\s*Tests\s+(?:(\d+) failed \| )?(\d+) passed", re.M)
 # How they name a test that failed.
 FAILED = (re.compile(r"^(?:\S+Z )?test (?:\S+ )?(\S+)(?: - should panic)? \.\.\. FAILED", re.M),
-          re.compile(r"^(?:\S+Z )?(?:FAIL|ERROR): (\w+) \(", re.M),
+          re.compile(r"^(?:\S+Z )?(?:FAIL|ERROR): (\w+) \(.*?\)", re.M),
           re.compile(r"^(?:\S+Z )?\s*(?:FAIL|×)\s+(\S.*? > .*?)(?: \d+ms)?$", re.M),
           re.compile(r"^(?:\S+Z )?\d+:\d+ \+\d+(?: ~\d+)? -\d+: (.+) \[E\]$", re.M))
 NOT_IMPORTED = re.compile(r"^(?:\S+Z )?ERROR: \S+ \(unittest\.loader\._FailedTest\b.*$", re.M)
-CLASSED = re.compile(r"^(?:\S+Z )?(?:FAIL|ERROR): (\w+ \(.*?\))", re.M)
+RERUN = re.compile(r"^(?:\S+Z )?error: test failed, to rerun pass `(.*)`$", re.M)
+RUNNING = re.compile(r"^(?:\S+Z )?\s*(?:Running(?: unittests)?|Doc-tests) (\S+)", re.M)
+STAMP = re.compile(r"^\S+Z ")
 CARGO_LIST = re.compile(r"^failures:\n((?:    \S+\n)+)\ntest result: FAILED", re.M)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -174,10 +176,20 @@ def failing(text):
 
 
 def exactly(text):
-    """The same to compare: two unittest classes can have a test of one name,
-    and a module that can't be imported is no test."""
+    """The same to compare, with what else tells one test from another of the
+    same name: its class, its file or its test program. A module that can't be
+    imported is no test."""
     text = NOT_IMPORTED.sub("", text)
-    return set(CLASSED.findall(text)) or set(failing(text))
+    lists, found, begin = list(CARGO_LIST.finditer(text)), set(), 0
+    for i, m in enumerate(lists):
+        end = lists[i + 1].start() if i + 1 < len(lists) else len(text)
+        # Cargo names the program after what it said, and before it unless told to be quiet.
+        where = RERUN.search(text, m.end(), end) or next(iter(list(RUNNING.finditer(text, begin, m.start()))[-1:]), None)
+        found |= {f"{n} ({where[1] if where else ''})" for n in m[1].split()}
+        begin = m.end()
+    if lists:
+        return found
+    return {STAMP.sub("", m[0 if r in FAILED[:2] else 1]) for r in FAILED for m in r.finditer(text)}
 
 
 # Runs a command and, when it is over or this gets a SIGTERM, ends all that it
@@ -193,12 +205,12 @@ if linux and ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0):  # PR_SET_
 p, over = None, []
 def stop(*_):
     over.append(1)
-    if p:
+    if p:  # not `p.kill`, which can take the end of it away from below
         os.kill(p.pid, signal.SIGKILL)
 signal.signal(signal.SIGTERM, stop)
 p = subprocess.Popen(sys.argv[1:], start_new_session=linux)
 if over:
-    p.kill()
+    os.kill(p.pid, signal.SIGKILL)
 def below():
     of = {}
     for d in filter(str.isdigit, os.listdir("/proc")):
@@ -214,15 +226,16 @@ def below():
 if not linux:
     sys.exit(p.wait() % 256)
 # Whoever comes here is let go when it has ended, as init does.
-while (ended := os.wait())[0] != p.pid:
-    pass
+while (one := os.waitid(os.P_ALL, 0, os.WEXITED | os.WNOWAIT).si_pid) != p.pid:
+    os.waitpid(one, 0)
+# From here on a second stop would only interrupt the rest.
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
-code = os.waitstatus_to_exitcode(ended[1])
+code = p.wait()
 until = time.monotonic() + 20
-while left := below():
+while True:
     if time.monotonic() > until:
         os.kill(os.getpid(), signal.SIGKILL)
-    for one in left:
+    for one in below():
         try:
             os.kill(one, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
@@ -231,7 +244,7 @@ while left := below():
         while os.waitpid(-1, os.WNOHANG)[0]:
             pass
     except ChildProcessError:
-        pass
+        break  # none is left: the list alone can miss one that forks as it is made
     time.sleep(0.002)
 sys.exit(code if code >= 0 else 128 - code)
 """
@@ -689,7 +702,7 @@ def sabotage(a):
                                 _, first, at_first, entries = done[i]
                                 both = names & at_first
                                 if how == "caught" and (both or not names | at_first):
-                                    by = named(dict.fromkeys(n.split(" (")[0] for n in sorted(both)))
+                                    by = first if both == at_first else named(sorted(both))
                                 else:
                                     how, by = "unsure", f"{first} failed once and not again"
                                 done[i] = (how, by, names, entries + [said])

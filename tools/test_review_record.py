@@ -645,9 +645,9 @@ class Sabotage(unittest.TestCase):
         self.assertNotIn(mark, subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
 
     def test_a_break_that_is_caught_only_once_is_not_caught(self):
-        # One test fails the first time after the unbroken run, for no break's sake; another each second time.
-        for fails, both in (("n == 2", False), ("n in (2, 3)", True)):
-            with self.subTest(fails):
+        # Run 1 is the unbroken one. A test fails in run 2 for no break's sake; in run 3 none, another or the same.
+        for fails, other, both in (("n == 2", "n == 9", False), ("n == 2", "n == 3", False), ("n in (2, 3)", "n == 9", True)):
+            with self.subTest(fails=fails, other=other):
                 self.setUp()
                 count = self.tmp / "count"
                 (self.repo / "test_a.py").write_text(self.TESTS + f"""
@@ -656,6 +656,10 @@ class Sabotage(unittest.TestCase):
             f.write("x")
             n = f.tell()
         self.assertFalse({fails})
+
+    def test_other(self):
+        n = len(open({str(count)!r}).read())
+        self.assertFalse({other})
 """)
                 self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y")
                 code, rec = self.go(("nobody asks about odd", "a.py", "== 1", "== 0"))
